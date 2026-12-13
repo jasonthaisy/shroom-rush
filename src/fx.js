@@ -1,0 +1,111 @@
+import * as THREE from '../vendor/three.module.js';
+import { mat } from './models.js';
+
+const cube = new THREE.BoxGeometry(1, 1, 1);
+const ball = new THREE.IcosahedronGeometry(0.5, 1);
+const smallStar = new THREE.OctahedronGeometry(0.3);
+
+export function createFx(scene) {
+  let items = [];
+  const add = (mesh, life, update) => {
+    scene.add(mesh);
+    items.push({ mesh, life, max: life, update });
+    return mesh;
+  };
+  const burst = (pos, colors, count, speed = 5, size = 0.18) => {
+    if (items.length > 500) count = Math.min(count, 3);
+    for (let k = 0; k < count; k++) {
+      const m = new THREE.Mesh(k % 2 ? cube : ball, mat(colors[k % colors.length]));
+      m.position.copy(pos);
+      const v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).multiplyScalar(speed * 1.6);
+      const s = size * (0.6 + Math.random() * 0.8);
+      m.scale.setScalar(s);
+      add(m, 0.5 + Math.random() * 0.5, (it, dt) => {
+        v.y -= 12 * dt;
+        m.position.addScaledVector(v, dt);
+        if (m.position.y < 0.05) { m.position.y = 0.05; v.y *= -0.4; v.x *= 0.8; v.z *= 0.8; }
+        m.rotation.x += dt * 8;
+        m.scale.setScalar(s * Math.min(1, it.life * 3));
+      });
+    }
+  };
+  const star = new THREE.OctahedronGeometry(0.5);
+  const texts = {};
+  const textTexture = (value, color) => texts[value + color] ||= (() => {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 64;
+    const x = c.getContext('2d');
+    x.font = 'bold 40px Verdana';
+    x.textAlign = 'center';
+    x.lineWidth = 7; x.strokeStyle = '#1a1208';
+    x.strokeText(value, 64, 46);
+    x.fillStyle = color;
+    x.fillText(value, 64, 46);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+
+  return {
+    burst,
+    // animate an existing object for a while, then remove it
+    play(object, life, update, done) { add(object, life, update); items.at(-1).done = done; },
+    flash(pos, color) {
+      const m = new THREE.Mesh(star, mat(color, { emissive: color }));
+      m.position.copy(pos);
+      m.scale.setScalar(0.25 + Math.random() * 0.15);
+      m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      add(m, 0.05, () => {});
+    },
+    // floating damage number
+    number(pos, value, strong) {
+      if (items.length > 450) return;
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTexture(value, strong ? '#ffd83d' : '#ffffff'), transparent: true, depthTest: false }));
+      s.position.copy(pos);
+      s.position.x += Math.random() - 0.5;
+      s.position.y += 0.4;
+      s.scale.set(1.1, 0.55, 1);
+      add(s, 0.7, (it, dt) => { s.position.y += dt * 1.5; s.material.opacity = Math.min(1, it.life * 3); });
+    },
+    tracer(a, b, color) {
+      const len = a.distanceTo(b);
+      if (len < 0.5) return;
+      const m = new THREE.Mesh(cube, mat(color, { emissive: color }));
+      m.position.copy(a).lerp(b, 0.5);
+      m.scale.set(0.05, 0.05, len);
+      m.lookAt(b);
+      add(m, 0.06, () => {});
+    },
+    // squash, then a puff of spores and a little star floating up
+    poof(pos, color, big) {
+      burst(pos, [color, 0xffffff, 0xffe070, 0xff9ac0], big ? 70 : 18, big ? 9 : 5, big ? 0.4 : 0.18);
+      const cloud = new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }));
+      cloud.position.copy(pos);
+      add(cloud, 0.4, it => {
+        const t = 1 - it.life / it.max;
+        cloud.scale.setScalar((big ? 6 : 1.6) * (0.4 + t));
+        cloud.material.opacity = 0.7 * (1 - t);
+      });
+      const star = new THREE.Mesh(smallStar, mat(0xffe040, { emissive: 0x886600 }));
+      star.position.copy(pos);
+      add(star, 0.9, (it, dt) => { star.position.y += dt * 2.2; star.rotation.y += dt * 9; star.scale.setScalar(Math.min(1, it.life * 2)); });
+    },
+    update(dt) {
+      // effects can start new effects as they end, so collect into a fresh list
+      const current = items;
+      items = [];
+      for (const it of current) {
+        it.life -= dt;
+        if (it.life > 0) {
+          it.update(it, dt);
+          items.push(it);
+          continue;
+        }
+        scene.remove(it.mesh);
+        if (it.mesh.material?.isMeshBasicMaterial || it.mesh.isSprite) it.mesh.material.dispose();
+        it.done?.();
+      }
+    },
+    clear() { for (const it of items) scene.remove(it.mesh); items = []; },
+  };
+}

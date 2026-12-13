@@ -1,0 +1,550 @@
+import * as THREE from '../vendor/three.module.js';
+import { buildMap, AREA_NAMES, areaAt } from './map.js';
+import { createAbility } from './abilities.js';
+import { loadCharacters } from './characters.js';
+import { createCoop } from './coop.js';
+import { heroInfo, HEROES } from './classes.js';
+import { createPlayer } from './player.js';
+import { createMonsters } from './monsters.js';
+import { createWaves, POWERUPS } from './waves.js';
+import { GUNS, newGun, fire } from './weapons.js';
+import { createFx } from './fx.js';
+import { makeSky } from './scenery.js';
+import { createUI } from './ui.js';
+import { part, makeGun, label } from './models.js';
+import { initAudio, suspendAudio, toggleMute, sfx } from './audio.js';
+
+const canvas = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xc3d6cf, 32, 85);
+const camera = new THREE.PerspectiveCamera(70, 1, 0.2, 220);
+const hemi = new THREE.HemisphereLight(0xcfe0ff, 0x6a5232, 1.75);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffe2b0, 2.3);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 120 });
+sun.shadow.bias = -0.0008;
+sun.shadow.normalBias = 0.04;
+scene.add(sun, sun.target);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+const sky = makeSky();
+scene.add(sky);
+const skyColors = new Map();
+sky.traverse(o => { if (o.material && !skyColors.has(o.material)) skyColors.set(o.material, o.material.color.clone()); });
+const dayFog = scene.fog.color.clone(), nightFog = new THREE.Color(0x2a2a50), tint = new THREE.Color();
+let dusk = 0;
+
+// render small and scale up for a chunky look
+function resize() {
+  renderer.setSize(Math.round(innerWidth * 0.8), Math.round(innerHeight * 0.8), false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+const ui = createUI();
+const fx = createFx(scene);
+const keys = {};
+const mouse = { fire: false, aim: false, clicked: false };
+
+export const game = { state: 'menu', camera, scene, renderer, ui, fx, keys, mouse, guns: [], power: {}, drops: [] };
+let world = null;
+
+function buildStations(map) {
+  for (const s of map.stations) {
+    const g = s.mesh;
+    if (s.type === 'gun') {
+      part(g, 'box', 0x6b4a2a, 2.2, 1.0, 0.8, 0, 0.5, 0);
+      const gun = makeGun(s.gun);
+      gun.scale.setScalar(1.8);
+      gun.rotation.y = Math.PI / 2;
+      gun.position.set(-0.3, 1.45, 0);
+      g.add(gun);
+      s.title = `${GUNS[s.gun].name} · ${s.cost}`;
+    } else if (s.type === 'chest') {
+      part(g, 'box', 0x7a4a22, 2.2, 1.0, 1.3, 0, 0.5, 0);
+      part(g, 'cyl', 0x8c5a2a, 1.3, 2.2, 1.3, 0, 1.0, 0).rotation.z = Math.PI / 2;
+      for (const x of [-0.8, 0.8]) part(g, 'box', 0xe0b840, 0.2, 1.75, 1.4, x, 0.8, 0);
+      s.title = `Mystery Chest · ${s.cost}`;
+    } else {
+      const c = { hearty: 0xd85040, quick: 0x50b0e0, swift: 0x70c850 }[s.perk];
+      part(g, 'box', 0x8d877a, 1.8, 0.6, 1.8, 0, 0.3, 0);
+      part(g, 'cyl', 0x8d877a, 0.8, 1.0, 0.8, 0, 1.0, 0);
+      part(g, 'ball', c, 1.0, 1.0, 1.0, 0, 2.0, 0, { emissive: 0x222222 });
+      s.title = `${s.name.split(' (')[0]} · ${s.cost}`;
+    }
+    const tag = label(s.title);
+    tag.position.y = 3.3;
+    g.add(tag);
+  }
+}
+
+function newGame() {
+  if (world) {
+    // free the old map's graphics memory (shared shapes are simply re-uploaded)
+    world.traverse(o => {
+      o.geometry?.dispose();
+      if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); }
+    });
+    scene.remove(world);
+  }
+  fx.clear();
+  game.monsters?.clear();
+  game.player?.dispose();
+  for (const d of game.drops) scene.remove(d.mesh);
+
+  world = new THREE.Group();
+  scene.add(world);
+  game.map = buildMap(world);
+  buildStations(game.map);
+  game.player = createPlayer(scene, camera, ui.hero);
+  game.monsters = createMonsters(scene, game.map, fx);
+  game.waves = createWaves(game);
+  Object.assign(game, { coins: 500, guns: [], slot: 0, reloading: 0, cooldown: 0, power: { double: 0, instant: 0 }, drops: [], poofs: 0, prompt: '', flowTimer: 0, area: 'square' });
+  game.ability?.clear();
+  coop?.mates.forEach(x => x.model = (x.model && (x.model.anim.stop(), scene.remove(x.model.hero.root)), null));
+  game.ability = createAbility(game, ui.hero);
+  game.guns = [issue('acorn')];
+  game.player.equip('acorn');
+  game.map.updateFlow(game.player.pos.x, game.player.pos.z);
+  game.player.update(0.001, {}, game.map, false);
+}
+
+function setState(state) {
+  game.state = state;
+  ui.show(state);
+  for (const k in keys) keys[k] = false;
+  mouse.fire = mouse.aim = mouse.clicked = false;
+  if (state !== 'playing') {
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (state === 'paused' || state === 'menu') suspendAudio();
+  }
+}
+const lock = () => canvas.requestPointerLock?.()?.catch?.(() => {});
+
+function play() {
+  initAudio();
+  setState('playing');
+  lock();
+}
+
+function earn(n) { game.coins += Math.round(n * (game.player.info.coins || 1) * (game.power.double > 0 ? 2 : 1)); }
+// a new gun, with the class ammo bonus applied
+function issue(id) {
+  const gun = newGun(id);
+  gun.reserve = gun.ammo = Math.round(gun.reserve * (game.player.info.reserve || 1));
+  return gun;
+}
+
+// quiet hits come from lingering abilities: no hit coins, sounds or numbers
+game.hitMonster = (m, dmg, cap, quiet, gun) => {
+  if (!game.monsters.list.includes(m) || (m.hidden && !gun?.drill)) return;
+  m.hidden = false;
+  if (coop.guest()) {
+    if (!quiet) { ui.hit(cap); sfx.hit(); earn(10); fx.number(m.headPos(), Math.round(dmg), cap); }
+    coop.claim(m, game.power.instant > 0 && !m.boss ? 1e9 : dmg, cap, gun);
+    return;
+  }
+  m.by = game.credit || null;
+  if (!quiet) { ui.hit(cap); sfx.hit(); earn(10); }
+  const { info, pos } = game.player;
+  if (info.far && Math.hypot(m.pos.x - pos.x, m.pos.z - pos.z) > 12) dmg *= info.far;
+  if (game.power.instant > 0 && !m.boss) dmg = 1e9;
+  // grumpy Stumplings wear bark armour: aim for the sprout
+  if (gun && !gun.drill && !cap && m.grumpy && m.kind === 'stump') dmg *= 0.2;
+  const at = m.pos.clone();
+  if (!quiet) fx.number(m.headPos(), dmg > 9999 ? 'POOF' : Math.round(dmg), cap);
+  if (game.monsters.damage(m, dmg)) {
+    game.poofs++;
+    const reward = m.coins + (cap ? 40 : 0) + (m.loot || 0);
+    if (m.by) coop.tellKill(m, reward);
+    else { earn(m.coins + (cap ? 40 : 0)); game.coins += m.loot || 0; }
+    sfx.coin();
+    if (m.boss || Math.random() < 0.045) drop(at);
+  }
+};
+
+function drop(at) {
+  const types = Object.keys(POWERUPS);
+  const type = types[Math.random() * types.length | 0];
+  const mesh = new THREE.Group();
+  mesh.position.set(at.x, 1, at.z);
+  part(mesh, 'ball', POWERUPS[type].color, 0.8, 0.8, 0.8, 0, 0, 0, { emissive: 0x444444 });
+  const tag = label(POWERUPS[type].name);
+  tag.scale.set(2.6, 0.5, 1);
+  tag.position.y = 0.9;
+  mesh.add(tag);
+  scene.add(mesh);
+  game.drops.push({ type, mesh, life: 20 });
+}
+
+function applyPower(type) {
+  const u = POWERUPS[type];
+  if (type === 'ammo') for (const g of game.guns) { g.ammo = g.reserve; g.clip = g.mag; }
+  else game.power[type] = u.time;
+  ui.message(u.name + '!');
+  sfx.buy();
+}
+
+function updateDrops(dt) {
+  game.drops = game.drops.filter(d => {
+    d.life -= dt;
+    d.mesh.rotation.y += dt * 2;
+    d.mesh.visible = d.life > 5 || (d.life * 5 % 1) > 0.3;
+    const near = (coop.host() ? coop.players() : [game.player]).some(x => !x.down && Math.hypot(d.mesh.position.x - x.pos.x, d.mesh.position.z - x.pos.z) < 1.3);
+    if (near) { applyPower(d.type); coop.event({ t: 'power', type: d.type }); }
+    if (near || d.life <= 0) { scene.remove(d.mesh); return false; }
+    return true;
+  });
+}
+
+function give(id) {
+  const gun = issue(id);
+  if (game.guns.length < 2) { game.guns.push(gun); game.slot = game.guns.length - 1; }
+  else game.guns[game.slot] = gun;
+  game.reloading = 0;
+  game.player.equip(id);
+}
+function swap(slot) {
+  if (slot === game.slot || !game.guns[slot]) return;
+  game.slot = slot;
+  game.reloading = 0;
+  game.cooldown = 0.3;
+  game.player.equip(game.guns[slot].id);
+}
+function reload() {
+  const g = game.guns[game.slot];
+  if (game.reloading > 0 || g.clip >= g.mag || g.ammo <= 0) return;
+  game.reloading = game.reloadTotal = g.reload * (game.player.info.reload || 1) * (game.player.perks.quick ? 0.6 : 1);
+  sfx.reload();
+}
+function pay(cost) {
+  if (game.coins < cost) { sfx.no(); ui.message('Not enough coins', 1.2); return false; }
+  game.coins -= cost;
+  sfx.buy();
+  return true;
+}
+
+// the thing E would act on right now
+function nearby() {
+  const { map, player, guns } = game;
+  const p = player.pos;
+  for (const g of map.gates) {
+    if (g.open || g.sealed) continue;
+    const dx = Math.max(g.x0 - p.x, 0, p.x - g.x1), dz = Math.max(g.z0 - p.z, 0, p.z - g.z1);
+    if (Math.hypot(dx, dz) < 2) return {
+      text: `[E] Open the ${g.name} gate (${g.cost})`,
+      act: () => { if (pay(g.cost)) { map.openGate(g); coop.tellGate(map.gates.indexOf(g)); ui.message(`${g.name} is open!`); } },
+    };
+  }
+  for (const s of map.stations) {
+    if (Math.hypot(s.x - p.x, s.z - p.z) > 2.6) continue;
+    if (s.type === 'gun') {
+      const owned = guns.find(g => g.id === s.gun);
+      if (owned) return { text: `[E] ${owned.name} ammo (${s.cost / 2})`, act: () => { if (owned.ammo >= owned.reserve) ui.message('Ammo already full', 1.2); else if (pay(s.cost / 2)) owned.ammo = owned.reserve; } };
+      return { text: `[E] Buy ${GUNS[s.gun].name} (${s.cost})`, act: () => { if (pay(s.cost)) give(s.gun); } };
+    }
+    if (s.type === 'chest') return {
+      text: `[E] Open the Mystery Chest (${s.cost})`,
+      act: () => {
+        if (!pay(s.cost)) return;
+        const pool = ['bramble', 'ironbark', 'thunder', 'longreach', 'longreach', 'bubble', 'bubble'].filter(id => !game.guns.some(g => g.id === id));
+        const id = pool[Math.random() * pool.length | 0];
+        give(id);
+        ui.message(`You found the ${GUNS[id].name}!`);
+      },
+    };
+    if (player.perks[s.perk]) return { text: 'Already enjoyed', act: () => {} };
+    return {
+      text: `[E] ${s.name} (${s.cost})`,
+      act: () => {
+        if (!pay(s.cost)) return;
+        player.perks[s.perk] = true;
+        if (s.perk === 'hearty') { player.maxHp += 70; player.hp = player.maxHp; }
+      },
+    };
+  }
+  for (const s of map.spawns) {
+    if (s.boards >= 4 || Math.hypot(s.x - p.x, s.z - p.z) > 2.8) continue;
+    return { text: '[E] Repair the boards (+10)', act: () => { if (game.repairWait > 0) return; game.repairWait = 0.6; map.setBoards(s, s.boards + 1); s.timer = 0; earn(10); sfx.hit(); coop.tellRepair(map.spawns.indexOf(s)); } };
+  }
+  return null;
+}
+
+function step(dt) {
+  if (game.state !== 'playing' && !(coop.on() && !coop.lobby && game.state === 'paused')) return;
+  const { player, map, monsters, waves } = game;
+  const active = !player.down;
+  const reloadProgress = game.reloading > 0 ? 1 - game.reloading / game.reloadTotal : 0;
+  player.update(dt, active ? keys : {}, map, active && mouse.aim, reloadProgress);
+  if (player.down) { player.hp = 0; player.sleep(dt); }
+
+  game.flowTimer -= dt;
+  game.ability.update(dt);
+  player.lure = game.ability.lure;
+  // one path map per player
+  const players = coop.host() ? coop.players() : [player];
+  if (game.flowTimer <= 0 && !coop.guest()) {
+    for (const p of players) {
+      p.flow ||= new Int16Array(map.flow.length);
+      map.flow = p.flow;
+      const goal = p.lure || p.pos;
+      map.updateFlow(goal.x, goal.z);
+    }
+    game.flowTimer = 0.25;
+  }
+
+  game.repairWait = Math.max(0, (game.repairWait || 0) - dt);
+  for (const k in game.power) game.power[k] = Math.max(0, game.power[k] - dt);
+
+  const gun = game.guns[game.slot];
+  game.cooldown = Math.max(-dt, game.cooldown - dt);
+  if (game.reloading > 0) {
+    game.reloading -= dt;
+    if (game.reloading <= 0) {
+      const n = Math.min(gun.mag - gun.clip, gun.ammo);
+      gun.clip += n;
+      gun.ammo -= n;
+    }
+  }
+  const trigger = gun.auto ? mouse.fire : mouse.clicked;
+  if (trigger && active && game.cooldown <= 0 && game.reloading <= 0 && !player.sprint) {
+    mouse.clicked = false;
+    if (gun.clip > 0) {
+      gun.clip--;
+      game.cooldown += gun.rate;
+      player.hero.root.updateMatrixWorld(true);
+      fire(game, gun);
+      player.pitch = Math.min(1, player.pitch + gun.kick * (1 - player.aim * 0.5));
+    } else if (gun.ammo > 0) reload();
+    else { sfx.no(); game.cooldown = 0.3; ui.message('Out of ammo', 1); }
+  }
+  if (gun.clip === 0 && gun.ammo > 0 && game.reloading <= 0) reload();
+
+  if (coop.guest()) monsters.follow(dt, player.pos);
+  else {
+    const fighting = waves.active;
+    map.flow = player.flow;
+    waves.update(dt);
+    if (fighting && !waves.active) {
+      player.cheer();
+      if (player.down) revive();
+      coop.mates.forEach(x => coop.wake(x.id));
+      if (waves.wave >= 10 && map.reveal()) { ui.message('The trees past the Old Mill are parting…', 5); coop.event({ t: 'reveal' }); }
+    }
+    monsters.update(dt, players, (who, dmg, chill, push, steal) => {
+      if (who === player) return hurt(dmg, chill, push, steal);
+      coop.hurt(who, dmg, chill, push, steal);
+      return steal || 0;
+    });
+  }
+  updateDrops(dt);
+  fx.update(dt);
+
+  const near = active ? nearby() : null;
+  game.prompt = player.down ? 'You are sleepy. A teammate can wake you.' : near?.text;
+  coop.update(dt);
+
+  const p = player.pos;
+  const area = areaAt(p.x, p.z) || game.area;
+  if (area !== game.area) { game.area = area; ui.message(AREA_NAMES.find(a => a[0] === area)[1], 1.8); }
+
+  ui.update(dt, game);
+
+  if (player.hp <= 0 && !player.down) {
+    if (coop.on()) { player.down = true; game.ability.clear(); sfx.sleepy(); }
+    else gameOver(waves.wave);
+  }
+  // the run ends when everyone is asleep
+  if (coop.host() && coop.allDown()) { coop.event({ t: 'over', wave: waves.wave }); gameOver(waves.wave); }
+}
+
+function hurt(dmg, chill, push, steal) {
+  const { player, map, ability } = game;
+  if (ability.shield || player.down) return 0;
+  if (push) { player.pos.x += push.x; player.pos.z += push.z; map.collide(player.pos, 0.45); }
+  if (steal) {
+    const taken = Math.min(steal, game.coins);
+    game.coins -= taken;
+    if (taken) ui.message(`A Puffbee took ${taken} coins!`, 1.5);
+    return taken;
+  }
+  if (dmg) { player.hurt(dmg); sfx.hurt(); }
+  if (chill) player.chill = Math.max(player.chill || 0, chill);
+  return 0;
+}
+function revive() {
+  const p = game.player;
+  if (!p.down) return;
+  p.down = false;
+  p.hp = p.maxHp / 2;
+  p.sinceHurt = 0;
+  p.hero.root.rotation.z = 0;
+  p.hero.root.position.y = 0;
+  p.hero.model.head.rotation.set(0, 0, 0);
+  ui.message('You are awake again!', 1.5);
+}
+function gameOver(wave) {
+  const best = Math.max(wave, +localStorage.getItem('sporefall.best') || 0);
+  localStorage.setItem('sporefall.best', best);
+  ui.result(wave, game.poofs, best);
+  document.getElementById('again').classList.toggle('hidden', coop.guest());
+  sfx.sleepy();
+  setState('over');
+}
+let clock = 0;
+function render(dt = 0) {
+  clock += dt;
+  const focus = game.state === 'menu' ? new THREE.Vector3() : game.player.pos;
+  sun.target.position.copy(focus);
+  sun.position.set(focus.x + 24, 36, focus.z + 14);
+  sky.position.copy(camera.position);
+  // the sleepy pose and farewells keep playing after the last wave
+  if (game.state === 'over') { game.player.sleep(dt); fx.update(dt); }
+  game.map.cull(game.state === 'menu' ? camera.position : focus, scene.fog.far);
+  dusk += ((focus.z < -80 ? 1 : 0) - dusk) * Math.min(1, dt * 2 || 1);
+  scene.fog.color.copy(dayFog).lerp(nightFog, dusk);
+  hemi.intensity = 1.75 - dusk * 0.6;
+  sun.intensity = 2.3 - dusk * 1.5;
+  for (const [material, base] of skyColors) material.color.copy(base).multiply(tint.setRGB(1 - dusk * 0.8, 1 - dusk * 0.8, 1 - dusk * 0.55));
+  game.map.animate(clock, game.state === 'paused' ? 0 : dt, focus);
+  renderer.render(scene, camera);
+}
+Object.assign(game, { step, render, newGame, setState, give, swap, reload, nearby, drop });
+
+// secret developer panel: Shift + `
+
+addEventListener('keydown', e => {
+  if (e.code === 'KeyM') ui.message(toggleMute() ? 'Sound off' : 'Sound on', 1);
+  if (game.state !== 'playing') return;
+  if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if (e.repeat) return;
+  if (e.code === 'KeyR') reload();
+  if (e.code === 'KeyQ') game.ability.use();
+  if (e.code === 'KeyE') nearby()?.act();
+  if (e.code === 'Digit1') swap(0);
+  if (e.code === 'Digit2') swap(1);
+  if (e.code === 'KeyP') setState('paused');
+});
+addEventListener('keyup', e => keys[e.code] = false);
+addEventListener('mousedown', e => {
+  if (game.state !== 'playing') return;
+  if (!document.pointerLockElement) { lock(); return; }
+  if (e.button === 0) mouse.fire = mouse.clicked = true;
+  if (e.button === 2) mouse.aim = true;
+});
+addEventListener('mouseup', e => {
+  if (e.button === 0) mouse.fire = mouse.clicked = false;
+  if (e.button === 2) mouse.aim = false;
+});
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('mousemove', e => {
+  if (game.state !== 'playing' || !document.pointerLockElement) return;
+  const s = 0.0024 * (mouse.aim ? 0.6 : 1);
+  game.player.yaw -= e.movementX * s;
+  game.player.pitch = Math.max(-1.1, Math.min(0.9, game.player.pitch - e.movementY * s));
+});
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && game.state === 'playing') setState('paused'); });
+addEventListener('blur', () => { if (game.state === 'playing' && !coop.on()) setState('paused'); });
+
+const $ = id => document.getElementById(id);
+const note = text => { $('netnote').textContent = text; };
+function lobby() {
+  const inRoom = coop.on();
+  $('joinrow').classList.toggle('hidden', inRoom);
+  $('host').classList.toggle('hidden', inRoom);
+  $('leave').classList.toggle('hidden', !inRoom);
+  $('start').classList.toggle('hidden', coop.guest());
+  $('start').textContent = coop.host() ? (coop.lobby ? 'Start co-op' : 'Restart co-op') : 'Play solo';
+  if (coop.host()) note(`Room code: ${coop.code} · ${coop.mates.size + 1} of 4 players`);
+  else if (coop.guest()) note(`In room ${coop.code}. Waiting for the host to start…`);
+}
+function startRun() {
+  if (coop.host()) coop.lobby = true;
+  newGame();
+  play();
+  if (coop.host()) coop.start();
+}
+const coop = createCoop(game, {
+  lobbyChanged: lobby,
+  hurt,
+  revive,
+  killReward(coins) { game.poofs++; earn(coins); sfx.coin(); },
+  power: applyPower,
+  powerColor: type => POWERUPS[type].color,
+  toMenu() { setState('menu'); lobby(); },
+  over: wave => gameOver(wave),
+  closed(reason) { coop.leave(); setState('menu'); lobby(); note(reason); },
+  guestStart(d) {
+    newGame();
+    setState('playing');
+    initAudio();
+    d.gates.forEach((open, i) => { if (open) game.map.openGate(game.map.gates[i]); });
+    if (!d.sealed) game.map.reveal();
+    ui.message('Click to take aim', 4);
+  },
+});
+game.coop = coop;
+async function connect(action) {
+  note('Connecting…');
+  try { await action(); lobby(); }
+  catch (e) { console.error(e); coop.leave(); lobby(); note(e.message || 'Could not connect.'); }
+}
+$('host').onclick = () => connect(() => coop.create());
+$('join').onclick = () => { if ($('code').value.trim().length === 5) connect(() => coop.join($('code').value)); else note('Room codes have 5 letters.'); };
+$('leave').onclick = () => { coop.leave(); lobby(); note(''); };
+$('start').onclick = startRun;
+$('again').onclick = startRun;
+// a hidden host tab must keep the world moving; worker timers are not slowed like page timers
+const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)'], { type: 'text/javascript' })));
+ticker.onmessage = () => { if (document.hidden && coop.host()) step(0.05); };
+addEventListener('beforeunload', () => coop.leave());
+document.getElementById('resume').onclick = play;
+for (const id of ['quit', 'tomenu']) document.getElementById(id).onclick = () => {
+  if (coop.guest()) coop.leave();
+  if (coop.host()) { coop.lobby = true; coop.event({ t: 'menu' }); }
+  setState('menu');
+  lobby();
+};
+
+await loadCharacters();
+ui.heroes();
+newGame();
+ui.show('menu');
+
+let frames = 0, since = performance.now(), slow = 0;
+function countFrames(now) {
+  frames++;
+  if (now - since < 500) return;
+  const fps = Math.round(frames * 1000 / (now - since));
+  document.getElementById('fps').textContent = `${fps} FPS`;
+  // three slow seconds in a row during play turns shadows off
+  slow = game.state === 'playing' && fps < 45 ? slow + 1 : 0;
+  if (slow >= 6 && sun.castShadow) { sun.castShadow = false; ui.message('Shadows off to keep things smooth'); }
+  frames = 0;
+  since = now;
+}
+
+let last = performance.now();
+renderer.setAnimationLoop(now => {
+  countFrames(now);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  try {
+    step(dt);
+  } catch (error) {
+    console.error(error);
+    ui.message('Something hiccuped. Press Esc and tell the developer!', 4);
+  }
+  if (game.state === 'menu') {
+    const t = now / 9000;
+    camera.position.set(Math.sin(t) * 24, 14, Math.cos(t) * 24);
+    camera.lookAt(0, 1, 0);
+  }
+  render(dt);
+});

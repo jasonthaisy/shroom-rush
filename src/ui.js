@@ -1,0 +1,94 @@
+import { N, CELL, HALF, FLOOR, GATE, PROP } from './map.js';
+import { HEROES } from './classes.js';
+import { POWERUPS } from './waves.js';
+import { portraits } from './characters.js';
+
+const $ = id => document.getElementById(id);
+
+export function createUI() {
+  let msgTime = 0, hitTime = 0;
+  const mini = $('minimap').getContext('2d');
+  const text = (id, v) => { const el = $(id); if (el.textContent !== String(v)) el.textContent = v; };
+
+  const ui = {
+    hero: 'guard',
+    show(state) {
+      $('menu').classList.toggle('hidden', state !== 'menu');
+      $('pause').classList.toggle('hidden', state !== 'paused');
+      $('over').classList.toggle('hidden', state !== 'over');
+      $('hud').classList.toggle('hidden', state === 'menu');
+    },
+    message(t, time = 2.5) { $('msg').textContent = t; msgTime = time; },
+    hit(cap) { hitTime = 0.12; $('hitmark').style.color = cap ? '#ffd83d' : '#fff'; },
+    result(wave, poofs, best) {
+      $('result').textContent = `You reached wave ${wave} and sent ${poofs} monsters home. Best wave: ${best}.`;
+    },
+    heroes() {
+      const box = $('heroes');
+      const pictures = portraits();
+      for (const h of HEROES) {
+        const b = document.createElement('button');
+        b.className = 'hero' + (h.id === ui.hero ? ' sel' : '');
+        b.innerHTML = `<img src="${pictures[h.id]}" alt=""><b>${h.name}</b><u>${h.role}</u>${h.perk}<em>Q: ${h.ability.name}</em>${h.ability.text}`;
+        b.onclick = () => { ui.hero = h.id; box.querySelectorAll('.hero').forEach(x => x.classList.toggle('sel', x === b)); };
+        box.appendChild(b);
+      }
+      const best = localStorage.getItem('sporefall.best');
+      text('best', best ? `Best wave: ${best}` : '');
+    },
+    update(dt, g) {
+      msgTime -= dt; hitTime -= dt;
+      $('msg').style.opacity = Math.max(0, Math.min(1, msgTime));
+      $('hitmark').style.opacity = hitTime > 0 ? 1 : 0;
+      const p = g.player, gun = g.guns[g.slot], other = g.guns[1 - g.slot];
+      text('wave', Math.max(1, g.waves.wave));
+      text('left', g.waves.active ? `${g.waves.left()} monsters left` : `next in ${Math.ceil(g.waves.rest)}`);
+      $('hpfill').style.width = `${p.hp / p.maxHp * 100}%`;
+      text('hptext', `${Math.ceil(p.hp)} / ${p.maxHp}`);
+      text('coins', g.coins);
+      text('perks', Object.keys(p.perks).map(k => ({ hearty: 'Hearty', quick: 'Nimble', swift: 'Breeze' })[k]).join(' · '));
+      text('gunname', gun.name);
+      text('ammo', g.reloading > 0 ? 'reloading…' : `${gun.clip} / ${gun.ammo}`);
+      text('slot2', other ? `[${2 - g.slot}] ${other.name}` : '');
+      text('prompt', g.prompt || (p.chill > 0 ? 'Slowed!' : ''));
+      const ab = g.ability;
+      text('abname', `[Q] ${ab.name}`);
+      text('abstate', ab.active ? 'Active!' : ab.wait > 0 ? `${Math.ceil(ab.wait)}s` : 'Ready');
+      $('abfill').style.width = `${100 - ab.wait / ab.cooldown * 100}%`;
+      text('power', Object.entries(g.power).filter(([, t]) => t > 0).map(([k, t]) => `${POWERUPS[k].name} ${Math.ceil(t)}s`).join('   '));
+      $('hurt').style.opacity = Math.max(0, 1 - p.hp / p.maxHp) * (p.sinceHurt < 0.3 ? 1 : 0.7);
+      ui.minimap(g);
+    },
+    minimap(g) {
+      const { map, player, monsters } = g, W = 160, span = 70, k = W / span;
+      mini.fillStyle = '#1d2a18';
+      mini.fillRect(0, 0, W, W);
+      mini.save();
+      // rotate so the way you face is up
+      mini.translate(W / 2, W / 2);
+      mini.rotate(player.yaw - Math.PI);
+      mini.scale(k, k);
+      mini.translate(-player.pos.x, -player.pos.z);
+      // only the tiles near you
+      const ci = Math.floor((player.pos.x + HALF) / CELL), cj = Math.floor((player.pos.z + HALF) / CELL);
+      for (let j = Math.max(0, cj - 26); j < Math.min(N, cj + 26); j++) for (let i = Math.max(0, ci - 26); i < Math.min(N, ci + 26); i++) {
+        const t = map.grid[j * N + i];
+        if (t !== FLOOR && t !== GATE && t !== PROP) continue;
+        mini.fillStyle = t === FLOOR ? '#9a8c68' : t === GATE ? '#e0902c' : '#5c5240';
+        mini.fillRect(-HALF + i * CELL, -HALF + j * CELL, CELL + 0.1, CELL + 0.1);
+      }
+      const dot = (x, z, c, r) => { mini.fillStyle = c; mini.beginPath(); mini.arc(x, z, r, 0, 7); mini.fill(); };
+      for (const s of map.stations) if (s.z > -80 || !map.gates[0].sealed) dot(s.x, s.z, '#7ae0ff', 1.3);
+      for (const d of g.drops) dot(d.mesh.position.x, d.mesh.position.z, '#70ff70', 1.2);
+      for (const m of monsters.list) dot(m.pos.x, m.pos.z, '#ff4a3a', m.boss ? 2.6 : 1);
+      mini.restore();
+      mini.fillStyle = '#fff';
+      mini.beginPath();
+      mini.moveTo(W / 2, W / 2 - 7);
+      mini.lineTo(W / 2 + 5, W / 2 + 5);
+      mini.lineTo(W / 2 - 5, W / 2 + 5);
+      mini.fill();
+    },
+  };
+  return ui;
+}

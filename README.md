@@ -1,0 +1,29 @@
+# Shroom Rush
+A cute wave-survival third-person shooter that runs in the browser. Play solo, or in co-op with up to 3 friends.
+
+**Play:** https://jasonthaisy.github.io/shroom-rush/
+
+## Controls
+WASD move · Mouse aim · Click fire · Right-click zoom · R reload · Q special · Shift sprint · Space jump · E buy / repair / wake · 1 2 swap · M mute · Esc pause
+
+## Classes (Q ability)
+- Thornguard: Bulwark Charge
+- Arrowleaf: Arrow Rain
+- Starcaller: Frost Nova
+- Quickfinger: Shadow Dash
+- Tinker: Buddy Turret
+
+Clear wave 10 to reveal a new land north of the Old Mill.
+
+## Co-op
+Choose **Host co-op** to get a 5-letter code, and share it with friends so they can join. Hold E to wake a sleepy teammate.
+Players connect directly to each other (introduced by the free PeerJS service), so only play with people you know. Some school or office networks block this.
+
+## Run locally
+    python3 -m http.server 8000 --bind 127.0.0.1
+Then open http://localhost:8000.
+
+## Credits
+- Character models: "Mini Characters" by [Kenney](https://www.kenney.nl), CC0
+- [Three.js](https://threejs.org), MIT
+- [PeerJS](https://peerjs.com), MIT (see `vendor/peerjs-LICENSE.txt`)

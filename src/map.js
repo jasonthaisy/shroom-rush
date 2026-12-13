@@ -1,0 +1,356 @@
+import * as THREE from '../vendor/three.module.js';
+import { part, mat, label } from './models.js';
+import { tex } from './textures.js';
+import { blockOf, tagBlock, groupByBlock, cullBlocks } from './optimize.js';
+import { decorate, bake, house } from './scenery.js';
+import { HOLLOW_AREAS, HOLLOW_PATHS, HOLLOW_NAMES, HOLLOW_GATE, HOLLOW_SPAWNS, HOLLOW_STATIONS, buildHollow, makeCover } from './hollow.js';
+
+export const CELL = 2, N = 160, HALF = 160;
+export const FLOOR = 0, SOLID = 1, WALL = 2, GATE = 3, PROP = 4;
+export const toCell = v => Math.floor((v + HALF) / CELL);
+export const cellMid = i => -HALF + i * CELL + CELL / 2;
+
+// world rectangles [x0, x1, z0, z1, ground colour]
+export const AREAS = {
+  square: [-18, 18, -18, 18, 0x8a8674],
+  mill: [-18, 18, -76, -20, 0x9a8a4a],
+  grove: [-18, 18, 20, 76, 0x4f7a3a],
+  garden: [20, 76, -18, 18, 0x66705a],
+  mine: [-76, -20, -18, 18, 0x6e5c4c],
+  patch: [20, 64, -64, -20, 0x8a6638],
+  pond: [-64, -20, 20, 64, 0xdce8ee],
+  ...HOLLOW_AREAS,
+};
+export const AREA_NAMES = [['square', 'Village Square'], ['mill', 'Old Mill'], ['grove', 'Mushroom Grove'], ['garden', 'Lantern Graveyard'], ['mine', 'Crystal Mine'], ['patch', 'Pumpkin Patch'], ['pond', 'Frosty Pond'], ...HOLLOW_NAMES];
+export const areaAt = (x, z) => Object.keys(AREAS).find(k => { const [x0, x1, z0, z1] = AREAS[k]; return x >= x0 && x <= x1 && z >= z0 && z <= z1; });
+
+export function buildMap(scene) {
+  const grid = new Uint8Array(N * N).fill(SOLID);
+  const colors = new Array(N * N).fill(0x33502c);
+  const set = (x0, x1, z0, z1, type, color) => {
+    for (let j = toCell(z0); j < toCell(z1); j++) for (let i = toCell(x0); i < toCell(x1); i++) {
+      grid[j * N + i] = type;
+      if (color !== undefined) colors[j * N + i] = color;
+    }
+  };
+  for (const [x0, x1, z0, z1, c] of Object.values(AREAS)) set(x0, x1, z0, z1, FLOOR, c);
+  // cross-shaped dirt roads
+  set(-4, 4, -76, 76, FLOOR, 0xa08a5c);
+  set(-76, 76, -4, 4, FLOOR, 0xa08a5c);
+  set(-18, 18, -20, -18, WALL, 0x55504a);
+  set(-18, 18, 18, 20, WALL, 0x55504a);
+  set(18, 20, -18, 18, WALL, 0x55504a);
+  set(-20, -18, -18, 18, WALL, 0x55504a);
+
+  for (const [x0, x1, z0, z1] of HOLLOW_PATHS) set(x0, x1, z0, z1, FLOOR, 0x6a5a70);
+  const gates = [
+    { ...HOLLOW_GATE },
+    { x0: -4, x1: 4, z0: -20, z1: -18, cost: 750, name: 'Old Mill' },
+    { x0: 18, x1: 20, z0: -4, z1: 4, cost: 750, name: 'Lantern Graveyard' },
+    { x0: -4, x1: 4, z0: 18, z1: 20, cost: 1000, name: 'Mushroom Grove' },
+    { x0: -20, x1: -18, z0: -4, z1: 4, cost: 1000, name: 'Crystal Mine' },
+    { x0: 18, x1: 20, z0: -48, z1: -40, cost: 1250, name: 'Pumpkin Patch' },
+    { x0: 40, x1: 48, z0: -20, z1: -18, cost: 1250, name: 'Pumpkin Patch' },
+    { x0: -48, x1: -40, z0: 18, z1: 20, cost: 1500, name: 'Frosty Pond' },
+    { x0: -20, x1: -18, z0: 40, z1: 48, cost: 1500, name: 'Frosty Pond' },
+  ];
+  for (const g of gates) {
+    set(g.x0, g.x1, g.z0, g.z1, GATE, 0x6a5a40);
+    g.open = false;
+    g.x = (g.x0 + g.x1) / 2; g.z = (g.z0 + g.z1) / 2;
+    g.mesh = new THREE.Group();
+    g.mesh.position.set(g.x, 0, g.z);
+    const along = g.x1 - g.x0 > g.z1 - g.z0;
+    const len = along ? g.x1 - g.x0 : g.z1 - g.z0;
+    for (let k = 0; k < len; k++) {
+      const o = k - len / 2 + 0.5;
+      part(g.mesh, 'box', k % 2 ? 0x7a5028 : 0x8c5c30, along ? 0.8 : 0.6, 2.6 + (k % 2) * 0.3, along ? 0.6 : 0.8, along ? o : 0, 1.3, along ? 0 : o, { tex: 'planks' });
+    }
+    for (const y of [0.7, 2]) part(g.mesh, 'box', 0x3c3c40, along ? len : 0.75, 0.2, along ? 0.75 : len, 0, y, 0);
+    const s = label(`${g.name} · ${g.cost}`);
+    s.position.y = 4;
+    g.mesh.add(s);
+    scene.add(g.mesh);
+  }
+
+  // ground: vertex-coloured tiles, one mesh per surface texture
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const surface = hex => [0x4f7a3a, 0x33502c, 0x66705a, 0x9a8a4a, 0x3a5a4a].includes(hex) ? 'grass' : hex === 0x8a8674 || hex === 0x55557a ? 'cobble' : hex === 0xdce8ee ? 'noise' : 'dirt';
+  const layers = {}, c = new THREE.Color();
+  const shade = new Array((N + 1) * (N + 1)).fill(0).map(() => 0.86 + rnd() * 0.28);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = -HALF + i * CELL, z = -HALF + j * CELL;
+    const l = layers[surface(colors[j * N + i]) + '|' + blockOf(x, z)] ||= { pos: [], col: [], uv: [] };
+    for (const [dx, dz] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) {
+      c.setHex(colors[j * N + i]).multiplyScalar(shade[(j + dz) * (N + 1) + i + dx] * 1.12);
+      l.pos.push(x + dx * CELL, 0, z + dz * CELL);
+      l.col.push(c.r, c.g, c.b);
+      l.uv.push(dx, dz);
+    }
+  }
+  for (const [id, l] of Object.entries(layers)) {
+    const [kind, block] = id.split('|');
+    const gg = new THREE.BufferGeometry();
+    gg.setAttribute('position', new THREE.Float32BufferAttribute(l.pos, 3));
+    gg.setAttribute('color', new THREE.Float32BufferAttribute(l.col, 3));
+    gg.setAttribute('uv', new THREE.Float32BufferAttribute(l.uv, 2));
+    gg.computeVertexNormals();
+    const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ vertexColors: true, map: tex(kind) }));
+    ground.receiveShadow = true;
+    scene.add(tagBlock(ground, block));
+  }
+
+  // instanced walls and forest
+  const walls = [], trees = [];
+  const open = (i, j) => i >= 0 && j >= 0 && i < N && j < N && (grid[j * N + i] === FLOOR || grid[j * N + i] === GATE);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const t = grid[j * N + i];
+    if (t === WALL) walls.push([i, j]);
+    if (t === SOLID) {
+      let near = false;
+      for (let dj = -3; dj <= 3 && !near; dj++) for (let di = -3; di <= 3; di++) if (open(i + di, j + dj)) { near = true; break; }
+      if (near && ((i + j * 3) % 2 === 0 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => open(i + a, j + b)))) trees.push([i, j]);
+    }
+  }
+  const inst = (geometry, color, list, place, kind = 'noise') => {
+    const d = new THREE.Object3D();
+    const numbered = list.map((cell, k) => [cell, k]);
+    for (const [block, part_] of groupByBlock(numbered, ([cell]) => [cellMid(cell[0]), cellMid(cell[1])])) {
+      const m = new THREE.InstancedMesh(geometry, mat(color, { tex: kind }), part_.length);
+      part_.forEach(([cell, k], n) => { d.scale.set(1, 1, 1); d.rotation.set(0, 0, 0); place(d, cellMid(cell[0]), cellMid(cell[1]), k); d.updateMatrix(); m.setMatrixAt(n, d.matrix); });
+      m.castShadow = m.receiveShadow = true;
+      scene.add(tagBlock(m, block));
+    }
+  };
+  inst(new THREE.BoxGeometry(CELL, 2.4, CELL), 0x9a9284, walls, (d, x, z) => d.position.set(x, 1.2, z), 'stone');
+  inst(new THREE.BoxGeometry(CELL * 1.08, 0.25, CELL * 1.08), 0x7a7366, walls, (d, x, z) => d.position.set(x, 2.5, z), 'stone');
+  inst(new THREE.BoxGeometry(0.8, 0.5, 0.8), 0x8d877a, walls, (d, x, z) => d.position.set(x, 2.85, z), 'stone');
+  const pines = trees.filter((_, k) => k % 3), oaks = trees.filter((_, k) => !(k % 3));
+  const sized = (y) => (d, x, z, k) => { d.position.set(x, y + (k % 3) * 0.3, z); d.rotation.y = k; d.scale.setScalar(0.85 + (k % 5) * 0.09); };
+  inst(new THREE.CylinderGeometry(0.22, 0.45, 2.4, 6), 0x6b4626, trees, (d, x, z) => d.position.set(x, 1.2, z), 'planks');
+  inst(new THREE.ConeGeometry(1.6, 2.1, 7), 0x33602c, pines, sized(2.4), 'leaves');
+  inst(new THREE.ConeGeometry(1.25, 1.9, 7), 0x42762f, pines, sized(3.4), 'leaves');
+  inst(new THREE.ConeGeometry(0.85, 1.6, 7), 0x549038, pines, sized(4.4), 'leaves');
+  inst(new THREE.IcosahedronGeometry(1.5, 0), 0x4a7c30, oaks, sized(3.0), 'leaves');
+  inst(new THREE.IcosahedronGeometry(0.95, 0), 0x63963a, oaks, sized(4.1), 'leaves');
+
+  // landmarks and props; block() marks their cells as obstacles
+  const block = (x, z, w = 2, d = 2) => set(x - w / 2, x + w / 2, z - d / 2, z + d / 2, PROP);
+  const g = new THREE.Group();
+  scene.add(g);
+  const box = (color, sx, sy, sz, x, y, z, extra) => part(g, 'box', color, sx, sy, sz, x, y, z, extra);
+  // fountain
+  part(g, 'cyl', 0x9a948a, 5.6, 0.8, 5.6, 0, 0.4, 0, { tex: 'stone' });
+  part(g, 'cyl', 0x4ab0e0, 4.6, 0.1, 4.6, 0, 0.82, 0, { tex: 'water' });
+  part(g, 'cyl', 0x9a948a, 0.8, 2.4, 0.8, 0, 1.4, 0);
+  part(g, 'ball', 0x7ac8e8, 1.2, 1.2, 1.2, 0, 2.8, 0);
+  block(0, 0, 4, 4);
+  for (const [x, z, roof] of [[-11, -11, 0xb04a32], [11, -11, 0x3f7090], [-11, 11, 0x74508f], [11, 11, 0xb04a32]]) {
+    house(g, x, z, roof);
+    block(x, z, 6, 6);
+  }
+  // mill
+  part(g, 'cyl', 0xbfae8a, 6, 7, 6, -11, 3.5, -40, { tex: 'stone' });
+  part(g, 'cone', 0x8a3a28, 7, 3, 7, -11, 8.5, -40, { tex: 'shingle' });
+  const blades = new THREE.Group();
+  blades.position.set(-11, 6, -36.6);
+  for (let k = 0; k < 4; k++) {
+    const arm = new THREE.Group();
+    arm.rotation.z = k * Math.PI / 2;
+    part(arm, 'box', 0xe8dcc0, 1, 4.2, 0.12, 0.4, 2.4, 0);
+    part(arm, 'box', 0x5a3a22, 0.18, 4.8, 0.18, 0, 2.4, 0);
+    blades.add(arm);
+  }
+  g.add(blades);
+  block(-11, -40, 6, 6);
+  for (const [x, z] of [[9, -30], [11, -30], [9, -32], [13, -46], [-9, -26], [14, -38]]) { part(g, 'cyl', 0xd8b848, 1.7, 1.4, 1.7, x, 0.7, z); block(x, z); }
+  // graveyard
+  for (let x = 27; x <= 47; x += 5) for (const z of [-11, -7, 9, 13]) {
+    box(0x9a9a94, 1.1, 1.3, 0.35, x, 0.65, z);
+    part(g, 'cyl', 0x9a9a94, 1.1, 0.35, 1.1, x, 1.3, z).rotation.x = Math.PI / 2;
+  }
+  for (const [x, z] of [[25, -15], [51, -15], [25, 15], [51, 15]]) {
+    box(0x3c3428, 0.3, 3, 0.3, x, 1.5, z);
+    box(0xffc850, 0.7, 0.8, 0.7, x, 3.2, z, { emissive: 0xaa7700 });
+    block(x, z);
+  }
+  // crystal mine
+  for (const [x, z, c2] of [[-31, -11, 0x70e0f0], [-45, -9, 0xc080f0], [-37, 11, 0x70e0f0], [-51, 7, 0xc080f0], [-25, 13, 0x80f0a0], [-49, -15, 0x80f0a0]]) {
+    part(g, 'ball', 0x5e564e, 2.4, 1.4, 2.4, x, 0.4, z);
+    for (let k = 0; k < 3; k++) part(g, 'cone', c2, 0.6, 2.4 - k * 0.5, 0.6, x + (k - 1) * 0.6, 1.4 - k * 0.2, z, { emissive: 0x223344 }).rotation.z = (1 - k) * 0.35;
+    block(x, z);
+  }
+  // giant grove mushrooms
+  for (const [x, z, h, c2] of [[-11, 30, 4, 0xc0503c], [11, 42, 6, 0x8a5ac0], [-9, 50, 3, 0xe09030], [13, 26, 3, 0x3a90a8]]) {
+    part(g, 'cyl', 0xf0e4c8, 1.5, h, 1.5, x, h / 2, z);
+    part(g, 'dome', c2, 6, 4, 6, x, h, z);
+    block(x, z);
+  }
+
+  // pumpkin patch
+  for (let x = 26; x <= 58; x += 8) for (let z = -58; z <= -26; z += 8) {
+    const big = (x + z) % 3 === 0;
+    part(g, 'round', 0xe8802a, big ? 2 : 1.2, big ? 1.5 : 0.9, big ? 2 : 1.2, x, big ? 0.7 : 0.42, z);
+    part(g, 'cyl', 0x5a8a30, 0.2, 0.5, 0.2, x, big ? 1.55 : 0.95, z);
+    if (big) block(x, z);
+  }
+  for (const [x, z] of [[34, -36], [52, -52]]) {
+    box(0x6a4a2a, 0.25, 2.6, 0.25, x, 1.3, z);
+    box(0x6a4a2a, 2, 0.2, 0.2, x, 1.9, z);
+    box(0xa83830, 0.9, 1, 0.5, x, 1.7, z);
+    part(g, 'round', 0xe8c070, 0.8, 0.8, 0.8, x, 2.6, z);
+    part(g, 'cone', 0x8a6a30, 1.4, 0.6, 1.4, x, 3.1, z);
+    block(x, z);
+  }
+  // frosty pond with snow friends
+  part(g, 'cyl', 0x9ad4f0, 20, 0.06, 20, -42, 0.04, 42, { tex: 'water' });
+  for (const [x, z] of [[-26, 26], [-58, 30], [-30, 58], [-56, 56]]) {
+    part(g, 'round', 0xf4f8ff, 2, 1.8, 2, x, 0.8, z);
+    part(g, 'round', 0xf4f8ff, 1.3, 1.3, 1.3, x, 2.1, z);
+    part(g, 'cone', 0xf08830, 0.25, 0.7, 0.25, x, 2.1, z + 0.85).rotation.x = Math.PI / 2;
+    for (const s of [-1, 1]) part(g, 'round', 0x201820, 0.18, 0.2, 0.12, x + s * 0.24, 2.35, z + 0.6);
+    part(g, 'cyl', 0x3a3a48, 0.8, 0.6, 0.8, x, 2.95, z);
+    block(x, z);
+  }
+  // extra scenery for the longer arms of the map
+  for (const [x, z] of [[-13, -66], [12, -62]]) { part(g, 'cyl', 0xd8b848, 2.4, 2, 2.4, x, 1, z); block(x, z); }
+  for (const [x, z, h, c2] of [[-12, 66, 5, 0x3a90a8], [12, 60, 4, 0xc0503c]]) {
+    part(g, 'cyl', 0xf0e4c8, 1.5, h, 1.5, x, h / 2, z);
+    part(g, 'dome', c2, 6, 4, 6, x, h, z);
+    block(x, z);
+  }
+  for (let x = 57; x <= 67; x += 5) for (const z of [-11, 11]) {
+    box(0x9a9a94, 1.1, 1.3, 0.35, x, 0.65, z);
+    part(g, 'cyl', 0x9a9a94, 1.1, 0.35, 1.1, x, 1.3, z).rotation.x = Math.PI / 2;
+  }
+  for (const [x, z, c2] of [[-63, -11, 0xc080f0], [-69, 11, 0x70e0f0]]) {
+    part(g, 'round', 0x5e564e, 2.4, 1.4, 2.4, x, 0.4, z);
+    for (let k = 0; k < 3; k++) part(g, 'cone', c2, 0.6, 2.4 - k * 0.5, 0.6, x + (k - 1) * 0.6, 1.4 - k * 0.2, z, { emissive: 0x223344 }).rotation.z = (1 - k) * 0.35;
+    block(x, z);
+  }
+
+  buildHollow(g, house, block);
+
+  const animate = decorate(scene, g, { grid, colors, blades });
+  g.remove(blades);
+  scene.add(blades);
+  bake(g);
+  const blocks = [];
+  scene.traverse(o => { if (o.userData.block) blocks.push(o); });
+
+  gates[0].mesh.visible = false;
+  const cover = makeCover(scene);
+
+  const inGrid = (i, j) => i >= 0 && j >= 0 && i < N && j < N;
+  const map = {
+    grid, gates, animate, cull: (focus, range) => cullBlocks(blocks, focus, range),
+    blocked(i, j) { if (!inGrid(i, j)) return true; const t = grid[j * N + i]; return t !== FLOOR; },
+    solidAt(x, z) { return this.blocked(toCell(x), toCell(z)); },
+    // blocks bullets: everything except floor, but low props only below 1.6
+    stopsShot(x, y, z) {
+      const i = toCell(x), j = toCell(z);
+      if (y < 0) return true;
+      if (!inGrid(i, j)) return true;
+      const t = grid[j * N + i];
+      return t === FLOOR ? false : y < (t === PROP ? 1.6 : 2.8);
+    },
+    // the trees part once the first ten waves are done
+    reveal() {
+      const g = gates[0];
+      if (!g.sealed) return false;
+      g.sealed = false;
+      g.mesh.visible = true;
+      cover.visible = false;
+      return true;
+    },
+    openGate(gate) {
+      gate.open = true;
+      set(gate.x0, gate.x1, gate.z0, gate.z1, FLOOR);
+      scene.remove(gate.mesh);
+    },
+    // push a circle out of blocked cells
+    collide(p, r) {
+      for (let pass = 0; pass < 2; pass++) {
+        const ci = toCell(p.x), cj = toCell(p.z);
+        for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
+          if (!this.blocked(i, j)) continue;
+          const x0 = -HALF + i * CELL, z0 = -HALF + j * CELL;
+          const nx = Math.max(x0, Math.min(p.x, x0 + CELL)), nz = Math.max(z0, Math.min(p.z, z0 + CELL));
+          const dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz);
+          if (d >= r) continue;
+          if (d > 1e-6) { p.x += dx / d * (r - d); p.z += dz / d * (r - d); }
+          else {
+            const ox = p.x - (x0 + CELL / 2), oz = p.z - (z0 + CELL / 2);
+            if (Math.abs(ox) > Math.abs(oz)) p.x = x0 + CELL / 2 + Math.sign(ox || 1) * (CELL / 2 + r);
+            else p.z = z0 + CELL / 2 + Math.sign(oz || 1) * (CELL / 2 + r);
+          }
+        }
+      }
+    },
+    // breadth-first distances from the player's cell, used by all monsters
+    flow: new Int16Array(N * N),
+    updateFlow(x, z) {
+      const f = this.flow.fill(-1);
+      const start = toCell(z) * N + toCell(x);
+      if (start < 0 || start >= N * N) return;
+      const q = [start];
+      f[start] = 0;
+      for (let h = 0; h < q.length; h++) {
+        const k = q[h], i = k % N, j = (k / N) | 0;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const a = i + di, b = j + dj, n = b * N + a;
+          if (this.blocked(a, b) || f[n] >= 0) continue;
+          f[n] = f[k] + 1;
+          q.push(n);
+        }
+      }
+    },
+  };
+
+  // monster entrances: a burrow or broken fence with 4 repairable boards
+  map.spawns = [
+    [-16, -15], [16, 15], [-15, 16], [15, -16],
+    [-16, -24], [16, -30], [-16, -72], [16, -72],
+    [32, -16], [72, -14], [72, 14], [32, 16],
+    [-30, -16], [-72, -14], [-72, 14], [-52, 12],
+    [-16, 24], [-16, 72], [16, 72], [16, 40],
+    [60, -60], [60, -24], [24, -60],
+    [-60, 60], [-24, 60], [-60, 24],
+    ...HOLLOW_SPAWNS,
+  ].map(([x, z]) => {
+    const s = { x, z, boards: 4, timer: 0, meshes: [] };
+    const hole = new THREE.Group();
+    hole.position.set(x, 0, z);
+    part(hole, 'cyl', 0x2a1c10, 2.2, 0.06, 2.2, 0, 0.04, 0);
+    for (let k = 0; k < 6; k++) part(hole, 'ball', 0x6a4a2a, 0.7, 0.4, 0.7, Math.cos(k) * 1.15, 0.1, Math.sin(k) * 1.15);
+    for (let k = 0; k < 4; k++) {
+      const b = part(hole, 'box', 0xb08048, 2.2, 0.12, 0.34, 0, 0.3 + k * 0.05, -0.65 + k * 0.43);
+      b.rotation.y = (k % 2 ? 1 : -1) * 0.12;
+      s.meshes.push(b);
+    }
+    scene.add(hole);
+    return s;
+  });
+  map.setBoards = (s, n) => { s.boards = n; s.meshes.forEach((m, k) => m.visible = k < n); };
+
+  // shops: wall guns, mystery chest, perk shrines
+  map.stations = [
+    { type: 'gun', gun: 'bramble', cost: 1000, x: 0, z: -15.5 },
+    { type: 'gun', gun: 'thunder', cost: 1200, x: 34, z: 0 },
+    { type: 'gun', gun: 'ironbark', cost: 1500, x: 0, z: 72 },
+    { type: 'gun', gun: 'longreach', cost: 2500, x: 42, z: -42 },
+    { type: 'chest', cost: 950, x: -56, z: 0 },
+    { type: 'chest', cost: 950, x: -28, z: 42 },
+    { type: 'perk', perk: 'hearty', name: 'Hearty Stew (more health)', cost: 2500, x: 0, z: -70 },
+    { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, x: 68, z: 0 },
+    { type: 'perk', perk: 'swift', name: 'Breeze Berry (faster run)', cost: 2000, x: -10, z: 46 },
+  ];
+  map.stations.push(...HOLLOW_STATIONS.map(s => ({ ...s })));
+  for (const s of map.stations) {
+    s.mesh = new THREE.Group();
+    s.mesh.position.set(s.x, 0, s.z);
+    scene.add(s.mesh);
+  }
+  return map;
+}

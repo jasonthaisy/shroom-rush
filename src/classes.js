@@ -1,0 +1,14 @@
+// The five playable classes. Everyone uses the same guns; perks and Q abilities set them apart.
+export const HEROES = [
+  { id: 'guard', name: 'Thornguard', role: 'Tank', model: 'character-knight', perk: 'More health, a bit slower', hp: 140, speed: 0.9,
+    ability: { name: 'Bulwark Charge', text: 'Ram through with a shield', cooldown: 16 } },
+  { id: 'ranger', name: 'Arrowleaf', role: 'Sharpshooter', model: 'character-female-c', perk: 'Extra damage from far away', far: 1.35,
+    ability: { name: 'Arrow Rain', text: 'Shower arrows where you aim', cooldown: 20 } },
+  { id: 'mage', name: 'Starcaller', role: 'Crowd control', model: 'character-alien', perk: 'Shorter cooldown, less health', hp: 80,
+    ability: { name: 'Frost Nova', text: 'Freeze everything nearby', cooldown: 16 } },
+  { id: 'rogue', name: 'Quickfinger', role: 'Speedster', model: 'character-raider', perk: 'Faster, earns more coins', speed: 1.18, coins: 1.25,
+    ability: { name: 'Shadow Dash', text: 'Blink ahead, leave a decoy', cooldown: 18 } },
+  { id: 'tinker', name: 'Tinker', role: 'Support', model: 'character-robot', perk: 'Fast reload, extra ammo', reload: 0.75, reserve: 1.5,
+    ability: { name: 'Buddy Turret', text: 'A helper that shoots for you', cooldown: 28 } },
+];
+export const heroInfo = id => HEROES.find(h => h.id === id) || HEROES[0];

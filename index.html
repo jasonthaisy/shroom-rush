@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shroom Rush</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="cross"></div><div id="hitmark">✕</div>
+  <div class="panel" id="wavebox">Wave <b id="wave">1</b><span id="left"></span></div>
+  <div class="panel" id="mapbox"><canvas id="minimap" width="160" height="160"></canvas></div>
+  <div class="panel" id="stats">
+    <div class="bar"><div id="hpfill"></div><span id="hptext"></span></div>
+    <div class="coins">● <span id="coins">0</span></div>
+    <div id="perks"></div>
+  </div>
+  <div class="panel" id="gunbox"><div id="gunname"></div><div id="ammo"></div><div id="slot2"></div></div>
+  <div class="panel" id="ability"><div id="abname"></div><div class="bar"><div id="abfill"></div><span id="abstate"></span></div></div>
+  <div class="panel" id="fps">-- FPS</div>
+  <div id="power"></div>
+  <div id="msg"></div>
+  <div id="prompt"></div>
+  <div id="hurt"></div>
+</div>
+
+<div id="menu" class="screen">
+  <h1>SHROOM RUSH</h1>
+  <p>Mossbell Village is full of very bouncy visitors. Pick a class and send them home.</p>
+  <div id="heroes"></div>
+  <button id="start">Play solo</button>
+  <div id="coop">
+    <button id="host">Host co-op</button>
+    <span id="joinrow"><input id="code" maxlength="5" placeholder="CODE" autocomplete="off"><button id="join">Join</button></span>
+    <button id="leave" class="hidden">Leave room</button>
+  </div>
+  <p id="netnote"></p>
+  <p class="keys">WASD move · Mouse aim · Click fire · Right-click zoom · R reload · Q special · Shift sprint · Space jump · E buy / repair · 1 2 swap · M mute · Esc pause</p>
+  <p id="best"></p>
+</div>
+<div id="pause" class="screen hidden"><h2>Paused</h2><button id="resume">Resume</button><button id="quit">Main menu</button></div>
+<div id="over" class="screen hidden"><h2>You got sleepy…</h2><p id="result"></p><button id="again">Play again</button><button id="tomenu">Main menu</button></div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

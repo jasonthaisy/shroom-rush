@@ -1,0 +1,432 @@
+import * as THREE from '../vendor/three.module.js';
+import { makeMonster, part } from './models.js';
+import { N, toCell, cellMid } from './map.js';
+import { sfx } from './audio.js';
+import { animateMonster, farewell } from './animate.js';
+import { addGrumpTypes, grumpyTrick, snowWallMesh } from './grumpy.js';
+
+export const TYPES = {
+  puffcap: { hp: 70, speed: 2.4, dmg: 14, r: 0.6, head: [1.0, 0.55], body: [0.4, 0.45], color: 0xa98ad8, coins: 60 },
+  bramble: { hp: 90, speed: 3.3, dmg: 18, r: 0.55, head: [1.1, 0.45], body: [0.45, 0.45], color: 0x2f8c86, coins: 70 },
+  jelly: { hp: 100, speed: 2.8, dmg: 14, r: 0.55, head: [0.95, 0.3], body: [0.45, 0.5], color: 0xf58ac0, coins: 60 },
+  jellykid: { hp: 30, speed: 4.0, dmg: 8, r: 0.3, head: [0.52, 0.18], body: [0.25, 0.3], color: 0xf58ac0, coins: 20 },
+  slime: { hp: 420, speed: 1.9, dmg: 26, r: 0.95, head: [1.6, 0.55], body: [0.75, 0.9], color: 0x8ee878, coins: 120 },
+  slimemid: { hp: 130, speed: 2.8, dmg: 16, r: 0.58, head: [0.95, 0.3], body: [0.45, 0.52], color: 0x8ee878, coins: 50 },
+  slimekid: { hp: 36, speed: 3.9, dmg: 8, r: 0.3, head: [0.52, 0.18], body: [0.25, 0.3], color: 0x8ee878, coins: 20 },
+  piglet: { hp: 80, speed: 3.0, dmg: 12, r: 0.55, head: [0.85, 0.45], body: [0.5, 0.5], color: 0xffc49c, coins: 60 },
+  stump: { hp: 260, speed: 1.6, dmg: 28, r: 0.65, head: [1.25, 0.45], body: [0.6, 0.6], color: 0x7c5230, coins: 100 },
+  puffbee: { hp: 80, speed: 3.4, dmg: 14, r: 0.45, head: [0.75, 0.3], body: [0.5, 0.45], color: 0xffd23c, coins: 70, fly: true },
+  snowdrop: { hp: 110, speed: 2.4, dmg: 12, r: 0.5, head: [1.05, 0.38], body: [0.48, 0.48], color: 0xdaf2ff, coins: 80 },
+  peekamole: { hp: 150, speed: 2.6, dmg: 20, r: 0.55, head: [1.0, 0.42], body: [0.48, 0.52], color: 0xa9744f, coins: 90 },
+  king: { hp: 1800, speed: 2.0, dmg: 35, r: 1.7, head: [3.1, 1.6], body: [1.2, 1.4], color: 0xd9a62e, coins: 500, boss: true },
+  kingslime: { hp: 2900, speed: 2.1, dmg: 40, r: 1.8, head: [2.8, 1.55], body: [1.35, 1.75], color: 0x5fd8a0, coins: 900, boss: true },
+};
+
+addGrumpTypes(TYPES);
+
+// what each monster breaks into
+const SPLITS = { jelly: 'jellykid', slime: 'slimemid', slimemid: 'slimekid', kingslime: 'slime' };
+
+export function createMonsters(scene, map, fx) {
+  const list = [];
+  const rings = [];
+  let nextId = 0;
+  const walls = [];     // snow walls that stop bullets
+  const shots = [];     // snowballs in the air
+  const puddles = [];   // sticky slime left by the king
+  const snowGeo = new THREE.IcosahedronGeometry(0.26, 1), puddleGeo = new THREE.CircleGeometry(1, 20);
+  const thornMat = new THREE.MeshLambertMaterial({ color: 0x3a7a30, emissive: 0x224411 });
+  const sporeMat = new THREE.MeshLambertMaterial({ color: 0x9a5ac8, emissive: 0x331155, transparent: true, opacity: 0.6, depthWrite: false });
+  const bombMat = new THREE.MeshLambertMaterial({ color: 0xff7030, emissive: 0x882200, transparent: true, opacity: 0.7, depthWrite: false });
+  const snowMat = new THREE.MeshLambertMaterial({ color: 0xf4fbff, emissive: 0x335566 });
+  const puddleMat = new THREE.MeshLambertMaterial({ color: 0x4fc488, emissive: 0x114422, transparent: true, opacity: 0.75, depthWrite: false });
+
+  function spawn(type, x, z, hpScale, speedScale, entry) {
+    const t = TYPES[type];
+    const model = makeMonster(type);
+    model.root.position.set(x, 0, z);
+    scene.add(model.root);
+    const m = {
+      id: ++nextId, type, kind: t.base || type, ...t, model, x, z, hp: t.hp * hpScale, speed: t.speed * speedScale * (0.9 + Math.random() * 0.2),
+      bodyR: t.body[1], headR: t.head[1], age: Math.random() * 9, born: 0, blink: 1 + Math.random() * 3, cool: 0, squash: 0, special: type === 'peekamole' ? 0.8 : 3, state: 'walk', stateT: 0, entry,
+      pos: model.root.position,
+      headPos() { return new THREE.Vector3(this.pos.x, this.pos.y + t.head[0], this.pos.z); },
+      bodyPos() { return new THREE.Vector3(this.pos.x, this.pos.y + t.body[0], this.pos.z); },
+    };
+    list.push(m);
+    return m;
+  }
+
+  function remove(m) {
+    scene.remove(m.model.root);
+    list.splice(list.indexOf(m), 1);
+  }
+
+  function clearLine(a, b) {
+    const d = Math.hypot(b.x - a.x, b.z - a.z);
+    const px = -(b.z - a.z) / (d || 1) * 0.5, pz = (b.x - a.x) / (d || 1) * 0.5;
+    for (let t = 0; t < d; t += 0.5) {
+      const x = a.x + (b.x - a.x) * t / d, z = a.z + (b.z - a.z) * t / d;
+      if (map.solidAt(x + px, z + pz) || map.solidAt(x - px, z - pz)) return false;
+    }
+    return true;
+  }
+
+  // where to head next: straight at the player if visible, else down the flow field
+  function steer(m, player) {
+    const dx = player.x - m.pos.x, dz = player.z - m.pos.z;
+    if (Math.hypot(dx, dz) < 14 && clearLine(m.pos, player)) return [dx, dz];
+    const i = toCell(m.pos.x), j = toCell(m.pos.z), f = map.flow;
+    let best = f[j * N + i] < 0 ? 1e9 : f[j * N + i], to = null;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+      if (a && b && (map.blocked(i + a, j) || map.blocked(i, j + b))) continue;
+      if (map.blocked(i + a, j + b)) continue;
+      const v = f[(j + b) * N + i + a];
+      if (v >= 0 && v < best) { best = v; to = [cellMid(i + a) - m.pos.x, cellMid(j + b) - m.pos.z]; }
+    }
+    return to || [dx, dz];
+  }
+
+  // a red warning circle on the ground
+  function stompRing(at, radius = 7) {
+    const ring = new THREE.Group();
+    ring.position.set(at.x, 0.06, at.z);
+    for (let k = 0; k < 28; k++) part(ring, 'box', 0xff5030, radius * 0.11, 0.08, 0.3, Math.cos(k / 28 * 6.283) * radius, 0, Math.sin(k / 28 * 6.283) * radius).rotation.y = -k / 28 * 6.283 + Math.PI / 2;
+    ring.userData.radius = radius;
+    scene.add(ring);
+    rings.push(ring);
+    return ring;
+  }
+
+  function throwSnow(m, player) {
+    const mesh = new THREE.Mesh(snowGeo, snowMat);
+    mesh.position.set(m.pos.x, 1.1, m.pos.z);
+    scene.add(mesh);
+    const time = Math.max(0.55, Math.hypot(player.pos.x - m.pos.x, player.pos.z - m.pos.z) / 11);
+    const v = new THREE.Vector3((player.pos.x - m.pos.x) / time, 0, (player.pos.z - m.pos.z) / time);
+    v.y = (player.pos.y + 1 - 1.1) / time + 6 * time;
+    shots.push({ mesh, v, dmg: m.dmg, life: 3, grav: 12, chill: 1.8 });
+  }
+
+  // King Slime's Royal Splash: crouch, leap to where you stood, leave sticky puddles
+  function royalSplash(m, dt, player, dist, onHit) {
+    if (m.state === 'walk') {
+      m.special -= dt;
+      if (m.special <= 0 && dist < 18 && !m.stun) { m.state = 'crouch'; m.stateT = 0.8; }
+      return false;
+    }
+    m.stateT -= dt;
+    if (m.state === 'crouch') {
+      if (m.stateT <= 0) {
+        m.from = m.pos.clone().setY(0);
+        m.to = player.pos.clone().setY(0);
+        map.collide(m.to, 0.9);
+        m.ring = stompRing(m.to, 5);
+        m.state = 'leap';
+        m.stateT = 1.3;
+        m.airborne = true;
+      }
+      return true;
+    }
+    const k = Math.min(1, 1 - m.stateT / 1.3);
+    m.pos.lerpVectors(m.from, m.to, k);
+    m.pos.y = Math.sin(k * Math.PI) * 9;
+    if (k >= 1) {
+      m.pos.y = 0;
+      m.airborne = false;
+      m.state = 'walk';
+      m.special = 6;
+      m.squash = 1.4;
+      scene.remove(m.ring);
+      m.ring = null;
+      sfx.poof();
+      fx.burst(m.pos.clone().setY(0.3), [m.color, 0xffffff], 50, 11, 0.4);
+      if (Math.hypot(player.pos.x - m.pos.x, player.pos.z - m.pos.z) < 5 && player.pos.y < 0.5) onHit(m.dmg, 2);
+      for (let i = 0; i < 3; i++) {
+        const spot = new THREE.Vector3(m.pos.x + Math.cos(i * 2.1) * 3.4, 0, m.pos.z + Math.sin(i * 2.1) * 3.4);
+        if (map.solidAt(spot.x, spot.z)) continue;
+        const mesh = new THREE.Mesh(puddleGeo, puddleMat);
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.set(spot.x, 0.05 + i * 0.004, spot.z);
+        scene.add(mesh);
+        puddles.push({ mesh, life: 8, r: 2.2 });
+      }
+    }
+    return true;
+  }
+
+  // Peekamole: dig down, tunnel closer, then pop up. Returns a speed multiplier.
+  function burrow(m, dt, dist) {
+    m.special -= dt;
+    if (m.state === 'walk') {
+      if (m.special <= 0 && dist > 4) { m.state = 'dig'; m.stateT = 0.5; }
+      return 1;
+    }
+    m.stateT -= dt;
+    if (m.state === 'dig') {
+      if (m.stateT <= 0) { m.state = 'under'; m.stateT = 4; m.hidden = true; }
+      return 0;
+    }
+    if (m.state === 'under') {
+      if (m.grumpy && (m.stateT <= 0 || dist < 6)) {
+        zone(m.pos, bombMat, 3, 1.6, { bomb: m.dmg });
+        const x = m.player.pos.x - Math.sin(m.player.yaw) * 3, z = m.player.pos.z - Math.cos(m.player.yaw) * 3;
+        if (!map.solidAt(x, z)) m.pos.set(x, 0, z);
+        m.state = 'rise';
+        m.stateT = 0.7;
+        return 0;
+      }
+      if (m.stateT <= 0 || dist < 3.5) {
+        m.state = 'rise';
+        m.stateT = 0.7;
+        fx.burst(m.pos.clone().setY(0.1), [0x8a5a30, 0x6a4426], 14, 4, 0.2);
+      }
+      return 1.9;
+    }
+    // rising: the shaking mound is your warning
+    if (m.stateT <= 0) { m.state = 'walk'; m.hidden = false; m.special = 4 + Math.random() * 2; m.cool = 0.5; }
+    return 0;
+  }
+
+  // the toolbox grumpy tricks use
+  const tools = {
+    list, fx, clearLine,
+    thorn(at, angle, dmg) {
+      const mesh = new THREE.Mesh(snowGeo, thornMat);
+      mesh.position.set(at.x, 0.8, at.z);
+      mesh.scale.setScalar(0.7);
+      scene.add(mesh);
+      shots.push({ mesh, v: new THREE.Vector3(Math.sin(angle) * 9, 0, Math.cos(angle) * 9), dmg, life: 1.4, grav: 0, chill: 0 });
+    },
+    snowWall(at, dir) {
+      const wall = snowWallMesh(at, dir);
+      scene.add(wall.mesh);
+      walls.push(wall);
+    },
+    rejoin(a, b) {
+      const x = (a.pos.x + b.pos.x) / 2, z = (a.pos.z + b.pos.z) / 2;
+      for (const m of [a, b]) { fx.burst(m.bodyPos(), [m.color], 10, 4, 0.2); m.twin = null; }
+      pendingMerge.push({ a, b, x, z });
+    },
+  };
+  const pendingMerge = [];
+  // a slowing cloud or a delayed seed bomb
+  function zone(at, material, radius, life, extra) {
+    const mesh = new THREE.Mesh(puddleGeo, material);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(at.x, 0.07, at.z);
+    scene.add(mesh);
+    puddles.push({ mesh, life, r: radius, ...extra });
+  }
+
+  function updateHazards(dt, players, onHit) {
+    const each = fn => players.forEach(fn);
+    for (const g of pendingMerge.splice(0)) {
+      if (!list.includes(g.a) || !list.includes(g.b)) continue;
+      const big = spawn('g-slime', map.solidAt(g.x, g.z) ? g.a.pos.x : g.x, map.solidAt(g.x, g.z) ? g.a.pos.z : g.z, g.a.hpScale || 1, 1);
+      big.hpScale = g.a.hpScale;
+      remove(g.a);
+      remove(g.b);
+    }
+    for (let i = walls.length - 1; i >= 0; i--) if ((walls[i].life -= dt) <= 0) { scene.remove(walls[i].mesh); walls.splice(i, 1); }
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const s = shots[i], p = s.mesh.position;
+      s.life -= dt;
+      s.v.y -= s.grav * dt;
+      p.addScaledVector(s.v, dt);
+      let hit = false;
+      each(player => {
+        if (hit || Math.hypot(p.x - player.pos.x, p.z - player.pos.z) >= 0.8 || p.y <= player.pos.y || p.y >= player.pos.y + 2.2) return;
+        hit = true;
+        onHit(player, s.dmg, s.chill);
+      });
+      if (hit || s.life <= 0 || map.stopsShot(p.x, p.y, p.z)) {
+        fx.burst(p.clone(), [0xffffff, 0xbfe8ff], 8, 3, 0.14);
+        scene.remove(s.mesh);
+        shots.splice(i, 1);
+      }
+    }
+    for (let i = puddles.length - 1; i >= 0; i--) {
+      const u = puddles[i];
+      u.life -= dt;
+      u.mesh.scale.setScalar(u.r * Math.min(1, u.life / 1.5 + 0.2));
+      if (u.bomb) {
+        u.mesh.scale.setScalar(u.r * (0.85 + Math.sin(u.life * 25) * 0.15));
+        if (u.life <= 0) {
+          fx.burst(u.mesh.position.clone().setY(0.3), [0xffa040, 0x8a5a30], 30, 9, 0.3);
+          each(player => { if (Math.hypot(u.mesh.position.x - player.pos.x, u.mesh.position.z - player.pos.z) < u.r) onHit(player, u.bomb); });
+          scene.remove(u.mesh);
+          puddles.splice(i, 1);
+        }
+        continue;
+      }
+      each(player => { if (player.pos.y < 0.3 && Math.hypot(u.mesh.position.x - player.pos.x, u.mesh.position.z - player.pos.z) < u.r) onHit(player, 0, 0.25); });
+      if (u.life <= 0) { scene.remove(u.mesh); puddles.splice(i, 1); }
+    }
+  }
+
+  // players: [{ pos, yaw, flow, lure, down }]. A lure is a spot chased instead of its owner.
+  function update(dt, players, hit) {
+    const awake = players.filter(p => !p.down);
+    const targets = awake.length ? awake : players;
+    for (const m of list) {
+      const distTo = p => { const g = p.lure || p.pos; return Math.hypot(g.x - m.pos.x, g.z - m.pos.z); };
+      const player = targets.reduce((a, b) => distTo(b) < distTo(a) ? b : a);
+      const lure = player.lure, goal = lure || player.pos;
+      const onHit = (...args) => player.down ? 0 : hit(player, ...args);
+      map.flow = player.flow;
+      m.age += dt;
+      m.cool -= dt;
+      m.squash = Math.max(0, m.squash - dt * 6);
+      const s = m.model;
+
+      if (m.fly) m.entry = null;   // flyers sail over the boards
+
+      // waiting at a boarded entrance
+      if (m.entry && m.entry.boards > 0) {
+        m.entry.timer += dt;
+        animateMonster(m, dt, goal);
+        if (m.entry.timer > 1.6) { m.entry.timer = 0; map.setBoards(m.entry, m.entry.boards - 1); }
+        continue;
+      }
+      m.entry = null;
+
+      const dist = Math.hypot(player.pos.x - m.pos.x, player.pos.z - m.pos.z);
+      const toGoal = Math.hypot(goal.x - m.pos.x, goal.z - m.pos.z);
+      m.stun = Math.max(0, (m.stun || 0) - dt);
+      m.slow = Math.max(0, (m.slow || 0) - dt);
+      // flyers head straight there, over walls and props
+      let [dx, dz] = m.fly ? [goal.x - m.pos.x, goal.z - m.pos.z] : steer(m, goal);
+      const len = Math.hypot(dx, dz) || 1;
+      dx /= len; dz /= len;
+      let speed = m.speed;
+
+      if (m.kind === 'king') {
+        m.special -= dt;
+        if (m.state === 'walk' && m.special <= 0 && dist < 9) { m.state = 'charge'; m.stateT = 1.3; m.ring = stompRing(m.pos); }
+        if (m.state === 'charge') {
+          speed = 0;
+          m.stateT -= dt;
+          if (m.stateT <= 0) {
+            fx.burst(m.pos.clone(), [0xc8b080, 0xffffff], 40, 10, 0.35);
+            for (const p of awake) if (Math.hypot(p.pos.x - m.pos.x, p.pos.z - m.pos.z) < 7 && p.pos.y < 0.5) hit(p, m.dmg);
+            scene.remove(m.ring);
+            m.ring = null;
+            m.state = 'walk';
+            m.special = 5;
+            if (m.grumpy) {
+              m.second = !m.second;
+              if (m.second) m.special = 0.3;
+              else for (const s of [-1, 0, 1]) { const kid = spawn('g-puffcap', m.pos.x + s * 2.5, m.pos.z + 2, m.hpScale || 1, 1); map.collide(kid.pos, kid.r); }
+            }
+          }
+        }
+      } else if (m.kind === 'bramble') {
+        m.special -= dt;
+        if (m.special <= 0 && dist < 7 && dist > 2) { m.special = 3.5; m.stateT = 0.4; }
+        if (m.stateT > 0) { m.stateT -= dt; speed *= 2.8; }
+      }
+
+      if (m.kind === 'peekamole') speed *= burrow(m, dt, dist);
+      else if (m.kind === 'snowdrop') {
+        m.special -= dt;
+        if (dist < 13 && dist > 4 && !lure && clearLine(m.pos, player.pos)) {
+          speed = 0;                                  // stand off and throw
+          if (m.special <= 0 && !m.stun) { m.special = 2.8; m.squash = 0.8; throwSnow(m, player); }
+        }
+      } else if (m.kind === 'kingslime' && royalSplash(m, dt, player, dist, onHit)) speed = 0;
+      if (m.fly) {
+        // cruise high, swoop down when close
+        const height = dist < 5 ? 0.15 : 2.2;
+        m.pos.y += (height - m.pos.y) * Math.min(1, dt * 3);
+      }
+
+      if (m.grumpy) { m.player = player; speed *= grumpyTrick(m, dt, player, dist, onHit, tools); }
+      // a thieving bee runs off with your coins
+      if (m.flee > 0) { m.flee -= dt; dx = -dx; dz = -dz; }
+
+      const reach = m.r + 0.6;
+      if (m.slow) speed *= 0.4;
+      if (m.stun) { speed = 0; m.squash = Math.max(m.squash, 0.6); }
+      if (toGoal > reach * 0.8 && speed) {
+        m.pos.x += dx * speed * dt;
+        m.pos.z += dz * speed * dt;
+      }
+      if (!m.stun && !m.hidden && !m.airborne && m.pos.y < 1 && dist < reach && player.pos.y < 1.4 && m.cool <= 0) { m.cool = 1.1; m.squash = 1; onHit(m.dmg);
+        if (m.grumpy && m.kind === 'puffbee') { m.loot = (m.loot || 0) + onHit(0, 0, null, 60); m.flee = 4; }
+      }
+
+      animateMonster(m, dt, goal);
+      if (m.stun) s.body.rotation.z = Math.sin(m.age * 16) * 0.22;
+    }
+
+    // keep the crowd from stacking up
+    for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) {
+      const p = list[a], q = list[b];
+      if (p.airborne || q.airborne || p.hidden || q.hidden || p.fly !== q.fly) continue;
+      const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, min = p.r + q.r, d2 = dx * dx + dz * dz;
+      if (d2 >= min * min) continue;
+      const d = Math.sqrt(d2) || 0.01, push = (min - d) / 2;
+      const ox = (dx || 0.01) / d * push, oz = dz / d * push;
+      p.pos.x -= ox; p.pos.z -= oz; q.pos.x += ox; q.pos.z += oz;
+    }
+    for (const m of list) if (!m.fly && !m.airborne) map.collide(m.pos, Math.min(m.r, 0.9));
+    updateHazards(dt, awake, hit);
+  }
+
+  // returns true when the monster is sent home
+  function damage(m, amount) {
+    if (!list.includes(m) || m.hidden) return false;
+    m.hp -= amount;
+    m.squash = 1;
+    if (m.hp > 0) return false;
+    // defeated mid-leap: settle on the landing spot so nothing ends up out of reach
+    if (m.airborne) m.pos.copy(m.to);
+    const at = m.bodyPos();
+    sfx.poof();
+    if (m.ring) scene.remove(m.ring);
+    list.splice(list.indexOf(m), 1);
+    // splitters say goodbye quickly so their little ones are easy to see
+    const child = SPLITS[m.kind] && (m.grumpy ? 'g-' : '') + SPLITS[m.kind];
+    if (m.grumpy && m.kind === 'puffcap') zone(m.pos, sporeMat, 2.4, 5);
+    farewell(fx, m, at, child ? 0.4 : 0.9);
+    const sides = m.grumpy && m.kind === 'jelly' ? [-1.6, 0, 1.6] : [-1, 1];
+    const kids = [];
+    if (child) for (const side of sides) {
+      const gap = side * m.r * 1.1;
+      const kid = spawn(child, m.pos.x + gap, m.pos.z, m.hpScale || 1, 1);
+      kid.hpScale = m.hpScale;
+      map.collide(kid.pos, kid.r);
+      kids.push(kid);
+    }
+    if (child === 'g-slimemid') { kids[0].twin = kids[1]; kids[1].twin = kids[0]; }
+    return true;
+  }
+
+  // a guest's copy is removed with the same goodbye, without splitting
+  function vanish(m) {
+    list.splice(list.indexOf(m), 1);
+    sfx.poof();
+    farewell(fx, m, m.bodyPos(), 0.6);
+  }
+
+  function follow(dt, look) {
+    for (const m of list) {
+      m.age += dt;
+      m.cool -= dt;
+      m.squash = Math.max(0, m.squash - dt * 6);
+      m.pos.lerp(m.want, Math.min(1, dt * 12));
+      animateMonster(m, dt, look);
+    }
+  }
+
+  function clear() {
+    for (const m of [...list]) remove(m);
+    for (const r of rings) scene.remove(r);
+    for (const s of [...shots, ...puddles]) scene.remove(s.mesh);
+    for (const w of walls) scene.remove(w.mesh);
+    rings.length = shots.length = puddles.length = walls.length = pendingMerge.length = 0;
+  }
+
+  return { list, rings, vanish, follow, tools, shots, walls, puddles, spawn, damage, update, clear };
+}

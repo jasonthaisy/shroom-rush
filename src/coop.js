@@ -1,0 +1,252 @@
+// Co-op rules. The host runs monsters and waves. Each player keeps their own health, coins and guns.
+import * as THREE from '../vendor/three.module.js';
+import { hostRoom, joinRoom, roomCode } from './net.js';
+import { makeHero, createHeroAnimator } from './characters.js';
+import { heroInfo } from './classes.js';
+import { makeGun, label, part } from './models.js';
+import { snowWallMesh } from './grumpy.js';
+import { TYPES } from './monsters.js';
+import { sfx } from './audio.js';
+
+const MAX_PLAYERS = 4, RATE = 1 / 15;
+const round = v => Math.round(v * 100) / 100;
+
+export function createCoop(game, hooks) {
+  const c = { role: null, code: '', mates: new Map(), lobby: false };
+  let link = null, timer = 0, reviving = 0, ghosts = [];
+
+  c.on = () => c.role !== null;
+  c.guest = () => c.role === 'guest';
+  c.host = () => c.role === 'host';
+
+  // ---------- the other players as you see them ----------
+  function mate(id, hero) {
+    let m = c.mates.get(id);
+    if (m) return m;
+    m = { id, hero, pos: new THREE.Vector3(0, 0, 7), want: new THREE.Vector3(0, 0, 7), yaw: 0, pitch: 0, down: false, gun: 'acorn', lure: null, flow: new Int16Array(game.map.flow.length), isMate: true };
+    c.mates.set(id, m);
+    return m;
+  }
+  function dress(m) {
+    if (m.model && m.model.world === game.map) return;
+    undress(m);
+    const hero = makeHero(m.hero, true);
+    const tag = label(heroInfo(m.hero).name, '#8ff0ff');
+    tag.scale.set(3.8, 0.72, 1);
+    tag.position.y = 2.6;
+    hero.root.add(tag);
+    hero.hand.add(makeGun(m.gun));
+    game.scene.add(hero.root);
+    m.model = { hero, anim: createHeroAnimator(hero), shown: m.gun, world: game.map, tag };
+  }
+  function undress(m) {
+    if (!m.model) return;
+    m.model.anim.stop();
+    game.scene.remove(m.model.hero.root);
+    m.model = null;
+  }
+  function animateMates(dt) {
+    for (const m of c.mates.values()) {
+      dress(m);
+      const { hero, anim } = m.model;
+      const moved = Math.hypot(m.want.x - m.pos.x, m.want.z - m.pos.z);
+      m.pos.lerp(m.want, Math.min(1, dt * 12));
+      if (m.model.shown !== m.gun) { hero.hand.clear(); hero.hand.add(makeGun(m.gun)); m.model.shown = m.gun; }
+      hero.root.position.copy(m.pos);
+      hero.root.rotation.y = m.yaw;
+      if (m.down) anim.sleep(dt);
+      else anim.update(dt, { speed: moved > 0.05 ? 6 : 0, forward: 1, side: 0, pitch: m.pitch, air: m.pos.y, vy: m.want.y - m.pos.y, reload: 0 });
+    }
+  }
+
+  // ---------- shared helpers ----------
+  const me = () => {
+    const p = game.player;
+    return { hero: p.info.id, x: round(p.pos.x), y: round(p.pos.y), z: round(p.pos.z), yaw: round(p.yaw), pitch: round(p.pitch), down: !!p.down, gun: game.guns[game.slot].id, lure: game.ability.lure ? [game.ability.lure.x, game.ability.lure.z] : null };
+  };
+  function apply(m, s) {
+    if (m.hero !== s.hero) { m.hero = s.hero; undress(m); }
+    m.want.set(s.x, s.y, s.z);
+    Object.assign(m, { yaw: s.yaw, pitch: s.pitch, down: s.down, gun: s.gun, lure: s.lure ? new THREE.Vector3(s.lure[0], 0, s.lure[1]) : null });
+  }
+
+  c.leave = () => {
+    link?.close();
+    link = null;
+    c.role = null;
+    c.lobby = false;
+    c.mates.forEach(undress);
+    c.mates.clear();
+  };
+
+  // ---------- host ----------
+  c.create = async () => {
+    c.leave();
+    c.code = roomCode();
+    link = await hostRoom(c.code, {
+      join(id) {
+        if (c.mates.size >= MAX_PLAYERS - 1) { link.send(id, { t: 'full' }); return; }
+        mate(id, 'guard');
+        hooks.lobbyChanged();
+      },
+      leave(id) {
+        const m = c.mates.get(id);
+        if (!m) return;
+        undress(m);
+        c.mates.delete(id);
+        game.ui.message('A teammate left');
+        hooks.lobbyChanged();
+      },
+      message(id, d) {
+        const m = c.mates.get(id);
+        if (!m) return;
+        if (d.t === 'me') apply(m, d.s);
+        if (d.t === 'hello') { apply(m, d.s); if (!c.lobby) link.send(id, welcome()); hooks.lobbyChanged(); }
+        if (game.state === 'menu') return;
+        const mon = d.id && game.monsters.list.find(x => x.id === d.id);
+        if (d.t === 'hit' && mon) {
+          if (d.stun) mon.stun = d.stun;
+          game.credit = id;
+          game.hitMonster(mon, d.dmg, d.cap, true, d.drill ? { drill: true } : d.gun ? {} : undefined);
+          game.credit = null;
+        }
+        if (d.t === 'stun' && mon) mon.stun = d.stun;
+        if (d.t === 'wake') c.wake(d.who);
+        if (d.t === 'gate') { const g = game.map.gates[d.i]; if (g && !g.open && !g.sealed) { game.map.openGate(g); link.all({ t: 'gate', i: d.i }); } }
+        if (d.t === 'repair') { const s = game.map.spawns[d.i]; if (s && s.boards < 4) game.map.setBoards(s, s.boards + 1); }
+      },
+    });
+    c.role = 'host';
+    c.lobby = true;
+  };
+  const welcome = () => ({ t: 'start', gates: game.map.gates.map(g => g.open), sealed: game.map.gates[0].sealed });
+  c.start = () => { c.lobby = false; link.all(welcome()); };
+  c.players = () => [game.player, ...c.mates.values()];
+  c.tellKill = (m, coins) => link.send(m.by, { t: 'kill', coins, at: [m.pos.x, m.pos.z] });
+  c.hurt = (player, dmg, chill, push, steal) => link.send(player.id, { t: 'hurt', dmg, chill, push: push && [push.x, push.z], steal });
+  c.event = data => link?.all(data);
+  c.allDown = () => c.players().every(p => p.down);
+
+  function snapshot() {
+    const w = game.waves, list = game.monsters.list;
+    return {
+      t: 'snap',
+      mon: list.map(m => [m.id, m.type, round(m.pos.x), round(m.pos.y), round(m.pos.z), round(m.hp), m.state, m.hidden ? 1 : 0, round(m.stateT), round(m.stun || 0), m.airborne ? 1 : 0, round(m.squash), m.maxHp]),
+      wave: w.wave, active: w.active, rest: round(w.rest), left: w.left(),
+      players: [['host', me()], ...[...c.mates].map(([id, m]) => [id, { hero: m.hero, x: m.want.x, y: m.want.y, z: m.want.z, yaw: m.yaw, pitch: m.pitch, down: m.down, gun: m.gun, lure: null }])],
+      boards: game.map.spawns.map(s => s.boards),
+      shots: game.monsters.shots.map(s => [round(s.mesh.position.x), round(s.mesh.position.y), round(s.mesh.position.z), s.grav ? 1 : 0]),
+      rings: game.monsters.rings.filter(r => r.parent).map(r => [round(r.position.x), round(r.position.z), r.userData.radius]),
+      walls: game.monsters.walls.map(w => [w.mesh.position.x, w.mesh.position.z, w.mesh.rotation.y]),
+      drops: game.drops.map(d => [d.type, round(d.mesh.position.x), round(d.mesh.position.z)]),
+      pools: game.monsters.puddles.map(u => [round(u.mesh.position.x), round(u.mesh.position.z), u.r, u.mesh.material.color.getHex()]),
+    };
+  }
+
+  // ---------- guest ----------
+  c.join = async code => {
+    c.leave();
+    c.code = code.toUpperCase().trim();
+    link = await joinRoom(c.code, {
+      message: (_, d) => receive(d),
+      closed: reason => hooks.closed(reason),
+    });
+    c.role = 'guest';
+    c.lobby = true;
+    link.send({ t: 'hello', s: { hero: game.ui.hero, x: 0, y: 0, z: 7, yaw: 0, pitch: 0, down: false, gun: 'acorn', lure: null } });
+  };
+
+  function receive(d) {
+    if (d.t === 'full') return hooks.closed('That room already has four players.');
+    if (d.t === 'start') { c.lobby = false; hooks.guestStart(d); return; }
+    if (game.state === 'menu' || c.lobby) return;
+    const mons = game.monsters;
+    if (d.t === 'snap') {
+      const seen = new Set();
+      const known = new Map(mons.list.map(m => [m.id, m]));
+      for (const [id, type, x, y, z, hp, state, hidden, stateT, stun, airborne, squash, maxHp] of d.mon) {
+        if (!TYPES[type]) continue;
+        let m = known.get(id);
+        if (!m) { m = mons.spawn(type, x, z, 1, 1, null); m.id = id; m.want = new THREE.Vector3(x, y, z); }
+        m.want.set(x, y, z);
+        Object.assign(m, { hp, maxHp, state, hidden: !!hidden, stateT, stun, netStun: stun, airborne: !!airborne, squash: Math.max(m.squash, squash) });
+        seen.add(id);
+      }
+      for (const m of [...mons.list]) if (!seen.has(m.id)) mons.vanish(m);
+      const w = game.waves;
+      if (d.wave > w.wave) { game.ui.message(`Wave ${d.wave}`); sfx.wave(); if (game.player.down) hooks.revive(); }
+      Object.assign(w, { wave: d.wave, active: d.active, rest: d.rest });
+      w.left = () => d.left;
+      const here = new Set();
+      for (const [id, s] of d.players) if (id !== link.id) { here.add(id); apply(mate(id, s.hero), s); }
+      for (const [id, m] of c.mates) if (!here.has(id)) { undress(m); c.mates.delete(id); }
+      d.boards.forEach((n, i) => { if (game.map.spawns[i].boards !== n) game.map.setBoards(game.map.spawns[i], n); });
+      drawHazards(d);
+    }
+    if (d.t === 'gate') { const g = game.map.gates[d.i]; if (!g.open) game.map.openGate(g); }
+    if (d.t === 'reveal' && game.map.reveal()) game.ui.message('The trees past the Old Mill are parting…', 5);
+    if (d.t === 'hurt') hooks.hurt(d.dmg, d.chill, d.push && new THREE.Vector3(d.push[0], 0, d.push[1]), d.steal);
+    if (d.t === 'kill') hooks.killReward(d.coins, d.at);
+    if (d.t === 'revive') hooks.revive();
+    if (d.t === 'over') hooks.over(d.wave);
+    if (d.t === 'power') hooks.power(d.type);
+    if (d.t === 'menu') { c.lobby = true; hooks.toMenu(); }
+  }
+
+  function drawHazards({ shots, pools, rings, walls, drops }) {
+    for (const g of ghosts) game.scene.remove(g);
+    ghosts = [];
+    const add = (color, x, y, z, sx, sy, sz) => {
+      const holder = new THREE.Group();
+      part(holder, 'round', color, sx, sy, sz, x, y, z);
+      game.scene.add(holder);
+      ghosts.push(holder);
+    };
+    for (const [x, y, z, snow] of shots) add(snow ? 0xf4fbff : 0x3a7a30, x, y, z, 0.45, 0.45, 0.45);
+    for (const [x, z, r, color] of pools) add(color, x, 0.06, z, r * 2, 0.1, r * 2);
+    for (const [x, z, radius] of rings) for (let k = 0; k < 28; k++) add(0xff5030, x + Math.cos(k / 28 * 6.283) * radius, 0.1, z + Math.sin(k / 28 * 6.283) * radius, 0.45, 0.12, 0.45);
+    for (const [type, x, z] of drops) add(hooks.powerColor(type), x, 1, z, 0.8, 0.8, 0.8);
+    // snow walls also stop a guest's own shots
+    game.monsters.walls.length = 0;
+    for (const [x, z, turn] of walls) {
+      const dir = new THREE.Vector3(Math.sin(turn), 0, Math.cos(turn));
+      const wall = snowWallMesh(new THREE.Vector3(x - dir.x * 1.4, 0, z - dir.z * 1.4), dir);
+      game.scene.add(wall.mesh);
+      ghosts.push(wall.mesh);
+      game.monsters.walls.push(wall);
+    }
+  }
+
+  // hit claims from a guest's own shots and abilities
+  c.claim = (m, dmg, cap, gun) => link.send({ t: 'hit', id: m.id, dmg: round(dmg), cap, stun: m.stun > (m.netStun || 0) ? m.stun : 0, gun: !!gun, drill: !!gun?.drill });
+  c.tellGate = i => (c.guest() ? link.send({ t: 'gate', i }) : link?.all({ t: 'gate', i }));
+  c.tellRepair = i => { if (c.guest()) link.send({ t: 'repair', i }); };
+
+  // ---------- every frame ----------
+  c.update = dt => {
+    if (!c.on() || c.lobby) return;
+    animateMates(dt);
+    // hold E beside a sleepy teammate to wake them
+    const p = game.player;
+    const near = [...c.mates.values()].find(m => m.down && m.pos.distanceTo(p.pos) < 2.5);
+    if (near && !p.down) {
+      reviving = game.keys.KeyE ? reviving + dt : 0;
+      game.prompt = reviving ? `Waking ${heroInfo(near.hero).name}… ${Math.round(reviving / 2.5 * 100)}%` : `[Hold E] Wake ${heroInfo(near.hero).name}`;
+      if (reviving >= 2.5) {
+        reviving = 0;
+        if (c.host()) link.send(near.id, { t: 'revive' });
+        else link.send({ t: 'wake', who: near.id });
+      }
+    } else reviving = 0;
+    if ((timer -= dt) > 0) return;
+    timer = RATE;
+    if (c.host()) link.all(snapshot());
+    else {
+      for (const m of game.monsters.list) if (m.stun > (m.netStun || 0)) { link.send({ t: 'stun', id: m.id, stun: m.stun }); m.netStun = m.stun; }
+      link.send({ t: 'me', s: me() });
+    }
+  };
+  // a guest waking someone goes through the host
+  c.wake = who => { if (who === 'host') hooks.revive(); else link.send(who, { t: 'revive' }); };
+  return c;
+}
