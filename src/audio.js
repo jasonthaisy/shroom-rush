@@ -1,18 +1,40 @@
-let ctx, master, musicTimer;
+let ctx, master, musicBus, sfxBus, musicTimer;
 let muted = false;
+const KEY = 'shroomrush.sound';
+export const volumes = { all: 1, music: 1, sfx: 1 };
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  for (const k in volumes) if (saved?.[k] >= 0 && saved[k] <= 1) volumes[k] = saved[k];
+} catch { /* nothing saved yet */ }
+
+function applyVolumes() {
+  if (!ctx) return;
+  master.gain.value = muted ? 0 : 0.35 * volumes.all;
+  musicBus.gain.value = volumes.music;
+  sfxBus.gain.value = volumes.sfx;
+}
+export function setVolume(kind, value) {
+  volumes[kind] = value;
+  applyVolumes();
+  try { localStorage.setItem(KEY, JSON.stringify(volumes)); } catch { /* private window */ }
+}
 
 export function initAudio() {
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : 0.35;
     master.connect(ctx.destination);
+    musicBus = ctx.createGain();
+    sfxBus = ctx.createGain();
+    musicBus.connect(master);
+    sfxBus.connect(master);
+    applyVolumes();
     let step = 0;
     const tune = [0, 4, 7, 9, 7, 4, 2, 4, 0, 4, 7, 12, 9, 7, 4, 2];
     musicTimer = setInterval(() => {
       if (ctx.state !== 'running') return;
-      tone(262 * 2 ** (tune[step % 16] / 12), 0.25, 'triangle', 0.07);
-      if (step % 4 === 0) tone(65.4 * 2 ** ([0, 5, 7, 5][(step / 4) % 4] / 12), 0.6, 'sine', 0.18);
+      tone(262 * 2 ** (tune[step % 16] / 12), 0.25, 'triangle', 0.07, 0, 0, musicBus);
+      if (step % 4 === 0) tone(65.4 * 2 ** ([0, 5, 7, 5][(step / 4) % 4] / 12), 0.6, 'sine', 0.18, 0, 0, musicBus);
       step++;
     }, 300);
   }
@@ -20,12 +42,12 @@ export function initAudio() {
 }
 export function toggleMute() {
   muted = !muted;
-  if (master) master.gain.value = muted ? 0 : 0.35;
+  applyVolumes();
   return muted;
 }
 export function suspendAudio() { ctx?.suspend(); }
 
-function tone(freq, dur, type = 'square', vol = 0.3, slide = 0, delay = 0) {
+function tone(freq, dur, type = 'square', vol = 0.3, slide = 0, delay = 0, bus = sfxBus) {
   if (!ctx) return;
   const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type;
@@ -33,7 +55,7 @@ function tone(freq, dur, type = 'square', vol = 0.3, slide = 0, delay = 0) {
   if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), t + dur);
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(master);
+  o.connect(g).connect(bus);
   o.start(t);
   o.stop(t + dur);
 }

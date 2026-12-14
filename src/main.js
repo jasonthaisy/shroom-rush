@@ -12,7 +12,7 @@ import { createFx } from './fx.js';
 import { makeSky } from './scenery.js';
 import { createUI } from './ui.js';
 import { part, makeGun, label } from './models.js';
-import { initAudio, suspendAudio, toggleMute, sfx } from './audio.js';
+import { initAudio, suspendAudio, toggleMute, sfx, volumes, setVolume } from './audio.js';
 
 const canvas = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
@@ -117,6 +117,7 @@ function newGame() {
 function setState(state) {
   game.state = state;
   ui.show(state);
+  document.getElementById('sound').classList.add('hidden');
   for (const k in keys) keys[k] = false;
   mouse.fire = mouse.aim = mouse.clicked = false;
   if (state !== 'playing') {
@@ -419,7 +420,7 @@ Object.assign(game, { step, render, newGame, setState, give, swap, reload, nearb
 // secret developer panel: Shift + `
 
 addEventListener('keydown', e => {
-  if (e.code === 'KeyM') ui.message(toggleMute() ? 'Sound off' : 'Sound on', 1);
+  if (e.code === 'KeyM' && e.target.id !== 'code') ui.message(toggleMute() ? 'Sound off' : 'Sound on', 1);
   if (game.state !== 'playing') return;
   if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
@@ -500,6 +501,25 @@ $('join').onclick = () => { if ($('code').value.trim().length === 5) connect(() 
 $('leave').onclick = () => { coop.leave(); lobby(); note(''); };
 $('start').onclick = startRun;
 $('again').onclick = startRun;
+// sound settings, reachable from the menu and the pause screen
+function closeSound() {
+  if ($('sound').classList.contains('hidden')) return;
+  $('sound').classList.add('hidden');
+  if (game.state === 'paused' || game.state === 'menu') suspendAudio();
+}
+for (const b of document.querySelectorAll('.soundbtn')) b.onclick = () => {
+  initAudio();   // so the music can be heard while adjusting
+  $('sound').classList.remove('hidden');
+};
+for (const slider of document.querySelectorAll('[data-volume]')) {
+  const kind = slider.dataset.volume, show = () => { slider.nextElementSibling.textContent = `${slider.value}%`; };
+  slider.value = Math.round(volumes[kind] * 100);
+  show();
+  slider.oninput = () => { setVolume(kind, slider.value / 100); show(); };
+  if (kind !== 'music') slider.onchange = () => sfx.coin();
+}
+$('sounddone').onclick = closeSound;
+addEventListener('keydown', e => { if (e.code === 'Escape') closeSound(); });
 // a hidden host tab must keep the world moving; worker timers are not slowed like page timers
 const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)'], { type: 'text/javascript' })));
 ticker.onmessage = () => { if (document.hidden && coop.host()) step(0.05); };

@@ -38,3 +38,7 @@ button:hover{background:#84734f}
 #code{font:bold 20px Verdana;width:120px;text-align:center;text-transform:uppercase;padding:8px;margin-right:6px;border:4px solid #a8966f;border-radius:4px}
 #netnote{font-size:18px;color:#8ff0ff;min-height:22px}
 h1{font-size:52px}
+#sound{z-index:4;background:#14130cf2}
+#sound label{display:flex;align-items:center;gap:12px;font-size:18px;width:min(460px,90vw)}
+#sound label input{flex:1;accent-color:#ffd83d;margin-left:auto;max-width:230px}
+#sound output{width:4ch;text-align:right}

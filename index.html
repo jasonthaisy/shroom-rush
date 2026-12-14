@@ -39,10 +39,19 @@
     <button id="leave" class="hidden">Leave room</button>
   </div>
   <p id="netnote"></p>
+  <button class="soundbtn">Sound</button>
   <p class="keys">WASD move · Mouse aim · Click fire · Right-click zoom · R reload · Q special · Shift sprint · Space jump · E buy / repair · 1 2 swap · M mute · Esc pause</p>
   <p id="best"></p>
 </div>
-<div id="pause" class="screen hidden"><h2>Paused</h2><button id="resume">Resume</button><button id="quit">Main menu</button></div>
+<div id="pause" class="screen hidden"><h2>Paused</h2><button id="resume">Resume</button><button class="soundbtn">Sound</button><button id="quit">Main menu</button></div>
+<div id="sound" class="screen hidden">
+  <h2>Sound</h2>
+  <label>Overall <input type="range" min="0" max="100" data-volume="all"><output></output></label>
+  <label>Music <input type="range" min="0" max="100" data-volume="music"><output></output></label>
+  <label>Sound effects <input type="range" min="0" max="100" data-volume="sfx"><output></output></label>
+  <p class="keys">M mutes everything</p>
+  <button id="sounddone">Done</button>
+</div>
 <div id="over" class="screen hidden"><h2>You got sleepy…</h2><p id="result"></p><button id="again">Play again</button><button id="tomenu">Main menu</button></div>
 
 <script type="module" src="src/main.js"></script>
