@@ -9,7 +9,7 @@ export function createPlayer(scene, camera, heroId) {
   scene.add(hero.root);
   const p = {
     pos: new THREE.Vector3(0, 0, 7), yaw: 0, pitch: -0.12, vy: 0,
-    hp: info.hp || 100, maxHp: info.hp || 100, info, sinceHurt: 99, moving: 0, sprint: false, aim: 0,
+    hp: info.hp || 100, maxHp: info.hp || 100, info, sinceHurt: 99, moving: 0, sprint: false, aim: 0, run: 0,
     perks: {}, hero, gunMesh: null,
   };
   p.equip = id => {
@@ -80,8 +80,10 @@ export function createPlayer(scene, camera, heroId) {
     }
     camera.position.copy(cam);
     camera.lookAt(cam.clone().add(dir));
-    const fov = 70 - p.aim * 22 + (p.sprint ? 6 : 0);
-    if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    // ease the wider sprint view in and out instead of snapping to it
+    p.run += ((p.sprint ? 1 : 0) - p.run) * (1 - Math.exp(-dt * 6));
+    const fov = 70 - p.aim * 22 + p.run * 6;
+    if (Math.abs(camera.fov - fov) > 0.001) { camera.fov = fov; camera.updateProjectionMatrix(); }
   };
   p.lookDir = () => new THREE.Vector3(Math.sin(p.yaw) * Math.cos(p.pitch), Math.sin(p.pitch), Math.cos(p.yaw) * Math.cos(p.pitch));
   return p;
