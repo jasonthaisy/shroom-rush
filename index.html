@@ -54,6 +54,14 @@
 </div>
 <div id="over" class="screen hidden"><h2>You got sleepy…</h2><p id="result"></p><button id="again">Play again</button><button id="tomenu">Main menu</button></div>
 
+<div id="dev" class="screen hidden">
+  <h2>Dev mode</h2>
+  <label>Start at wave <input id="devwave" type="number" min="1" max="99" value="11"></label>
+  <label>Class <select id="devclass"></select></label>
+  <label>Coins <input id="devcoins" type="number" min="0" step="500" value="10000"></label>
+  <button id="devstart">Start</button><button id="devclose">Close</button>
+</div>
+
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

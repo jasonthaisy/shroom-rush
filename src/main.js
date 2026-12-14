@@ -50,6 +50,9 @@ const ui = createUI();
 const fx = createFx(scene);
 const keys = {};
 const mouse = { fire: false, aim: false, clicked: false };
+// dev mode and test keys work only when the game is run on your own computer
+const onLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+const debug = onLocalhost && new URLSearchParams(location.search).has('debug');
 
 export const game = { state: 'menu', camera, scene, renderer, ui, fx, keys, mouse, guns: [], power: {}, drops: [] };
 let world = null;
@@ -104,7 +107,7 @@ function newGame() {
   game.player = createPlayer(scene, camera, ui.hero);
   game.monsters = createMonsters(scene, game.map, fx);
   game.waves = createWaves(game);
-  Object.assign(game, { coins: 500, guns: [], slot: 0, reloading: 0, cooldown: 0, power: { double: 0, instant: 0 }, drops: [], poofs: 0, prompt: '', flowTimer: 0, area: 'square' });
+  Object.assign(game, { coins: 500, guns: [], slot: 0, reloading: 0, cooldown: 0, power: { double: 0, instant: 0 }, drops: [], poofs: 0, devRun: false, prompt: '', flowTimer: 0, area: 'square' });
   game.ability?.clear();
   coop?.mates.forEach(x => x.model = (x.model && (x.model.anim.stop(), scene.remove(x.model.hero.root)), null));
   game.ability = createAbility(game, ui.hero);
@@ -391,7 +394,7 @@ function revive() {
 }
 function gameOver(wave) {
   const best = Math.max(wave, +localStorage.getItem('sporefall.best') || 0);
-  localStorage.setItem('sporefall.best', best);
+  if (!game.devRun) localStorage.setItem('sporefall.best', best);
   ui.result(wave, game.poofs, best);
   document.getElementById('again').classList.toggle('hidden', coop.guest());
   sfx.sleepy();
@@ -418,8 +421,35 @@ function render(dt = 0) {
 Object.assign(game, { step, render, newGame, setState, give, swap, reload, nearby, drop });
 
 // secret developer panel: Shift + `
+const dev = document.getElementById('dev');
+function openDev() {
+  if (!onLocalhost || coop.on()) return;
+  if (game.state === 'playing') setState('paused');
+  document.getElementById('devclass').value = ui.hero;
+  dev.classList.toggle('hidden');
+}
+function startAt() {
+  const wave = Math.max(1, Math.min(99, +document.getElementById('devwave').value || 1));
+  ui.hero = document.getElementById('devclass').value;
+  dev.classList.add('hidden');
+  newGame();
+  play();
+  game.devRun = true;
+  game.coins = Math.max(0, +document.getElementById('devcoins').value || 0);
+  game.waves.wave = wave - 1;
+  // past the first ten waves the whole first area is already open
+  if (wave >= 11) {
+    for (const g of game.map.gates.slice(1)) game.map.openGate(g);
+    game.map.reveal();
+  }
+  game.map.updateFlow(game.player.pos.x, game.player.pos.z);
+}
+for (const h of HEROES) document.getElementById('devclass').add(new Option(h.name, h.id));
+document.getElementById('devstart').onclick = startAt;
+document.getElementById('devclose').onclick = () => dev.classList.add('hidden');
 
 addEventListener('keydown', e => {
+  if (e.code === 'Backquote' && e.shiftKey) { openDev(); return; }
   if (e.code === 'KeyM' && e.target.id !== 'code') ui.message(toggleMute() ? 'Sound off' : 'Sound on', 1);
   if (game.state !== 'playing') return;
   if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) e.preventDefault();
@@ -431,6 +461,12 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit1') swap(0);
   if (e.code === 'Digit2') swap(1);
   if (e.code === 'KeyP') setState('paused');
+  if (debug && !coop.on() && e.code === 'KeyK') game.coins += 5000;
+  if (debug && !coop.on() && e.code === 'KeyN') { game.waves.queue = []; game.monsters.clear(); }
+  if (debug && !coop.on() && e.code === 'KeyV') game.monsters.spawn('slime', game.player.pos.x, game.player.pos.z - 8, 1, 1);
+  const summon = { KeyJ: 'puffbee', KeyL: 'snowdrop', KeyO: 'peekamole', KeyC: 'kingslime' }[e.code];
+  if (debug && !coop.on() && summon) game.monsters.spawn(summon, game.player.pos.x, game.player.pos.z - 12, 1, 1);
+  if (debug && !coop.on() && e.code === 'KeyB') game.monsters.spawn('king', game.player.pos.x, game.player.pos.z - 10, 1, 1);
 });
 addEventListener('keyup', e => keys[e.code] = false);
 addEventListener('mousedown', e => {
@@ -577,3 +613,4 @@ renderer.setAnimationLoop(now => {
   }
   render(dt);
 });
+if (debug) window.game = game;

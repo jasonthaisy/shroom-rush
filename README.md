@@ -26,6 +26,9 @@ Players connect directly to each other (introduced by the free PeerJS service), 
     python3 -m http.server 8000 --bind 127.0.0.1
 Then open http://localhost:8000.
 
+## Dev mode (localhost only)
+Press Shift + ` to start at any wave, class and coin amount. Add `?debug` to the address for test keys: K coins, N clear wave, B King Truffle, V Big Slime, J Puffbee, L Snowdrop, O Peekamole, C King Slime. Neither works on the live site.
+
 ## Credits
 - Character models: "Mini Characters" by [Kenney](https://www.kenney.nl), CC0
 - [Three.js](https://threejs.org), MIT
