@@ -1,7 +1,7 @@
 // Playable characters, built from Kenney's "Mini Characters" models (CC0).
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
-import { makeGun } from './models.js';
+import { makeGun, part } from './models.js';
 import { clone } from '../vendor/utils/SkeletonUtils.js';
 import { HEROES, heroInfo } from './classes.js';
 
@@ -19,6 +19,24 @@ function prepare(object) {
   return object;
 }
 
+// western extras for the cowgirl, in model units, riding on her own bones
+function westernWear(bone) {
+  const hat = new THREE.Group();
+  hat.position.set(0, 0.305, -0.04);
+  hat.rotation.x = -0.12;   // tipped back so her face shows
+  hat.scale.setScalar(0.82);
+  part(hat, 'cyl', 0xa8702e, 0.74, 0.035, 0.66, 0, 0, 0);
+  part(hat, 'cyl', 0xa8702e, 0.38, 0.19, 0.36, 0, 0.11, 0);
+  part(hat, 'cyl', 0x5a2f1c, 0.395, 0.05, 0.375, 0, 0.045, 0);
+  for (const side of [-1, 1]) part(hat, 'box', 0xa8702e, 0.09, 0.035, 0.42, side * 0.31, 0.03, 0).rotation.z = side * 0.55;
+  bone('head').add(hat);
+  const scarf = new THREE.Group();
+  scarf.position.set(0, 0.145, 0.135);
+  part(scarf, 'cone', 0xd8382c, 0.24, 0.14, 0.07, 0, -0.03, 0).rotation.z = Math.PI;
+  part(scarf, 'box', 0xd8382c, 0.3, 0.045, 0.06, 0, 0.045, -0.01);
+  bone('torso').add(scarf);
+}
+
 export async function loadCharacters() {
   const loader = new GLTFLoader();
   const get = name => loader.loadAsync(`assets/characters/${name}.glb`);
@@ -32,6 +50,7 @@ export async function loadCharacters() {
     hand.rotation.y = -Math.PI / 2;
     hand.scale.setScalar(1.3 / SCALE);
     bone('arm-right').add(hand);
+    if (h.id === 'rogue') westernWear(bone);
     cache[h.id] = {
       scene, hand, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])),
       armL: bone('arm-left'), armR: bone('arm-right'), head: bone('head'),
@@ -52,9 +71,12 @@ export function makeHero(id, copy) {
   const root = new THREE.Group();
   const body = new THREE.Group();   // for leaning, hopping and squash
   root.add(body);
-  model.scene.scale.setScalar(SCALE);
+  // bulkier looks are drawn a bit smaller so the classes match; guns stay the same size
+  const size = heroInfo(id).size || 1;
+  model.scene.scale.setScalar(SCALE * size);
   body.add(model.scene);
   model.hand.clear();
+  model.hand.scale.setScalar(1.3 / SCALE / size);
   model.armL.getObjectByName('held')?.removeFromParent();
   return { id: heroInfo(id).id, root, body, hand: model.hand, model };
 }
@@ -75,7 +97,7 @@ const SIGNATURE = {
   guard: { right: [1.35, 0.75, 0], left: [0, 0, 1.0], clip: 'idle' },
   ranger: { right: [1.57, 0.1, 0], left: [-2.0, 0.1, 0], clip: 'walk' },
   mage: { right: [1.2, 0.9, 0], left: [0, 0, 1.0], clip: 'idle' },
-  rogue: { right: [0.7, -0.2, 0], left: [-0.4, 0, -0.9], clip: 'sprint' },
+  rogue: { right: [1.3, 0.35, 0], left: [0, 0, -1.0], clip: 'idle' },
   tinker: { right: [1.4, 0.2, 0], left: [0, 0, 1.15], clip: 'idle' },
 };
 

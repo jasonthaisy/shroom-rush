@@ -4,7 +4,7 @@ A cute wave-survival third-person shooter that runs in the browser. Play solo, o
 **Play:** https://jasonthaisy.github.io/shroom-rush/
 
 ## Controls
-WASD move · Mouse aim · Click fire · Right-click zoom · R reload · Q special · Shift sprint · Space jump · E buy / repair / wake · 1 2 swap · M mute · Esc pause
+WASD move · Mouse aim · Click fire · Right-click zoom · R reload · Q special · Shift sprint · Space jump · E buy / repair / wake · 1 2 / wheel swap · M mute · Esc pause
 
 ## Sound
 Use the **Sound** button on the main menu or pause screen to set overall, music and effects volume. M mutes.

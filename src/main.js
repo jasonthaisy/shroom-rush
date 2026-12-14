@@ -444,6 +444,15 @@ addEventListener('mouseup', e => {
   if (e.button === 2) mouse.aim = false;
 });
 addEventListener('contextmenu', e => e.preventDefault());
+// the wheel cycles your weapons; the short pause stops one trackpad swipe flipping back and forth
+let wheelWait = 0;
+addEventListener('wheel', e => {
+  if (game.state !== 'playing' || game.player.down || !e.deltaY || e.timeStamp < wheelWait) return;
+  const count = game.guns.length;
+  if (count < 2) return;
+  wheelWait = e.timeStamp + 250;
+  swap((game.slot + (e.deltaY > 0 ? 1 : count - 1)) % count);
+}, { passive: true });
 addEventListener('mousemove', e => {
   if (game.state !== 'playing' || !document.pointerLockElement) return;
   const s = 0.0024 * (mouse.aim ? 0.6 : 1);
