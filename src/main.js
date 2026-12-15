@@ -537,6 +537,9 @@ const coop = createCoop(game, {
   },
 });
 game.coop = coop;
+// share my bullet trails with teammates (trails that arrive from them pass remote = true)
+const drawTracer = fx.tracer;
+fx.tracer = (a, b, color, remote) => { drawTracer(a, b, color); if (!remote) coop.shot(a, b, color); };
 async function connect(action) {
   note('Connecting…');
   try { await action(); lobby(); }

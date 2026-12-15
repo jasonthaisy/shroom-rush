@@ -111,6 +111,7 @@ export function createCoop(game, hooks) {
           game.credit = null;
         }
         if (d.t === 'stun' && mon) mon.stun = d.stun;
+        if (d.t === 'shot') { drawShot(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
         if (d.t === 'wake') c.wake(d.who);
         if (d.t === 'gate') { const g = game.map.gates[d.i]; if (g && !g.open && !g.sealed) { game.map.openGate(g); link.all({ t: 'gate', i: d.i }); } }
         if (d.t === 'repair') { const s = game.map.spawns[d.i]; if (s && s.boards < 4) game.map.setBoards(s, s.boards + 1); }
@@ -183,6 +184,7 @@ export function createCoop(game, hooks) {
       d.boards.forEach((n, i) => { if (game.map.spawns[i].boards !== n) game.map.setBoards(game.map.spawns[i], n); });
       drawHazards(d);
     }
+    if (d.t === 'shot') drawShot(d);
     if (d.t === 'gate') { const g = game.map.gates[d.i]; if (!g.open) game.map.openGate(g); }
     if (d.t === 'reveal' && game.map.reveal()) game.ui.message('The trees past the Old Mill are parting…', 5);
     if (d.t === 'hurt') hooks.hurt(d.dmg, d.chill, d.push && new THREE.Vector3(d.push[0], 0, d.push[1]), d.steal);
@@ -216,6 +218,14 @@ export function createCoop(game, hooks) {
       game.monsters.walls.push(wall);
     }
   }
+
+  // bullet trails: everyone's shots are drawn on everyone's screen, relayed through the host
+  const drawShot = d => game.fx.tracer(new THREE.Vector3(...d.a), new THREE.Vector3(...d.b), d.c, true);
+  c.shot = (a, b, color) => {
+    if (!c.on() || c.lobby || !link) return;
+    const d = { t: 'shot', a: [round(a.x), round(a.y), round(a.z)], b: [round(b.x), round(b.y), round(b.z)], c: color };
+    if (c.host()) link.all(d); else link.send(d);
+  };
 
   // hit claims from a guest's own shots and abilities
   c.claim = (m, dmg, cap, gun) => link.send({ t: 'hit', id: m.id, dmg: round(dmg), cap, stun: m.stun > (m.netStun || 0) ? m.stun : 0, gun: !!gun, drill: !!gun?.drill });
