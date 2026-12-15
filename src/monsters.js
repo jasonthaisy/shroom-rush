@@ -27,6 +27,8 @@ addGrumpTypes(TYPES);
 // what each monster breaks into
 const SPLITS = { jelly: 'jellykid', slime: 'slimemid', slimemid: 'slimekid', kingslime: 'slime' };
 
+const MAX_SUMMONED = 4;   // King Slime's summoned slimes alive at once
+
 export function createMonsters(scene, map, fx) {
   const list = [];
   const rings = [];
@@ -151,6 +153,15 @@ export function createMonsters(scene, map, fx) {
         scene.add(mesh);
         puddles.push({ mesh, life: 8, r: 2.2 });
       }
+      // the grumpy one brings two grumpy Big Slimes down with every leap, up to the limit.
+      // A summoned slime counts until all of its pieces are gone.
+      if (m.grumpy) for (const side of [-1, 1]) {
+        if (new Set(list.filter(o => o.brood).map(o => o.brood)).size >= MAX_SUMMONED) break;
+        const kid = spawn('g-slime', m.pos.x + side * 3, m.pos.z, m.hpScale || 1, 1);
+        kid.hpScale = m.hpScale;
+        kid.brood = kid.id;
+        map.collide(kid.pos, kid.r);
+      }
     }
     return true;
   }
@@ -225,6 +236,7 @@ export function createMonsters(scene, map, fx) {
       if (!list.includes(g.a) || !list.includes(g.b)) continue;
       const big = spawn('g-slime', map.solidAt(g.x, g.z) ? g.a.pos.x : g.x, map.solidAt(g.x, g.z) ? g.a.pos.z : g.z, g.a.hpScale || 1, 1);
       big.hpScale = g.a.hpScale;
+      big.brood = g.a.brood;
       remove(g.a);
       remove(g.b);
     }
@@ -396,6 +408,7 @@ export function createMonsters(scene, map, fx) {
       const gap = side * m.r * 1.1;
       const kid = spawn(child, m.pos.x + gap, m.pos.z, m.hpScale || 1, 1);
       kid.hpScale = m.hpScale;
+      kid.brood = m.brood;
       map.collide(kid.pos, kid.r);
       kids.push(kid);
     }

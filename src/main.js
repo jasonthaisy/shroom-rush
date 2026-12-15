@@ -437,6 +437,7 @@ function startAt() {
   game.devRun = true;
   game.coins = Math.max(0, +document.getElementById('devcoins').value || 0);
   game.waves.wave = wave - 1;
+  game.waves.bossOnly = document.getElementById('devboss').checked;
   // past the first ten waves the whole first area is already open
   if (wave >= 11) {
     for (const g of game.map.gates.slice(1)) game.map.openGate(g);

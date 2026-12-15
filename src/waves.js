@@ -38,6 +38,7 @@ export function createWaves(game) {
     let boss = w.wave % 10 === 0 ? 'kingslime' : w.wave % 5 === 0 ? 'king' : null;
     if (boss && w.wave > 10) boss = `g-${boss}`;
     if (boss) w.queue.unshift(boss);
+    if (w.bossOnly) w.queue = boss ? [boss] : [];   // dev mode: just the boss
     w.active = true;
     const news = Object.keys(DEBUT).find(k => DEBUT[k] === w.wave);
     game.ui.message(news ? `Wave ${w.wave}: Grumpy ${NAMES[news]}! >:3` : boss ? `Wave ${w.wave}: ${boss.includes('slime') ? 'King Slime' : 'King Truffle'}!` : `Wave ${w.wave}`);
