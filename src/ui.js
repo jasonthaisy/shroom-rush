@@ -2,6 +2,7 @@ import { N, CELL, HALF, FLOOR, GATE, PROP } from './map.js';
 import { HEROES } from './classes.js';
 import { POWERUPS } from './waves.js';
 import { portraits } from './characters.js';
+import { PRANKS } from './pranks.js';
 
 const $ = id => document.getElementById(id);
 
@@ -57,6 +58,16 @@ export function createUI() {
       $('abfill').style.width = `${100 - ab.wait / ab.cooldown * 100}%`;
       text('power', Object.entries(g.power).filter(([, t]) => t > 0).map(([k, t]) => `${POWERUPS[k].name} ${Math.ceil(t)}s`).join('   '));
       $('hurt').style.opacity = Math.max(0, 1 - p.hp / p.maxHp) * (p.sinceHurt < 0.3 ? 1 : 0.7);
+      // a screen tint and a timer badge while a teammate's prank is on me
+      const pr = p.prank, look = pr && PRANKS[pr.fx], badge = $('prankbadge');
+      const tint = look?.verb ? `inset 0 0 110px 30px ${look.color}` : '';
+      if ($('prank').style.boxShadow !== tint && tint) $('prank').style.boxShadow = tint;
+      $('prank').style.opacity = tint ? Math.min(1, pr.t * 2) * 0.55 : 0;
+      badge.classList.toggle('hidden', !look?.verb);
+      if (look?.verb) {
+        if (badge.dataset.fx !== pr.fx) { badge.dataset.fx = pr.fx; badge.innerHTML = `<span>${look.icon}</span>`; }
+        badge.style.setProperty('--p', `${pr.t / pr.dur * 360}deg`);
+      }
       ui.minimap(g);
     },
     minimap(g) {

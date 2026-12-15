@@ -9,6 +9,7 @@ import { createMonsters } from './monsters.js';
 import { createWaves, POWERUPS } from './waves.js';
 import { GUNS, newGun, fire } from './weapons.js';
 import { createFx } from './fx.js';
+import { PRANKS, IMMUNE, createPrankLooks } from './pranks.js';
 import { makeSky } from './scenery.js';
 import { createUI } from './ui.js';
 import { part, makeGun, label } from './models.js';
@@ -54,7 +55,7 @@ const mouse = { fire: false, aim: false, clicked: false };
 const onLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const debug = onLocalhost && new URLSearchParams(location.search).has('debug');
 
-export const game = { state: 'menu', camera, scene, renderer, ui, fx, keys, mouse, guns: [], power: {}, drops: [] };
+export const game = { state: 'menu', camera, scene, renderer, ui, fx, looks: createPrankLooks(fx), keys, mouse, guns: [], power: {}, drops: [] };
 let world = null;
 
 function buildStations(map) {
@@ -348,6 +349,7 @@ function step(dt) {
   }
   updateDrops(dt);
   fx.update(dt);
+  game.looks.show(player.hero.root, player.down ? null : player.prank?.fx, dt);
 
   const near = active ? nearby() : null;
   game.prompt = player.down ? 'You are sleepy. A teammate can wake you.' : near?.text;
@@ -380,6 +382,22 @@ function hurt(dmg, chill, push, steal) {
   if (dmg) { player.hurt(dmg); sfx.hurt(); }
   if (chill) player.chill = Math.max(player.chill || 0, chill);
   return 0;
+}
+// a teammate's shot landed on me: it never hurts, it only changes how I move
+function prank(kind, from, dir) {
+  const { player, ability } = game, P = PRANKS[kind];
+  if (!P || !coop.grief || !coop.on() || player.down || ability.shield || player.immune > 0) return;
+  player.immune = IMMUNE;
+  player.prank = { fx: kind, t: P.dur, dur: P.dur };
+  if (P.knock && dir) {
+    const n = Math.hypot(dir[0], dir[1]) || 1;
+    player.knock = { x: dir[0] / n * P.knock, z: dir[1] / n * P.knock };
+  }
+  if (P.hop) player.vy = P.hop;
+  if (kind === 'chill') player.chill = Math.max(player.chill || 0, P.dur);
+  player.shake = Math.max(player.shake || 0, P.shake);
+  sfx[P.sound]();
+  if (P.verb) ui.message(`${heroInfo(from).name} ${P.verb} you!`, 2);
 }
 function revive() {
   const p = game.player;
@@ -423,7 +441,8 @@ Object.assign(game, { step, render, newGame, setState, give, swap, reload, nearb
 // secret developer panel: Shift + `
 const dev = document.getElementById('dev');
 function openDev() {
-  if (!onLocalhost || coop.on()) return;
+  // in co-op only the host can use it, from the lobby, so a second tab can join and test
+  if (!onLocalhost || coop.guest() || (coop.host() && game.state !== 'menu')) return;
   if (game.state === 'playing') setState('paused');
   document.getElementById('devclass').value = ui.hero;
   dev.classList.toggle('hidden');
@@ -432,18 +451,21 @@ function startAt() {
   const wave = Math.max(1, Math.min(99, +document.getElementById('devwave').value || 1));
   ui.hero = document.getElementById('devclass').value;
   dev.classList.add('hidden');
+  if (coop.host()) { coop.lobby = true; coop.grief = document.getElementById('devgrief').checked; }
   newGame();
   play();
   game.devRun = true;
   game.coins = Math.max(0, +document.getElementById('devcoins').value || 0);
   game.waves.wave = wave - 1;
   game.waves.bossOnly = document.getElementById('devboss').checked;
+  game.waves.empty = document.getElementById('devempty').checked;   // the wave stays open with nothing in it
   // past the first ten waves the whole first area is already open
   if (wave >= 11) {
     for (const g of game.map.gates.slice(1)) game.map.openGate(g);
     game.map.reveal();
   }
   game.map.updateFlow(game.player.pos.x, game.player.pos.z);
+  if (coop.host()) coop.start();   // tell the guests only after the dev settings are in
 }
 for (const h of HEROES) document.getElementById('devclass').add(new Option(h.name, h.id));
 document.getElementById('devstart').onclick = startAt;
@@ -506,13 +528,14 @@ function lobby() {
   $('joinrow').classList.toggle('hidden', inRoom);
   $('host').classList.toggle('hidden', inRoom);
   $('leave').classList.toggle('hidden', !inRoom);
+  $('griefrow').classList.toggle('hidden', !coop.host());
   $('start').classList.toggle('hidden', coop.guest());
   $('start').textContent = coop.host() ? (coop.lobby ? 'Start co-op' : 'Restart co-op') : 'Play solo';
   if (coop.host()) note(`Room code: ${coop.code} · ${coop.mates.size + 1} of 4 players`);
   else if (coop.guest()) note(`In room ${coop.code}. Waiting for the host to start…`);
 }
 function startRun() {
-  if (coop.host()) coop.lobby = true;
+  if (coop.host()) { coop.lobby = true; coop.grief = $('grief').checked; }
   newGame();
   play();
   if (coop.host()) coop.start();
@@ -520,6 +543,7 @@ function startRun() {
 const coop = createCoop(game, {
   lobbyChanged: lobby,
   hurt,
+  prank,
   revive,
   killReward(coins) { game.poofs++; earn(coins); sfx.coin(); },
   power: applyPower,

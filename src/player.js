@@ -29,8 +29,12 @@ export function createPlayer(scene, camera, heroId) {
     const r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
     p.sprint = !!(keys.ShiftLeft || keys.ShiftRight) && f > 0 && !aiming;
     p.chill = Math.max(0, (p.chill || 0) - dt);
-    let speed = 6 * (info.speed || 1) * (p.chill ? 0.6 : 1) * (p.boost || 1) * (p.perks.swift ? 1.25 : 1) * (p.sprint ? 1.55 : 1) * (aiming ? 0.6 : 1);
-    const len = Math.hypot(f, r);
+    p.immune = Math.max(0, (p.immune || 0) - dt);
+    if (p.prank && (p.prank.t -= dt) <= 0) p.prank = null;
+    const fx = p.prank?.fx, rooted = fx === 'honey', floaty = fx === 'bubble';
+    if (floaty || fx === 'zap') p.sprint = false;
+    let speed = 6 * (info.speed || 1) * (p.chill ? 0.6 : 1) * (floaty ? 0.7 : 1) * (fx === 'zap' ? 0.3 : 1) * (p.boost || 1) * (p.perks.swift ? 1.25 : 1) * (p.sprint ? 1.55 : 1) * (aiming ? 0.6 : 1);
+    const len = rooted ? 0 : Math.hypot(f, r);
     p.moving = len ? speed : 0;
     if (p.dash) {                         // a charge overrides the controls
       p.moving = p.dash.speed;
@@ -51,10 +55,26 @@ export function createPlayer(scene, camera, heroId) {
         map.collide(p.pos, 0.45);
       }
     }
-    if (keys.Space && p.pos.y <= 0) p.vy = 7;
-    p.vy -= 20 * dt;
-    p.pos.y = Math.max(0, p.pos.y + p.vy * dt);
-    if (p.pos.y === 0) p.vy = 0;
+    if (p.knock) {                        // shoved by a teammate's shot
+      const n = Math.ceil(Math.hypot(p.knock.x, p.knock.z) * dt / 0.3) || 1;
+      for (let k = 0; k < n; k++) {
+        p.pos.x += p.knock.x * dt / n;
+        p.pos.z += p.knock.z * dt / n;
+        map.collide(p.pos, 0.45);
+      }
+      const keep = Math.exp(-5 * dt);
+      p.knock.x *= keep; p.knock.z *= keep;
+      if (Math.hypot(p.knock.x, p.knock.z) < 0.5) p.knock = null;
+    }
+    if (floaty) {                         // drift up inside the bubble
+      p.vy = 0;
+      p.pos.y += (1.7 + Math.sin(performance.now() / 400) * 0.15 - p.pos.y) * Math.min(1, dt * 3);
+    } else {
+      if (keys.Space && p.pos.y <= 0 && !rooted) p.vy = 7;
+      p.vy -= 20 * dt;
+      p.pos.y = Math.max(0, p.pos.y + p.vy * dt);
+      if (p.pos.y === 0) p.vy = 0;
+    }
 
     p.sinceHurt += dt;
     if (p.sinceHurt > 4) p.hp = Math.min(p.maxHp, p.hp + 25 * dt);
@@ -79,7 +99,9 @@ export function createPlayer(scene, camera, heroId) {
       cam.copy(q);
     }
     camera.position.copy(cam);
-    camera.lookAt(cam.clone().add(dir));
+    p.shake = Math.max(0, (p.shake || 0) - dt * 3, fx === 'zap' ? 0.5 : 0);
+    if (p.shake) camera.position.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(p.shake * 0.5));
+    camera.lookAt(camera.position.clone().add(dir));
     // ease the wider sprint view in and out instead of snapping to it
     p.run += ((p.sprint ? 1 : 0) - p.run) * (1 - Math.exp(-dt * 6));
     const fov = 70 - p.aim * 22 + p.run * 6;

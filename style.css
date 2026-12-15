@@ -16,6 +16,12 @@ html,body{width:100%;height:100%;overflow:hidden;background:#1b1a12;font-family:
 #msg{position:absolute;top:18%;width:100%;text-align:center;font-size:30px;text-shadow:2px 2px 0 #000}
 #prompt{position:absolute;bottom:22%;width:100%;text-align:center;font-size:18px;color:#fff;text-shadow:2px 2px 0 #000}
 #power{position:absolute;top:12px;width:100%;text-align:center;font-size:16px;color:#8ff0ff;text-shadow:2px 2px 0 #000}
+#prank{position:absolute;inset:0;pointer-events:none;opacity:0}
+#prankbadge{position:absolute;left:50%;bottom:30%;transform:translateX(-50%);width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;background:conic-gradient(#ffd83d var(--p,360deg),#0008 0)}
+#prankbadge::before{content:'';position:absolute;inset:6px;border-radius:50%;background:#1d2a18}
+#prankbadge span{position:relative}
+#griefrow{display:flex;gap:8px;align-items:center;font-size:18px;cursor:pointer}
+#griefrow input{width:20px;height:20px;accent-color:#ffd83d}
 #hurt{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 40px #a33;opacity:0}
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#14130ccc;text-align:center;padding:20px;overflow:auto}
 h1{font-size:64px;letter-spacing:6px;color:#ffd83d;text-shadow:4px 4px 0 #5b2a12}

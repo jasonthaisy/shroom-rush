@@ -26,6 +26,8 @@
   <div id="msg"></div>
   <div id="prompt"></div>
   <div id="hurt"></div>
+  <div id="prank"></div>
+  <div id="prankbadge" class="hidden"></div>
 </div>
 
 <div id="menu" class="screen">
@@ -38,6 +40,7 @@
     <span id="joinrow"><input id="code" maxlength="5" placeholder="CODE" autocomplete="off"><button id="join">Join</button></span>
     <button id="leave" class="hidden">Leave room</button>
   </div>
+  <label id="griefrow" class="hidden"><input type="checkbox" id="grief"> Enable griefing</label>
   <p id="netnote"></p>
   <button class="soundbtn">Sound</button>
   <p class="keys">WASD move · Mouse aim · Click fire · Right-click zoom · R reload · Q special · Shift sprint · Space jump · E buy / repair · 1 2 / wheel swap · M mute · Esc pause</p>
@@ -60,6 +63,8 @@
   <label>Class <select id="devclass"></select></label>
   <label>Coins <input id="devcoins" type="number" min="0" step="500" value="10000"></label>
   <label>Boss only <input id="devboss" type="checkbox"></label>
+  <label>No monsters <input id="devempty" type="checkbox"></label>
+  <label>Griefing (co-op host) <input id="devgrief" type="checkbox" checked></label>
   <button id="devstart">Start</button><button id="devclose">Close</button>
 </div>
 

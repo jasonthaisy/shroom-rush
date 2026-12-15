@@ -39,6 +39,7 @@ export function createWaves(game) {
     if (boss && w.wave > 10) boss = `g-${boss}`;
     if (boss) w.queue.unshift(boss);
     if (w.bossOnly) w.queue = boss ? [boss] : [];   // dev mode: just the boss
+    if (w.empty) w.queue = [];                      // dev mode: no monsters at all
     w.active = true;
     const news = Object.keys(DEBUT).find(k => DEBUT[k] === w.wave);
     game.ui.message(news ? `Wave ${w.wave}: Grumpy ${NAMES[news]}! >:3` : boss ? `Wave ${w.wave}: ${boss.includes('slime') ? 'King Slime' : 'King Truffle'}!` : `Wave ${w.wave}`);
@@ -71,7 +72,7 @@ export function createWaves(game) {
         w.timer = Math.max(0.3, 1.8 - w.wave * 0.12);
       }
     }
-    if (!w.queue.length && !game.monsters.list.length) {
+    if (!w.empty && !w.queue.length && !game.monsters.list.length) {
       w.active = false;
       w.rest = 8;
       game.ui.message('All sent home! Catch your breath.');

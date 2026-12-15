@@ -71,4 +71,11 @@ export const sfx = {
   hurt: () => tone(330, 0.2, 'sine', 0.5, -200),
   wave: () => [392, 523, 659, 784].forEach((f, i) => tone(f, 0.3, 'triangle', 0.3, 0, i * 0.14)),
   sleepy: () => [523, 440, 349, 262].forEach((f, i) => tone(f, 0.5, 'sine', 0.3, 0, i * 0.3)),
+  honey: () => { tone(220, 0.4, 'sine', 0.4, -140); tone(150, 0.35, 'triangle', 0.3, -60, 0.1); },
+  frost: () => [1200, 1500, 1800].forEach((f, i) => tone(f, 0.25, 'triangle', 0.2, -300, i * 0.05)),
+  bubble: () => { tone(400, 0.25, 'sine', 0.4, 500); tone(700, 0.2, 'sine', 0.25, 500, 0.1); },
+  pop: () => tone(900, 0.08, 'square', 0.2, -700),
+  zap: () => { tone(1500, 0.15, 'sawtooth', 0.3, -1200); tone(800, 0.1, 'square', 0.25, 300, 0.05); },
+  thump: () => tone(130, 0.15, 'sine', 0.6, -70),
+  boom: () => { tone(90, 0.4, 'sawtooth', 0.5, -50); tone(60, 0.5, 'sine', 0.6, -20); },
 };
