@@ -27,10 +27,10 @@ export function createWaves(game) {
     if (debut) for (let i = 0; i < 4; i++) w.queue[(i * 5 + 1) % w.queue.length] = debut;
     // big slimes join from wave 6, one more each wave up to four
     for (let i = 0; i < Math.min(4, w.wave - 5); i++) w.queue[(i * 5 + 3) % w.queue.length] = 'slime';
-    // from wave 11 the grumpy variants join, newest ones guaranteed
+    // from wave 11 only grumpy variants appear (those that have debuted), newest ones guaranteed
     if (w.wave >= 11) {
-      const out = Object.keys(DEBUT).filter(k => DEBUT[k] <= w.wave && !TYPES[k].boss && k !== 'g-slime');
-      w.queue = w.queue.map(k => k === 'slime' ? (w.wave >= 16 ? 'g-slime' : k) : Math.random() < 0.6 ? out[Math.random() * out.length | 0] : k);
+      const out = Object.keys(DEBUT).filter(k => DEBUT[k] <= w.wave && !TYPES[k].boss);
+      w.queue = w.queue.map(() => out[Math.random() * out.length | 0]);
       const fresh = Object.keys(DEBUT).filter(k => DEBUT[k] === w.wave && !TYPES[k].boss);
       fresh.forEach((k, f) => { for (let i = 0; i < 4; i++) w.queue[(i * 5 + f * 2) % w.queue.length] = k; });
     }
