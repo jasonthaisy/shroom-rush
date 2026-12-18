@@ -49,3 +49,17 @@ h1{font-size:52px}
 #sound label{display:flex;align-items:center;gap:12px;font-size:18px;width:min(460px,90vw)}
 #sound label input{flex:1;accent-color:#ffd83d;margin-left:auto;max-width:230px}
 #sound output{width:4ch;text-align:right}
+
+#maps{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.map{min-width:250px;padding:14px 30px}
+.map b{font-size:18px;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}.map span{font-size:12px;font-weight:normal;color:#d8d0b8}
+.map i{font-style:normal;font-size:11px;background:#ff7aa8;color:#3a1020;border-radius:8px;padding:1px 6px;margin-left:4px;vertical-align:middle}
+.map.sel{border-color:#ffd83d;background:#8a7540}
+
+#actions{display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap}
+#start{background:#8a7540;border-color:#ffd83d;color:#fff3c4;padding:12px 40px;font-size:20px}
+#start:hover{background:#a58b4c}
+.or{font-size:13px;color:#bdb49c;padding-left:22px;border-left:2px solid #6b5d43;line-height:34px}
+#joinrow{display:inline-flex;align-items:center}
+#code{height:46px;margin-right:6px}
+#actions button{height:46px;padding-top:0;padding-bottom:0}

@@ -1,0 +1,553 @@
+// Funhouse Mansion: a chibi-style mansion with stairs, a basement and an upper floor.
+// It shares the town's grid, so collision, paths and shooting work the same, but every
+// cell also has a floor height. The rooms sit side by side (never on top of each other),
+// so one flat grid still describes the whole building.
+import * as THREE from '../vendor/three.module.js';
+import { part, mat, label } from './models.js';
+import { tex } from './textures.js';
+import { tagBlock, blockOf, cullBlocks, groupByBlock } from './optimize.js';
+import { bake } from './scenery.js';
+import { CELL, N, HALF, FLOOR, SOLID, WALL, GATE, PROP, toCell, cellMid } from './map.js';
+
+// world rectangles [x0, x1, z0, z1]
+export const MANSION_AREAS = {
+  foyer: [-28, 28, 0, 50],
+  courtyard: [-56, -2, -56, -4],
+  library: [2, 56, -56, -4],
+  basement: [-28, 26, 50, 106],
+};
+export const MANSION_NAMES = [['foyer', 'Grand Foyer'], ['courtyard', 'Courtyard'], ['library', 'Library'], ['basement', 'Basement']];
+const UPPER = 5, CELLAR = -4;       // floor heights
+const STEP = 0.5;                   // height of one stair step
+const FOYER_CEIL = 12, LIBRARY_CEIL = UPPER + 7, CELLAR_CEIL = CELLAR + 6;   // ceiling heights; walls rise to meet them
+const WALLH = 7;                    // walls rise this far above the highest floor beside them
+
+// the basement is a small maze: 8 x 8 rooms, each 4 units wide with a 2 unit wall between
+export const MAZE = { cols: 8, rows: 8, x: -26, z: 54, entrances: [1, 6] };
+
+// small seeded random numbers, so every game builds the same mansion
+const seeded = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+// A maze with loops and no dead ends: every room has at least two ways out.
+export function makeMaze({ cols, rows, entrances }, seed = 31) {
+  const rnd = seeded(seed);
+  const right = Array.from({ length: cols }, () => Array(rows).fill(false));   // open to the east?
+  const down = Array.from({ length: cols }, () => Array(rows).fill(false));    // open to the south?
+  const seen = Array.from({ length: cols }, () => Array(rows).fill(false));
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const inside = (c, r) => c >= 0 && r >= 0 && c < cols && r < rows;
+  const link = (c, r, dc, dr) => { if (dc === 1) right[c][r] = true; else if (dc === -1) right[c - 1][r] = true; else if (dr === 1) down[c][r] = true; else down[c][r - 1] = true; };
+  const isOpen = (c, r, dc, dr) => dc === 1 ? right[c][r] : dc === -1 ? right[c - 1][r] : dr === 1 ? down[c][r] : down[c][r - 1];
+  const degree = (c, r) => dirs.filter(([dc, dr]) => inside(c + dc, r + dr) && isOpen(c, r, dc, dr)).length + (r === 0 && entrances.includes(c) ? 1 : 0);
+  const stack = [[0, 0]];
+  seen[0][0] = true;
+  while (stack.length) {
+    const [c, r] = stack[stack.length - 1];
+    const next = dirs.filter(([dc, dr]) => inside(c + dc, r + dr) && !seen[c + dc][r + dr]);
+    if (!next.length) { stack.pop(); continue; }
+    const [dc, dr] = next[rnd() * next.length | 0];
+    link(c, r, dc, dr);
+    seen[c + dc][r + dr] = true;
+    stack.push([c + dc, r + dr]);
+  }
+  // loops: knock out some walls
+  for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
+    if (c + 1 < cols && !right[c][r] && rnd() < 0.2) right[c][r] = true;
+    if (r + 1 < rows && !down[c][r] && rnd() < 0.2) down[c][r] = true;
+  }
+  // dead ends: open one more wall until there are none
+  for (let again = true; again;) {
+    again = false;
+    for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
+      if (degree(c, r) > 1) continue;
+      const shut = dirs.filter(([dc, dr]) => inside(c + dc, r + dr) && !isOpen(c, r, dc, dr));
+      const [dc, dr] = shut[rnd() * shut.length | 0];
+      link(c, r, dc, dr);
+      again = true;
+    }
+  }
+  return { right, down, degree };
+}
+
+export function buildMansion(scene) {
+  const size = N * N;
+  const grid = new Uint8Array(size).fill(SOLID);
+  const H = new Float32Array(size);             // floor height
+  const top = new Float32Array(size).fill(99);  // how high a wall, prop or gate reaches (bullets stop below it)
+  const base = new Float32Array(size);          // where a wall starts
+  const zone = new Int8Array(size).fill(-1);    // 0 foyer, 1 basement, 2 courtyard, 3 library
+  const hasFloor = new Uint8Array(size);
+  const rampId = new Uint8Array(size);
+  const shelf = new Uint8Array(size);
+  const rail = new Uint8Array(size);
+  const tile = new Array(size).fill(0xffffff), tileKind = new Array(size).fill('noise');
+  const ramps = [];
+  const rnd = seeded(5);
+  const K = (i, j) => j * N + i;
+  const cells = (x0, x1, z0, z1, fn) => { for (let j = toCell(z0); j < toCell(z1); j++) for (let i = toCell(x0); i < toCell(x1); i++) fn(i, j, K(i, j)); };
+  const lo = k => rampId[k] ? Math.min(ramps[rampId[k] - 1].hA, ramps[rampId[k] - 1].hB) : H[k];
+  const hi = k => rampId[k] ? Math.max(ramps[rampId[k] - 1].hA, ramps[rampId[k] - 1].hB) : H[k];
+  const isFloor = k => grid[k] === FLOOR || grid[k] === GATE;
+  const heightAt = (x, z) => {
+    const i = toCell(x), j = toCell(z);
+    if (i < 0 || j < 0 || i >= N || j >= N) return 0;
+    const k = K(i, j);
+    return rampId[k] ? rampH(ramps[rampId[k] - 1], ramps[rampId[k] - 1].axis === 'z' ? z : x) : H[k];
+  };
+
+  // ---------- layout ----------
+  const floor = (x0, x1, z0, z1, h, zn, pick) => cells(x0, x1, z0, z1, (i, j, k) => {
+    grid[k] = FLOOR; H[k] = h; zone[k] = zn; hasFloor[k] = 1; rampId[k] = 0;
+    [tile[k], tileKind[k]] = pick(i, j, cellMid(i), cellMid(j));
+  });
+  // stairs: stepped, so the player climbs them one step at a time
+  const rampH = (R, c) => {
+    const t = Math.min(0.9999, Math.max(0, (c - R.s) / (R.e - R.s)));
+    return R.hA + (R.hB - R.hA) * (Math.floor(t * R.n) + 1) / R.n;
+  };
+  const ramp = (x0, x1, z0, z1, axis, s, e, hA, hB, zn, colors) => {
+    const R = { x0, x1, z0, z1, axis, s, e, hA, hB, n: Math.round(Math.abs(hB - hA) / STEP), colors };
+    ramps.push(R);
+    cells(x0, x1, z0, z1, (i, j, k) => { grid[k] = FLOOR; zone[k] = zn; rampId[k] = ramps.length; hasFloor[k] = 0; });
+    return R;
+  };
+  const CX = -29, CZ = -29;   // the courtyard fountain
+  const pickFoyer = (i, j, x) => Math.abs(x) < 6 ? [0xd8607e, 'noise'] : [((i >> 1) + (j >> 1)) % 2 ? 0xfff0dc : 0xf6b8cf, 'noise'];
+  const pickCellar = (i, j) => [(i + j) % 2 ? 0x77729a : 0x6a6590, 'cobble'];
+  const pickCourt = (i, j, x, z) => {
+    const dx = x - CX, dz = z - CZ, d = Math.hypot(dx, dz);
+    return Math.abs(dx) < 2.5 || Math.abs(dz) < 2.5 || (d > 11 && d < 14) ? [0xd2c9b6, 'cobble'] : [(i + j) % 2 ? 0x7cc060 : 0x70b556, 'grass'];
+  };
+  const pickLibrary = (i, j, x, z) => x > 20 && x < 38 && z > -42 && z < -20 ? [0xb04a6a, 'noise'] : [j % 2 ? 0xb27a4c : 0xa86f42, 'planks'];
+
+  floor(...MANSION_AREAS.foyer, 0, 0, pickFoyer);
+  floor(...MANSION_AREAS.courtyard, UPPER, 2, pickCourt);
+  floor(...MANSION_AREAS.library, UPPER, 3, pickLibrary);
+  floor(-2, 2, -36, -30, UPPER, 3, pickLibrary);               // the doorway between courtyard and library
+  floor(-28, -20, -4, 0, UPPER, 2, pickCourt);                 // top of the west stairs
+  floor(20, 28, -4, 0, UPPER, 3, pickLibrary);                 // top of the east stairs
+  // basement maze
+  const maze = makeMaze(MAZE);
+  const fx = fi => MAZE.x + 2 * fi, fz = fj => MAZE.z + 2 * fj;
+  const carve = (i0, i1, j0, j1) => floor(fx(i0), fx(i1 + 1), fz(j0), fz(j1 + 1), CELLAR, 1, pickCellar);
+  for (let c = 0; c < MAZE.cols; c++) for (let r = 0; r < MAZE.rows; r++) {
+    carve(3 * c + 1, 3 * c + 2, 3 * r + 1, 3 * r + 2);
+    if (maze.right[c][r]) carve(3 * c + 3, 3 * c + 3, 3 * r + 1, 3 * r + 2);
+    if (maze.down[c][r]) carve(3 * c + 1, 3 * c + 2, 3 * r + 3, 3 * r + 3);
+  }
+  for (const c of MAZE.entrances) {
+    carve(3 * c + 1, 3 * c + 2, 0, 0);
+    floor(fx(3 * c + 1), fx(3 * c + 3), 50, 54, CELLAR, 1, pickCellar);   // bottom landing
+  }
+  const cellar = [0x8a84b4, 0x767099];
+  const upW = ramp(-28, -20, 0, 14, 'z', 14, 0, 0, UPPER, 0, [0xd0506a, 0xe87a98]);
+  const upE = ramp(20, 28, 0, 14, 'z', 14, 0, 0, UPPER, 0, [0xd0506a, 0xe87a98]);
+  for (const x of [-18, 12]) ramp(x, x + 4, 38, 50, 'z', 38, 50, 0, CELLAR, 0, cellar);
+  // stair rails: low walls along the open side of each staircase
+  const railCells = (x0, x1, z0, z1, topAt) => cells(x0, x1, z0, z1, (i, j, k) => { grid[k] = WALL; zone[k] = 0; hasFloor[k] = 0; rampId[k] = 0; rail[k] = 1; top[k] = topAt(cellMid(j)); });
+  railCells(-20, -18, 0, 14, z => rampH(upW, z) + 1.4);
+  railCells(18, 20, 0, 14, z => rampH(upE, z) + 1.4);
+  for (const x of [-18, 12]) { railCells(x - 2, x, 36, 50, () => 1.4); railCells(x + 4, x + 6, 36, 50, () => 1.4); }
+  // maze outer ring and library shelves
+  for (let fi = 0; fi < 25; fi++) for (let fj = 0; fj < 25; fj++) {
+    const k = K(toCell(fx(fi)), toCell(fz(fj)));
+    if (grid[k] === SOLID) { grid[k] = WALL; top[k] = CELLAR_CEIL; zone[k] = 1; }
+  }
+  const lx = toCell(2), lz = toCell(-56);
+  for (const [fj, segs] of [[3, [[2, 7], [10, 16], [19, 24]]], [8, [[2, 4], [7, 13], [16, 22]]], [13, [[2, 8], [11, 17], [20, 24]]], [18, [[2, 3], [6, 12], [15, 20], [23, 24]]]]) {
+    for (const [a, b] of segs) for (let di = a; di <= b; di++) for (let dj = 0; dj < 2; dj++) {
+      const k = K(lx + di, lz + fj + dj);
+      grid[k] = WALL; top[k] = UPPER + 5.2; zone[k] = 3; shelf[k] = 1; hasFloor[k] = 0;
+    }
+  }
+  // every other cell touching a floor becomes a wall
+  const around = (i, j, fn) => { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if ((a || b) && i + a >= 0 && j + b >= 0 && i + a < N && j + b < N) fn(K(i + a, j + b)); };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const k = K(i, j);
+    if (grid[k] !== SOLID) continue;
+    let ceil = -1e9, z = -1;
+    around(i, j, n => { if (!isFloor(n)) return; ceil = Math.max(ceil, hi(n)); if (z < 0) z = zone[n]; });
+    if (z < 0) continue;
+    grid[k] = WALL; zone[k] = z; top[k] = z === 0 ? FOYER_CEIL : ceil + WALLH;   // foyer walls reach its tall ceiling
+  }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const k = K(i, j);
+    if (grid[k] !== WALL) continue;
+    let low = 1e9;
+    around(i, j, n => { if (isFloor(n)) low = Math.min(low, lo(n)); });
+    base[k] = low < 1e8 ? low : top[k] - 6;
+  }
+
+  // gates: candy-striped barriers, bought with coins. Gates sharing a group open together.
+  const gates = [
+    { x0: -28, x1: -20, z0: 14, z1: 16, cost: 750, name: 'Courtyard', group: 'courtyard' },
+    { x0: -18, x1: -14, z0: 36, z1: 38, cost: 1000, name: 'Basement', group: 'basement' },
+    { x0: 12, x1: 16, z0: 36, z1: 38, cost: 1000, name: 'Basement', group: 'basement' },
+    { x0: 20, x1: 28, z0: 14, z1: 16, cost: 1000, name: 'Library', group: 'library' },
+    { x0: -2, x1: 0, z0: -36, z1: -30, cost: 1000, name: 'Library', group: 'library' },     // courtyard side of the doorway
+    { x0: 0, x1: 2, z0: -36, z1: -30, cost: 750, name: 'Courtyard', group: 'courtyard' },   // library side of the doorway
+  ];
+  for (const g of gates) {
+    cells(g.x0, g.x1, g.z0, g.z1, (i, j, k) => { grid[k] = GATE; top[k] = H[k] + 3; });
+    g.open = false;
+    g.x = (g.x0 + g.x1) / 2; g.z = (g.z0 + g.z1) / 2;
+    const h = H[K(toCell(g.x), toCell(g.z))];
+    g.mesh = new THREE.Group();
+    g.mesh.position.set(g.x, h, g.z);
+    const along = g.x1 - g.x0 > g.z1 - g.z0, len = along ? g.x1 - g.x0 : g.z1 - g.z0;
+    for (let k = 0; k < len / 0.8; k++) {
+      const o = (k + 0.5) * 0.8 - len / 2;
+      part(g.mesh, 'cyl', k % 2 ? 0xffffff : 0xff5f8f, 0.34, 2.8, 0.34, along ? o : 0, 1.4, along ? 0 : o);
+    }
+    for (const y of [0.6, 1.5, 2.6]) part(g.mesh, 'box', 0xffd24a, along ? len : 0.3, 0.2, along ? 0.3 : len, 0, y, 0);
+    const sign = label(`${g.name} · ${g.cost}`);
+    sign.position.y = 4.2;
+    g.mesh.add(sign);
+    scene.add(g.mesh);
+  }
+
+  // ---------- ground ----------
+  const layers = {}, c = new THREE.Color();
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const k = K(i, j);
+    if (!hasFloor[k]) continue;
+    const x = -HALF + i * CELL, z = -HALF + j * CELL;
+    const l = layers[tileKind[k] + '|' + blockOf(x, z)] ||= { pos: [], col: [], uv: [] };
+    c.setHex(tile[k]).multiplyScalar((0.94 + rnd() * 0.12) * 1.05);
+    for (const [dx, dz] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) {
+      l.pos.push(x + dx * CELL, H[k], z + dz * CELL);
+      l.col.push(c.r, c.g, c.b);
+      l.uv.push(dx, dz);
+    }
+  }
+  for (const [id, l] of Object.entries(layers)) {
+    const [kind, block] = id.split('|');
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(l.pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(l.col, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(l.uv, 2));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: mat(0xffffff, { tex: kind }).map }));
+    mesh.receiveShadow = true;
+    scene.add(tagBlock(mesh, block));
+  }
+  // a pale lawn far below, so the mansion floats in a soft purple haze
+  const lawn = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshLambertMaterial({ color: 0xd9c4ea }));
+  lawn.rotation.x = -Math.PI / 2;
+  lawn.position.y = CELLAR - 0.4;
+  scene.add(lawn);
+
+  // ---------- walls ----------
+  const inst = (list, geometry, material, place) => {
+    for (const [block, items] of groupByBlock(list, k => [cellMid(k % N), cellMid((k / N) | 0)])) {
+      const m = new THREE.InstancedMesh(geometry, material, items.length);
+      const d = new THREE.Object3D();
+      items.forEach((k, n) => {
+        d.position.set(0, 0, 0); d.scale.set(1, 1, 1); d.rotation.set(0, 0, 0);
+        place(d, k, m, n);
+        d.updateMatrix();
+        m.setMatrixAt(n, d.matrix);
+      });
+      m.castShadow = m.receiveShadow = true;
+      scene.add(tagBlock(m, block));
+    }
+  };
+  const palettes = [[0xff9fc6, 0xfff0b0, 0x9fdcff, 0xbdf0c0], [0x8a84b4, 0x767099], [0xffd9a8, 0xffe9c6, 0xffc9d8], [0x8a5530, 0x7a4a28]];
+  const wallTex = ['noise', 'stone', 'noise', 'planks'];
+  const walls = [];
+  for (let k = 0; k < size; k++) if (grid[k] === WALL) walls.push(k);
+  const wallBox = new THREE.BoxGeometry(CELL, 1, CELL), capBox = new THREE.BoxGeometry(CELL * 1.06, 0.36, CELL * 1.06);
+  for (let zn = 0; zn < 4; zn++) {
+    const list = walls.filter(k => zone[k] === zn);
+    if (!list.length) continue;
+    const pal = palettes[zn], col = new THREE.Color();
+    inst(list, wallBox, mat(0xffffff, { tex: wallTex[zn] }), (d, k, m, n) => {
+      const i = k % N, j = (k / N) | 0;
+      d.position.set(cellMid(i), (base[k] + top[k]) / 2, cellMid(j));
+      d.scale.set(1, top[k] - base[k], 1);
+      m.setColorAt(n, col.setHex(pal[(i + j) % pal.length]));
+    });
+    inst(list, capBox, mat([0xfff6e8, 0xb8b2d8, 0xfff6e8, 0xd8b078][zn], { tex: 'noise' }), (d, k) => d.position.set(cellMid(k % N), top[k] - 0.16 + 0.01 * (k % 2 + 2 * (((k / N) | 0) % 2)), cellMid((k / N) | 0)));   // the four cells of a 2x2 block sit at different heights, so overlapping trims never share a plane
+  }
+  // books on the shelf faces
+  const books = [];
+  for (let k = 0; k < size; k++) if (shelf[k]) {
+    const i = k % N, j = (k / N) | 0;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (grid[K(i + a, j + b)] === FLOOR) for (let tier = 0; tier < 3; tier++) books.push([cellMid(i) + a * (CELL / 2 + 0.12), UPPER + 1.2 + tier * 1.25, cellMid(j) + b * (CELL / 2 + 0.12), a ? 0.3 : 1.7, a ? 1.7 : 0.3, tier]);
+  }
+  if (books.length) {
+    const bm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.85, 1), mat(0xffffff, { tex: 'noise' }), books.length);
+    const d = new THREE.Object3D(), col = new THREE.Color(), spines = [0xe0506a, 0x5a8ae0, 0xf0c040, 0x6ac07a, 0xb070e0, 0xf08a40];
+    books.forEach(([x, y, z, sx, sz, tier], n) => {
+      d.position.set(x, y, z); d.scale.set(sx, 1, sz); d.updateMatrix();
+      bm.setMatrixAt(n, d.matrix);
+      bm.setColorAt(n, col.setHex(spines[(n * 7 + tier * 3 + (x * 3 | 0)) % spines.length]));
+    });
+    scene.add(bm);
+  }
+
+  // ---------- ceilings ----------
+  // Single-sided planes that face down: seen from above (the menu fly-through) they vanish, and the
+  // camera is kept below them (see ceilingAt), so they never get in its way. The courtyard stays open to the sky.
+  const ceilings = new THREE.Group();
+  scene.add(ceilings);
+  const candy = (() => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 128;
+    const x = cv.getContext('2d');
+    const stripes = ['#ff9fc6', '#fff0b0', '#9fdcff', '#bdf0c0'];   // four colours: the pattern repeats every 8 stripes without a seam
+    x.fillStyle = '#fff0b0';
+    x.fillRect(0, 0, 128, 128);
+    for (let n = 0; n <= 16; n++) { x.fillStyle = stripes[n % stripes.length]; x.beginPath(); x.moveTo(n * 16, 0); x.lineTo(n * 16 + 16, 0); x.lineTo(n * 16 - 112, 128); x.lineTo(n * 16 - 128, 128); x.fill(); }
+    x.fillStyle = '#ffffff99';
+    for (let n = 0; n < 14; n++) { x.beginPath(); x.arc((n * 37) % 128, (n * 53) % 128, 4, 0, 7); x.fill(); }
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  })();
+  const ceiling = (x0, x1, z0, z1, y, material, rep) => {
+    const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0), uv = geo.attributes.uv;
+    for (let n = 0; n < uv.count; n++) uv.setXY(n, uv.getX(n) * (x1 - x0) / rep, uv.getY(n) * (z1 - z0) / rep);
+    const m = new THREE.Mesh(geo, material);
+    m.rotation.x = Math.PI / 2;
+    m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
+    ceilings.add(m);
+  };
+  ceiling(-28, 28, 0, 50, FOYER_CEIL, new THREE.MeshBasicMaterial({ map: candy, color: 0xf0f0f0 }), 10);
+  ceiling(2, 56, -56, -4, LIBRARY_CEIL, new THREE.MeshBasicMaterial({ map: tex('planks'), color: 0xa8744a }), 8);
+  ceiling(MAZE.x, MAZE.x + 50, MAZE.z, MAZE.z + 50, CELLAR_CEIL, new THREE.MeshBasicMaterial({ map: tex('stone'), color: 0x9690c0 }), 6);
+  const ceilingAt = (x, z) => {
+    const i = toCell(x), j = toCell(z);
+    if (i < 0 || j < 0 || i >= N || j >= N) return Infinity;
+    return [FOYER_CEIL, CELLAR_CEIL, Infinity, LIBRARY_CEIL][zone[K(i, j)]] ?? Infinity;
+  };
+
+  // ---------- stair steps ----------
+  const g = new THREE.Group();
+  scene.add(g);
+  for (const R of ramps) {
+    const bottom = Math.min(R.hA, R.hB), across = R.axis === 'z' ? R.x1 - R.x0 : R.z1 - R.z0, mid = R.axis === 'z' ? (R.x0 + R.x1) / 2 : (R.z0 + R.z1) / 2;
+    for (let s = 0; s < R.n; s++) {
+      const a0 = R.s + (R.e - R.s) * s / R.n, a1 = R.s + (R.e - R.s) * (s + 1) / R.n, h = R.hA + (R.hB - R.hA) * (s + 1) / R.n;
+      const len = Math.abs(a1 - a0), at = (a0 + a1) / 2, height = Math.max(0.05, h - bottom);
+      const color = R.colors[s % 2];
+      if (R.axis === 'z') part(g, 'box', color, across, height, len, mid, bottom + height / 2, at, { tex: 'noise' });
+      else part(g, 'box', color, len, height, across, at, bottom + height / 2, mid, { tex: 'noise' });
+    }
+  }
+
+  // ---------- props ----------
+  const prop = (x, z, w, d, h) => cells(x - w / 2, x + w / 2, z - d / 2, z + d / 2, (i, j, k) => { if (grid[k] === FLOOR) { grid[k] = PROP; top[k] = H[k] + h; } });
+  const glow = color => ({ emissive: color });
+  // foyer: twisted candy pillars, a clock, balloons and lollipop lamps
+  for (const [x, z] of [[-10, 20], [10, 20], [-10, 32], [10, 32]]) {
+    for (let s = 0; s < 6; s++) part(g, 'cyl', s % 2 ? 0xffffff : 0xff7aa8, 1.9 - s * 0.04, 1.2, 1.9 - s * 0.04, x + Math.sin(s * 0.9 + x) * 0.14, 0.6 + s * 1.15, z + Math.cos(s * 0.9) * 0.14);
+    part(g, 'ball', 0xffd24a, 2.4, 1.4, 2.4, x, 7.5, z, glow(0x886600));
+    prop(x, z, 2, 2, 8);
+  }
+  part(g, 'cyl', 0xfff6e8, 4.4, 0.4, 4.4, 0, 6.5, 0.4).rotation.x = Math.PI / 2;
+  part(g, 'ring', 0xffd24a, 4.8, 4.8, 4.8, 0, 6.5, 0.62);
+  part(g, 'box', 0x3a2a40, 0.18, 1.5, 0.12, 0, 7.1, 0.7);
+  part(g, 'box', 0x3a2a40, 1.1, 0.18, 0.12, 0.45, 6.5, 0.72);
+  const hello = label('Welcome to the Funhouse!', '#ffb0d8');
+  hello.scale.set(10, 1.9, 1);
+  hello.position.set(0, 10, 2);
+  g.add(hello);
+  for (const [x, z] of [[-25, 47], [25, 47], [-12, 3], [12, 3]]) for (let b = 0; b < 4; b++) {
+    const c2 = [0xff6f91, 0xffd24a, 0x6fc8ff, 0x8ae08a][b];
+    part(g, 'ball', c2, 1.3, 1.6, 1.3, x + Math.cos(b * 1.6) * 0.8, 4.2 + (b % 2) * 0.8, z + Math.sin(b * 1.6) * 0.8, glow(0x222222));
+    part(g, 'cyl', 0xffffff, 0.04, 3.6, 0.04, x + Math.cos(b * 1.6) * 0.4, 1.9, z + Math.sin(b * 1.6) * 0.4);
+  }
+  for (const z of [10, 26, 42]) for (const s of [-1, 1]) {
+    part(g, 'cyl', 0xfff6e8, 0.14, 3.2, 0.14, s * 7.5, 1.6, z);
+    part(g, 'ball', s > 0 ? 0xff7aa8 : 0x7ad0ff, 1.1, 1.1, 1.1, s * 7.5, 3.5, z, glow(0x663344));
+  }
+  // courtyard: fountain, hedges and topiary
+  const cy = UPPER;
+  part(g, 'cyl', 0x9a948a, 5.6, 0.8, 5.6, CX, cy + 0.4, CZ, { tex: 'stone' });
+  part(g, 'cyl', 0x4ab0e0, 4.6, 0.1, 4.6, CX, cy + 0.82, CZ, { tex: 'water' });
+  part(g, 'cyl', 0x9a948a, 0.8, 2.4, 0.8, CX, cy + 1.4, CZ);
+  part(g, 'ball', 0x7ac8e8, 1.2, 1.2, 1.2, CX, cy + 2.8, CZ);
+  prop(CX, CZ, 6, 6, 1.4);
+  for (const [x, z] of [[-45, -45], [-13, -45], [-45, -13], [-13, -13]]) {
+    part(g, 'box', 0x4a9a3c, 10, 2, 4, x, cy + 1, z, { tex: 'leaves' });
+    for (let b = 0; b < 5; b++) part(g, 'round', 0x5cb04a, 2.4, 1.6, 4.2, x - 4 + b * 2, cy + 2, z, { tex: 'leaves' });
+    prop(x, z, 10, 4, 2.8);
+  }
+  for (const [x, z] of [[-37, -47], [-21, -47], [-37, -11], [-21, -11]]) {
+    part(g, 'cyl', 0x9a948a, 1.8, 0.9, 1.8, x, cy + 0.45, z, { tex: 'stone' });
+    part(g, 'ball', 0x58b048, 1.8, 1.8, 1.8, x, cy + 1.9, z, { tex: 'leaves' });
+    part(g, 'ball', 0x6cc458, 1.1, 1.1, 1.1, x, cy + 3.2, z, { tex: 'leaves' });
+    prop(x, z, 2, 2, 3.8);
+  }
+  for (let f = 0; f < 36; f++) {
+    const x = -54 + rnd() * 50, z = -54 + rnd() * 48;
+    const k = K(toCell(x), toCell(z));
+    if (grid[k] !== FLOOR || tileKind[k] !== 'grass') continue;
+    part(g, 'ball', [0xff6f91, 0xffd24a, 0xffffff, 0xb08aff][f % 4], 0.42, 0.34, 0.42, x, cy + 0.2, z);
+  }
+  for (const [x, z] of [[-53, -53], [-5, -53], [-53, -7], [-5, -7]]) {
+    part(g, 'cyl', 0x3c3428, 0.25, 3.4, 0.25, x, cy + 1.7, z);
+    part(g, 'ball', 0xffc850, 0.9, 1, 0.9, x, cy + 3.6, z, glow(0xaa7700));
+  }
+  // library: globes and reading lamps
+  for (const [x, z] of [[8, -52], [50, -8]]) {
+    part(g, 'cyl', 0x6a4a2a, 1.2, 1.2, 1.2, x, UPPER + 0.6, z);
+    part(g, 'ball', 0x5aa0e0, 1.7, 1.7, 1.7, x, UPPER + 2.0, z);
+    prop(x, z, 2, 2, 2.8);
+  }
+  for (const [x, z] of [[24, -44], [46, -44], [24, -24], [46, -24], [16, -8], [40, -8]]) {
+    part(g, 'cyl', 0x3c3428, 0.2, 2.6, 0.2, x, UPPER + 1.3, z);
+    part(g, 'cone', 0xffd890, 1.3, 0.9, 1.3, x, UPPER + 2.9, z, glow(0xaa7722));
+  }
+  // basement: glowing lanterns set into the maze pillars
+  for (let c2 = 1; c2 < MAZE.cols; c2++) for (let r = 1; r < MAZE.rows; r++) if ((c2 + r) % 2 === 0) {
+    const x = cellMid(toCell(fx(3 * c2))), z = cellMid(toCell(fz(3 * r)));
+    part(g, 'ball', [0x9af0c0, 0xffb0e0, 0xa8d0ff][(c2 + r) % 3], 1.3, 1.3, 1.3, x, CELLAR + 3.0, z, glow(0x446655));
+  }
+  // grass and carpets are in the floor colours; everything above is still, so merge it
+  bake(g);
+
+  // ---------- entrances (monsters break in here) ----------
+  const spawns = [];
+  const boarded = (s, parent) => {
+    for (let b = 0; b < 4; b++) {
+      const plank = part(parent, 'box', 0xc08a50, 2.2, 0.12, 0.34, 0, 0.3 + b * 0.05, -0.65 + b * 0.43);
+      plank.rotation.y = (b % 2 ? 1 : -1) * 0.12;
+      s.meshes.push(plank);
+    }
+  };
+  const addSpawn = (x, z, h, build) => {
+    const s = { x, z, boards: 4, timer: 0, meshes: [] };
+    const grp = new THREE.Group();
+    grp.position.set(x, h, z);
+    build(s, grp);
+    scene.add(tagBlock(grp, blockOf(x, z)));
+    spawns.push(s);
+  };
+  // planks patched over a hole in the wall; `face` turns local +z into the room, `gap` is the distance to the wall
+  const wallSpawn = (x, z, h, face, gap, window) => addSpawn(x, z, h, (s, grp) => {
+    grp.rotation.y = face;
+    const cy2 = window ? 3.2 : 1.6;
+    part(grp, 'box', 0x2a1830, window ? 3.2 : 2.8, window ? 2.6 : 3.2, 0.3, 0, cy2, -gap + 0.1);
+    for (const [dx, dy, w, hh] of window ? [[-1.7, 3.2, 0.3, 3], [1.7, 3.2, 0.3, 3], [0, 4.6, 3.7, 0.3], [0, 1.8, 3.7, 0.3]] : [[-1.55, 1.6, 0.3, 3.4], [1.55, 1.6, 0.3, 3.4], [0, 3.3, 3.4, 0.3]]) part(grp, 'box', 0xfff0d0, w, hh, 0.4, dx, dy, -gap + 0.2);
+    for (let b = 0; b < 4; b++) {
+      const plank = part(grp, 'box', 0xc08a50, 3.5, 0.36, 0.14, 0, (window ? 2.3 : 0.6) + b * 0.62, -gap + 0.45, { tex: 'planks' });
+      plank.rotation.z = (b % 2 ? 1 : -1) * 0.07;
+      s.meshes.push(plank);
+    }
+    for (let d = 0; d < 3; d++) part(grp, 'ball', 0x8a6a4a, 0.5, 0.3, 0.5, (d - 1) * 1.1, 0.15, -gap + 1.1);
+  });
+  // a burrow in the floor with boards laid across
+  const floorSpawn = (x, z, h) => addSpawn(x, z, h, (s, grp) => {
+    part(grp, 'cyl', 0x2a1c10, 2.2, 0.06, 2.2, 0, 0.04, 0);
+    for (let b = 0; b < 6; b++) part(grp, 'ball', 0x6a4a2a, 0.7, 0.4, 0.7, Math.cos(b) * 1.15, 0.1, Math.sin(b) * 1.15);
+    boarded(s, grp);
+  });
+  // foyer: boarded walls
+  wallSpawn(-25.5, 26, 0, Math.PI / 2, 2.5); wallSpawn(-25.5, 40, 0, Math.PI / 2, 2.5);
+  wallSpawn(25.5, 26, 0, -Math.PI / 2, 2.5); wallSpawn(25.5, 40, 0, -Math.PI / 2, 2.5);
+  wallSpawn(-8, 2.5, 0, 0, 2.5); wallSpawn(8, 2.5, 0, 0, 2.5);
+  wallSpawn(-5, 47.5, 0, Math.PI, 2.5); wallSpawn(5, 47.5, 0, Math.PI, 2.5);
+  // courtyard: burrows
+  for (const [x, z] of [[-50, -52], [-8, -52], [-52, -30], [-6, -20], [-29, -52], [-29, -8]]) floorSpawn(x, z, UPPER);
+  // library: boarded windows
+  for (const x of [12, 30, 48]) wallSpawn(x, -53.5, UPPER, 0, 2.5, true);
+  for (const z of [-42, -23, -8]) wallSpawn(53.5, z, UPPER, -Math.PI / 2, 2.5, true);
+  // basement: burrows in the maze
+  const room = (c2, r) => [fx(3 * c2 + 1) + 2, fz(3 * r + 1) + 2];
+  for (const [c2, r] of [[3, 1], [6, 3], [1, 4], [4, 5], [7, 6], [2, 7], [5, 7], [0, 2]]) floorSpawn(...room(c2, r), CELLAR);
+  const setBoards = (s, count) => { s.boards = count; s.meshes.forEach((m, k) => m.visible = k < count); };
+
+  // ---------- shops ----------
+  const stations = [
+    { type: 'gun', gun: 'ironbark', cost: 1500, x: -14, z: -8, h: UPPER },
+    { type: 'perk', perk: 'hearty', name: 'Hearty Stew (more health)', cost: 2500, x: -44, z: -8, h: UPPER },
+    { type: 'gun', gun: 'thunder', cost: 1200, ...pos(room(2, 5)), h: CELLAR },
+    { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, ...pos(room(5, 3)), h: CELLAR },
+    { type: 'chest', cost: 950, ...pos(room(3, 6)), h: CELLAR },
+    { type: 'gun', gun: 'bramble', cost: 1000, x: 34, z: -43, h: UPPER },
+    { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, x: 10, z: -23, h: UPPER },
+    { type: 'chest', cost: 950, x: 31, z: -33, h: UPPER },
+  ];
+  function pos([x, z]) { return { x, z }; }
+  for (const s of stations) {
+    s.mesh = new THREE.Group();
+    s.mesh.position.set(s.x, s.h, s.z);
+    scene.add(s.mesh);
+  }
+
+  // ---------- the map the game talks to ----------
+  const blocks = [];
+  scene.traverse(o => { if (o.userData.block) blocks.push(o); });
+  const water = mat(0x4ab0e0, { tex: 'water' }).map;
+  const inGrid = (i, j) => i >= 0 && j >= 0 && i < N && j < N;
+  const map = {
+    id: 'mansion', grid, gates, spawns, stations, setBoards, heightAt, ceilingAt, ceilings,
+    onlyMonster: 'cottonsheep',
+    areas: MANSION_AREAS, areaNames: MANSION_NAMES, firstArea: 'foyer',
+    areaAt: (x, z) => Object.keys(MANSION_AREAS).find(k => { const [x0, x1, z0, z1] = MANSION_AREAS[k]; return x >= x0 && x <= x1 && z >= z0 && z <= z1; }),
+    start: { x: 0, z: 36, yaw: Math.PI },
+    preview: { at: new THREE.Vector3(0, 2, 22), radius: 38, height: 22 },
+    look: { fog: 0xe9d2f2, near: 36, far: 100, sky: false, hemi: 1.9, sun: 1.5, dusk: false, hemiSky: 0xfff0f8, hemiGround: 0x9a78b0 },
+    // the courtyard is open to a daytime sky like the town's; everywhere else is indoors
+    areaLooks: { courtyard: { fog: 0xc3d6cf, near: 32, far: 85, sky: true, hemi: 1.75, sun: 2.3, dusk: false, hemiSky: 0xcfe0ff, hemiGround: 0x6a5232 } },
+    animate: (t, dt, focus) => { water.offset.set(Math.sin(t * 0.5) * 0.15, t * 0.08 % 1); },
+    cull: (focus, range) => cullBlocks(blocks, focus, range),
+    reveal: () => false,
+    blocked(i, j) { return !inGrid(i, j) || grid[K(i, j)] !== FLOOR; },
+    solidAt(x, z) { return this.blocked(toCell(x), toCell(z)); },
+    // stops bullets and the camera: floors from below, walls and props up to their height
+    stopsShot(x, y, z) {
+      const i = toCell(x), j = toCell(z);
+      if (!inGrid(i, j)) return true;
+      const k = K(i, j);
+      return grid[k] === FLOOR ? y < heightAt(x, z) : y < top[k];
+    },
+    openGate(gate) {
+      for (const other of gates) if (other.group === gate.group && !other.open) {
+        other.open = true;
+        cells(other.x0, other.x1, other.z0, other.z1, (i, j, k) => { grid[k] = FLOOR; });
+        scene.remove(other.mesh);
+      }
+    },
+    collide(p, r) {
+      for (let pass = 0; pass < 2; pass++) {
+        const ci = toCell(p.x), cj = toCell(p.z);
+        for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
+          if (!this.blocked(i, j)) continue;
+          const x0 = -HALF + i * CELL, z0 = -HALF + j * CELL;
+          const nx = Math.max(x0, Math.min(p.x, x0 + CELL)), nz = Math.max(z0, Math.min(p.z, z0 + CELL));
+          const dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz);
+          if (d >= r) continue;
+          if (d > 1e-6) { p.x += dx / d * (r - d); p.z += dz / d * (r - d); }
+          else {
+            const ox = p.x - (x0 + CELL / 2), oz = p.z - (z0 + CELL / 2);
+            if (Math.abs(ox) > Math.abs(oz)) p.x = x0 + CELL / 2 + Math.sign(ox || 1) * (CELL / 2 + r);
+            else p.z = z0 + CELL / 2 + Math.sign(oz || 1) * (CELL / 2 + r);
+          }
+        }
+      }
+    },
+    // breadth-first distances from the player's cell, used by all monsters
+    flow: new Int16Array(size),
+    updateFlow(x, z) {
+      const f = this.flow.fill(-1);
+      const start = toCell(z) * N + toCell(x);
+      if (start < 0 || start >= size) return;
+      const q = [start];
+      f[start] = 0;
+      for (let h = 0; h < q.length; h++) {
+        const k = q[h], i = k % N, j = (k / N) | 0;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const a = i + di, b = j + dj, n = b * N + a;
+          if (this.blocked(a, b) || f[n] >= 0) continue;
+          f[n] = f[k] + 1;
+          q.push(n);
+        }
+      }
+    },
+  };
+  return map;
+}

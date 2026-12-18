@@ -141,7 +141,32 @@ export function makeMonster(id) {
     rig.eyes = cuteFace(body, 0.49, 0.4, 0.17, 0.17, { mouth: type === 'king' ? 'open' : 'smile' });
     for (const s of [-1, 1]) foot(0xf0dcb8, s * 0.22, 0.1);
     if (type === 'king') for (let i = 0; i < 5; i++) part(cap, 'cone', 0xffe060, 0.16, 0.34, 0.16, Math.cos(i * 1.257) * 0.22, 0.68, Math.sin(i * 1.257) * 0.22, { emissive: 0x665500 });
-  } else if (type === 'bramble') {
+  } else if (type === 'cottonsheep') {
+    // a cotton candy sheep: a long, woolly body on four legs, a small cream face, floppy ears and a puff of a tail
+    const pink = 0xffb6da, blue = 0xa8dcff, white = 0xfff4fa, cream = 0xffe9d6;
+    part(body, 'round', pink, 1.0, 0.84, 1.2, 0, 0.62, -0.05, soft);                       // the woolly body
+    for (const [x, y, z, c, s2] of [
+      [0.42, 0.62, 0.3, blue, 0.55], [-0.42, 0.62, 0.3, white, 0.55], [0.46, 0.6, -0.25, white, 0.58], [-0.46, 0.6, -0.25, blue, 0.58],
+      [0.3, 0.98, 0.15, white, 0.52], [-0.3, 0.98, 0.15, blue, 0.52], [0, 1.02, -0.3, blue, 0.6], [0.28, 0.98, -0.42, pink, 0.46], [-0.28, 0.98, -0.42, white, 0.46],
+      [0.3, 0.3, 0.05, blue, 0.46], [-0.3, 0.3, 0.05, white, 0.46], [0, 0.55, -0.62, white, 0.55],
+    ]) part(body, 'round', c, s2, s2 * 0.86, s2, x, y, z, soft);
+    // the head sits out front, with a fluffy fringe
+    part(body, 'round', cream, 0.62, 0.58, 0.56, 0, 0.74, 0.62, soft);
+    part(body, 'round', white, 0.5, 0.3, 0.42, 0, 1.02, 0.5, soft);
+    part(body, 'round', blue, 0.28, 0.22, 0.26, 0.14, 1.12, 0.48, soft);
+    for (const s of [-1, 1]) {
+      const ear = group(body, s * 0.3, 0.84, 0.58);
+      part(ear, 'round', 0xffc4b0, 0.3, 0.14, 0.2, s * 0.14, -0.04, 0, soft);
+      rig.ears.push(ear);
+      for (const z of [0.32, -0.34]) part(body, 'cyl', 0xf4cdb8, 0.15, 0.34, 0.15, s * 0.26, 0.2, z, soft);   // legs
+      for (const z of [0.32, -0.34]) foot(0x7a5a5a, s * 0.26, z, 0.2, 0.14, 0.24, 0.06);
+    }
+    rig.eyes = cuteFace(body, 0.76, 0.84, 0.15, 0.15, { mouth: 'smile' });
+    rig.tail = group(body, 0, 0.7, -0.7);
+    part(rig.tail, 'round', white, 0.34, 0.3, 0.34, 0, 0, -0.04, soft);
+    rig.cap = group(body, 0, 1.0, 0.0);                     // a tuft of candy floss that wobbles as it hops
+    part(rig.cap, 'round', pink, 0.4, 0.3, 0.4, 0, 0.12, 0, soft);
+  } else if (type === 'bramble') {  } else if (type === 'bramble') {
     part(body, 'round', 0xffeacc, 0.84, 0.86, 0.8, 0, 0.45, 0, soft);
     const cap = rig.cap = group(body, 0, 0.74, 0);
     part(cap, 'dome', 0x3fb0a4, 1.16, 0.96, 1.16, 0, 0, 0, soft);

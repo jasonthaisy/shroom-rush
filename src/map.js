@@ -247,6 +247,8 @@ export function buildMap(scene) {
     grid, gates, animate, cull: (focus, range) => cullBlocks(blocks, focus, range),
     blocked(i, j) { if (!inGrid(i, j)) return true; const t = grid[j * N + i]; return t !== FLOOR; },
     solidAt(x, z) { return this.blocked(toCell(x), toCell(z)); },
+    heightAt: () => 0,   // the town is flat
+    ceilingAt: () => Infinity,   // and open to the sky
     // blocks bullets: everything except floor, but low props only below 1.6
     stopsShot(x, y, z) {
       const i = toCell(x), j = toCell(z);

@@ -10,7 +10,7 @@ export function createPlayer(scene, camera, heroId) {
   const p = {
     pos: new THREE.Vector3(0, 0, 7), yaw: 0, pitch: -0.12, vy: 0,
     hp: info.hp || 100, maxHp: info.hp || 100, info, sinceHurt: 99, moving: 0, sprint: false, aim: 0, run: 0,
-    perks: {}, hero, gunMesh: null,
+    perks: {}, hero, gunMesh: null, grounded: true,
   };
   p.equip = id => {
     if (p.gunMesh) hero.hand.remove(p.gunMesh);
@@ -66,15 +66,20 @@ export function createPlayer(scene, camera, heroId) {
       p.knock.x *= keep; p.knock.z *= keep;
       if (Math.hypot(p.knock.x, p.knock.z) < 0.5) p.knock = null;
     }
+    const gy = map.heightAt(p.pos.x, p.pos.z);   // the floor under my feet (stairs and upper floors)
     if (floaty) {                         // drift up inside the bubble
       p.vy = 0;
-      p.pos.y += (1.7 + Math.sin(performance.now() / 400) * 0.15 - p.pos.y) * Math.min(1, dt * 3);
+      p.pos.y += (gy + 1.7 + Math.sin(performance.now() / 400) * 0.15 - p.pos.y) * Math.min(1, dt * 3);
+      p.grounded = false;
     } else {
-      if (keys.Space && p.pos.y <= 0 && !rooted) p.vy = 7;
+      if (keys.Space && p.grounded && !rooted) p.vy = 7;
+      if (p.grounded && p.vy <= 0 && p.pos.y > gy && p.pos.y - gy <= 0.8) p.pos.y = gy;   // walk down a step
       p.vy -= 20 * dt;
-      p.pos.y = Math.max(0, p.pos.y + p.vy * dt);
-      if (p.pos.y === 0) p.vy = 0;
+      p.pos.y += p.vy * dt;
+      if (p.pos.y <= gy) { p.pos.y = gy; p.vy = 0; }
+      p.grounded = p.pos.y <= gy + 0.001;
     }
+    p.eyeY = Math.abs(p.pos.y - (p.eyeY ?? p.pos.y)) > 3 ? p.pos.y : (p.eyeY ?? p.pos.y) + (p.pos.y - (p.eyeY ?? p.pos.y)) * Math.min(1, dt * 12);   // the camera glides up stairs
 
     p.sinceHurt += dt;
     if (p.sinceHurt > 4) p.hp = Math.min(p.maxHp, p.hp + 25 * dt);
@@ -83,21 +88,24 @@ export function createPlayer(scene, camera, heroId) {
     hero.root.rotation.y = p.yaw;
     anim.update(dt, {
       speed: p.moving, charge: !!p.dash, forward: p.dash ? 1 : len ? f / len : 0, side: len ? r / len : 0, sprint: p.sprint, aiming, reload,
-      pitch: p.pitch, air: p.pos.y, vy: p.vy, hurt: p.sinceHurt < 0.3, gun: p.gunMesh,
+      pitch: p.pitch, air: p.pos.y - gy, vy: p.vy, hurt: p.sinceHurt < 0.3, gun: p.gunMesh,
     });
 
     // over-the-shoulder camera, pulled in when a wall is in the way
     p.aim += ((aiming ? 1 : 0) - p.aim) * Math.min(1, dt * 12);
     const dir = p.lookDir();
     const right = new THREE.Vector3(-Math.cos(p.yaw), 0, Math.sin(p.yaw));
-    const pivot = p.pos.clone().add(new THREE.Vector3(0, 2.0, 0));
+    const pivot = new THREE.Vector3(p.pos.x, p.eyeY + 2.0, p.pos.z);
     const want = pivot.clone().addScaledVector(right, 1.4 - p.aim * 0.4).addScaledVector(dir, -(5.5 - p.aim * 2.6));
-    const cam = pivot.clone();
-    for (let k = 1; k <= 20; k++) {
-      const q = pivot.clone().lerp(want, k / 20);
-      if (map.stopsShot(q.x, q.y, q.z) || q.y < 0.3) break;
-      cam.copy(q);
+    // find how far back the camera can go before a wall, floor or ceiling is in the way, then ease it
+    // back out slowly so tight corridors don't make it jump
+    let clear = 1;
+    for (let k = 1; k <= 40; k++) {
+      const q = pivot.clone().lerp(want, k / 40);
+      if (map.stopsShot(q.x, q.y, q.z) || q.y < map.heightAt(q.x, q.z) + 0.3 || q.y > map.ceilingAt(q.x, q.z) - 0.25) { clear = (k - 1) / 40; break; }
     }
+    p.camK = p.camK === undefined || clear < p.camK ? clear : p.camK + (clear - p.camK) * Math.min(1, dt * 4);
+    const cam = pivot.clone().lerp(want, Math.min(p.camK, clear));
     camera.position.copy(cam);
     p.shake = Math.max(0, (p.shake || 0) - dt * 3, fx === 'zap' ? 0.5 : 0);
     if (p.shake) camera.position.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(p.shake * 0.5));

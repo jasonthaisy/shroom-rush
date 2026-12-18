@@ -34,11 +34,18 @@
   <h1>SHROOM RUSH</h1>
   <p>Mossbell Village is full of very bouncy visitors. Pick a class and send them home.</p>
   <div id="heroes"></div>
-  <button id="start">Play solo</button>
-  <div id="coop">
-    <button id="host">Host co-op</button>
-    <span id="joinrow"><input id="code" maxlength="5" placeholder="CODE" autocomplete="off"><button id="join">Join</button></span>
-    <button id="leave" class="hidden">Leave room</button>
+  <div id="maps">
+    <button class="map sel" data-map="town"><b>Shroom Town</b></button>
+    <button class="map" data-map="mansion"><b>Funhouse Mansion <i>NEW</i></b></button>
+  </div>
+  <div id="actions">
+    <button id="start">Play solo</button>
+    <span class="or">or play with friends</span>
+    <div id="coop">
+      <button id="host">Host co-op</button>
+      <span id="joinrow"><input id="code" maxlength="5" placeholder="CODE" autocomplete="off"><button id="join">Join</button></span>
+      <button id="leave" class="hidden">Leave room</button>
+    </div>
   </div>
   <label id="griefrow" class="hidden"><input type="checkbox" id="grief"> Enable griefing</label>
   <p id="netnote"></p>
@@ -57,8 +64,10 @@
 </div>
 <div id="over" class="screen hidden"><h2>You got sleepy…</h2><p id="result"></p><button id="again">Play again</button><button id="tomenu">Main menu</button></div>
 
+
 <div id="dev" class="screen hidden">
   <h2>Dev mode</h2>
+  <label>Map <select id="devmap"><option value="town">Shroom Town</option><option value="mansion">Funhouse Mansion</option></select></label>
   <label>Start at wave <input id="devwave" type="number" min="1" max="99" value="11"></label>
   <label>Class <select id="devclass"></select></label>
   <label>Coins <input id="devcoins" type="number" min="0" step="500" value="10000"></label>

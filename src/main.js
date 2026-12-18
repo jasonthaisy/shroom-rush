@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { buildMap, AREA_NAMES, areaAt } from './map.js';
+import { buildMansion } from './mansion.js';
 import { createAbility } from './abilities.js';
 import { loadCharacters } from './characters.js';
 import { createCoop } from './coop.js';
@@ -13,7 +14,7 @@ import { PRANKS, IMMUNE, createPrankLooks } from './pranks.js';
 import { makeSky } from './scenery.js';
 import { createUI } from './ui.js';
 import { part, makeGun, label } from './models.js';
-import { initAudio, suspendAudio, toggleMute, sfx, volumes, setVolume } from './audio.js';
+import { initAudio, suspendAudio, toggleMute, sfx, volumes, setVolume, setTrack } from './audio.js';
 
 const canvas = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
@@ -37,6 +38,28 @@ const skyColors = new Map();
 sky.traverse(o => { if (o.material && !skyColors.has(o.material)) skyColors.set(o.material, o.material.color.clone()); });
 const dayFog = scene.fog.color.clone(), nightFog = new THREE.Color(0x2a2a50), tint = new THREE.Color();
 let dusk = 0;
+// how each map is lit: the town is a sunny village, the mansion a pastel indoor haze
+const TOWN_LOOK = { fog: 0xc3d6cf, near: 32, far: 85, sky: true, hemi: 1.75, sun: 2.3, dusk: true, hemiSky: 0xcfe0ff, hemiGround: 0x6a5232 };
+const shown = { near: 32, far: 85, hemi: 1.75, sun: 2.3 }, mix = new THREE.Color();
+// set a look at once (a new game)...
+function applyLook(look) {
+  dayFog.set(look.fog);
+  Object.assign(shown, { near: look.near, far: look.far, hemi: look.hemi, sun: look.sun });
+  scene.fog.near = look.near; scene.fog.far = look.far;
+  hemi.color.set(look.hemiSky); hemi.groundColor.set(look.hemiGround);
+  sky.visible = look.sky;
+  scene.background = new THREE.Color(look.fog);
+}
+// ...or glide to it, as when walking from the indoor rooms out into the courtyard
+function easeLook(look, dt) {
+  const k = Math.min(1, dt * 3);
+  dayFog.lerp(mix.set(look.fog), k);
+  hemi.color.lerp(mix.set(look.hemiSky), k);
+  hemi.groundColor.lerp(mix.set(look.hemiGround), k);
+  for (const key of ['near', 'far', 'hemi', 'sun']) shown[key] += (look[key] - shown[key]) * k;
+  scene.fog.near = shown.near; scene.fog.far = shown.far;
+  sky.visible = look.sky;
+}
 
 // render small and scale up for a chunky look
 function resize() {
@@ -54,8 +77,9 @@ const mouse = { fire: false, aim: false, clicked: false };
 // dev mode and test keys work only when the game is run on your own computer
 const onLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const debug = onLocalhost && new URLSearchParams(location.search).has('debug');
+if (!onLocalhost) document.getElementById('maps').classList.add('hidden');   // Funhouse Mansion is localhost-only for now
 
-export const game = { state: 'menu', camera, scene, renderer, ui, fx, looks: createPrankLooks(fx), keys, mouse, guns: [], power: {}, drops: [] };
+export const game = { state: 'menu', mapId: 'town', camera, scene, renderer, ui, fx, looks: createPrankLooks(fx), keys, mouse, guns: [], power: {}, drops: [] };
 let world = null;
 
 function buildStations(map) {
@@ -103,19 +127,31 @@ function newGame() {
 
   world = new THREE.Group();
   scene.add(world);
-  game.map = buildMap(world);
+  game.map = game.mapId === 'mansion' ? buildMansion(world) : buildMap(world);
   buildStations(game.map);
   game.player = createPlayer(scene, camera, ui.hero);
   game.monsters = createMonsters(scene, game.map, fx);
   game.waves = createWaves(game);
-  Object.assign(game, { coins: 500, guns: [], slot: 0, reloading: 0, cooldown: 0, power: { double: 0, instant: 0 }, drops: [], poofs: 0, devRun: false, prompt: '', flowTimer: 0, area: 'square' });
+  Object.assign(game, { coins: 500, guns: [], slot: 0, reloading: 0, cooldown: 0, power: { double: 0, instant: 0 }, drops: [], poofs: 0, devRun: false, prompt: '', flowTimer: 0, area: game.map.firstArea || 'square' });
   game.ability?.clear();
   coop?.mates.forEach(x => x.model = (x.model && (x.model.anim.stop(), scene.remove(x.model.hero.root)), null));
   game.ability = createAbility(game, ui.hero);
   game.guns = [issue('acorn')];
   game.player.equip('acorn');
+  const start = game.map.start;
+  if (start) { game.player.pos.set(start.x, game.map.heightAt(start.x, start.z), start.z); game.player.yaw = start.yaw; }
+  applyLook(game.map.look || TOWN_LOOK);
+  setTrack(game.mapId === 'mansion' ? 'mansion' : 'town');
   game.map.updateFlow(game.player.pos.x, game.player.pos.z);
   game.player.update(0.001, {}, game.map, false);
+}
+
+// Choosing a map builds it right away (it takes a blink) and shows it behind the menu.
+const $ = id => document.getElementById(id);
+function loadMap(id) {
+  game.mapId = id;
+  newGame();
+  for (const b of document.querySelectorAll('.map')) b.classList.toggle('sel', b.dataset.map === id);
 }
 
 function setState(state) {
@@ -177,7 +213,7 @@ function drop(at) {
   const types = Object.keys(POWERUPS);
   const type = types[Math.random() * types.length | 0];
   const mesh = new THREE.Group();
-  mesh.position.set(at.x, 1, at.z);
+  mesh.position.set(at.x, 1 + (at.y || 0), at.z);
   part(mesh, 'ball', POWERUPS[type].color, 0.8, 0.8, 0.8, 0, 0, 0, { emissive: 0x444444 });
   const tag = label(POWERUPS[type].name);
   tag.scale.set(2.6, 0.5, 1);
@@ -356,8 +392,8 @@ function step(dt) {
   coop.update(dt);
 
   const p = player.pos;
-  const area = areaAt(p.x, p.z) || game.area;
-  if (area !== game.area) { game.area = area; ui.message(AREA_NAMES.find(a => a[0] === area)[1], 1.8); }
+  const area = (map.areaAt || areaAt)(p.x, p.z) || game.area;
+  if (area !== game.area) { game.area = area; ui.message((map.areaNames || AREA_NAMES).find(a => a[0] === area)[1], 1.8); }
 
   ui.update(dt, game);
 
@@ -421,18 +457,23 @@ function gameOver(wave) {
 let clock = 0;
 function render(dt = 0) {
   clock += dt;
-  const focus = game.state === 'menu' ? new THREE.Vector3() : game.player.pos;
+  const base = game.map.look || TOWN_LOOK;
+  const look = game.state === 'menu' ? base : game.map.areaLooks?.[game.area] || base;
+  easeLook(look, dt);
+  if (game.map.ceilings) game.map.ceilings.visible = game.state !== 'menu';   // the menu shows the whole funhouse
+  const focus = game.state === 'menu' ? (game.map.preview?.at || new THREE.Vector3()) : game.player.pos;
   sun.target.position.copy(focus);
   sun.position.set(focus.x + 24, 36, focus.z + 14);
   sky.position.copy(camera.position);
   // the sleepy pose and farewells keep playing after the last wave
   if (game.state === 'over') { game.player.sleep(dt); fx.update(dt); }
   game.map.cull(game.state === 'menu' ? camera.position : focus, scene.fog.far);
-  dusk += ((focus.z < -80 ? 1 : 0) - dusk) * Math.min(1, dt * 2 || 1);
+  dusk += ((look.dusk && focus.z < -80 ? 1 : 0) - dusk) * Math.min(1, dt * 2 || 1);
   scene.fog.color.copy(dayFog).lerp(nightFog, dusk);
-  hemi.intensity = 1.75 - dusk * 0.6;
-  sun.intensity = 2.3 - dusk * 1.5;
-  for (const [material, base] of skyColors) material.color.copy(base).multiply(tint.setRGB(1 - dusk * 0.8, 1 - dusk * 0.8, 1 - dusk * 0.55));
+  if (scene.background) scene.background.copy(scene.fog.color);
+  hemi.intensity = shown.hemi - dusk * 0.6;
+  sun.intensity = shown.sun - dusk * 1.5;
+  if (look.sky) for (const [material, base] of skyColors) material.color.copy(base).multiply(tint.setRGB(1 - dusk * 0.8, 1 - dusk * 0.8, 1 - dusk * 0.55));
   game.map.animate(clock, game.state === 'paused' ? 0 : dt, focus);
   renderer.render(scene, camera);
 }
@@ -452,16 +493,16 @@ function startAt() {
   ui.hero = document.getElementById('devclass').value;
   dev.classList.add('hidden');
   if (coop.host()) { coop.lobby = true; coop.grief = document.getElementById('devgrief').checked; }
-  newGame();
+  loadMap(document.getElementById('devmap').value);
   play();
   game.devRun = true;
   game.coins = Math.max(0, +document.getElementById('devcoins').value || 0);
   game.waves.wave = wave - 1;
   game.waves.bossOnly = document.getElementById('devboss').checked;
   game.waves.empty = document.getElementById('devempty').checked;   // the wave stays open with nothing in it
-  // past the first ten waves the whole first area is already open
-  if (wave >= 11) {
-    for (const g of game.map.gates.slice(1)) game.map.openGate(g);
+  // past the first ten waves the whole first area is already open (the mansion opens fully for testing)
+  if (wave >= 11 || game.map.id === 'mansion') {
+    for (const g of game.map.gates) if (!g.sealed && !g.open) game.map.openGate(g);
     game.map.reveal();
   }
   game.map.updateFlow(game.player.pos.x, game.player.pos.z);
@@ -521,7 +562,6 @@ addEventListener('mousemove', e => {
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && game.state === 'playing') setState('paused'); });
 addEventListener('blur', () => { if (game.state === 'playing' && !coop.on()) setState('paused'); });
 
-const $ = id => document.getElementById(id);
 const note = text => { $('netnote').textContent = text; };
 function lobby() {
   const inRoom = coop.on();
@@ -530,13 +570,14 @@ function lobby() {
   $('leave').classList.toggle('hidden', !inRoom);
   $('griefrow').classList.toggle('hidden', !coop.host());
   $('start').classList.toggle('hidden', coop.guest());
+  $('maps').classList.toggle('hidden', coop.guest() || !onLocalhost);   // the map picker is for local testing only, for now
   $('start').textContent = coop.host() ? (coop.lobby ? 'Start co-op' : 'Restart co-op') : 'Play solo';
   if (coop.host()) note(`Room code: ${coop.code} · ${coop.mates.size + 1} of 4 players`);
   else if (coop.guest()) note(`In room ${coop.code}. Waiting for the host to start…`);
 }
 function startRun() {
   if (coop.host()) { coop.lobby = true; coop.grief = $('grief').checked; }
-  newGame();
+  loadMap(game.mapId);
   play();
   if (coop.host()) coop.start();
 }
@@ -552,7 +593,7 @@ const coop = createCoop(game, {
   over: wave => gameOver(wave),
   closed(reason) { coop.leave(); setState('menu'); lobby(); note(reason); },
   guestStart(d) {
-    newGame();
+    loadMap(d.map || 'town');
     setState('playing');
     initAudio();
     d.gates.forEach((open, i) => { if (open) game.map.openGate(game.map.gates[i]); });
@@ -573,6 +614,7 @@ $('host').onclick = () => connect(() => coop.create());
 $('join').onclick = () => { if ($('code').value.trim().length === 5) connect(() => coop.join($('code').value)); else note('Room codes have 5 letters.'); };
 $('leave').onclick = () => { coop.leave(); lobby(); note(''); };
 $('start').onclick = startRun;
+for (const b of document.querySelectorAll('.map')) b.onclick = () => { if (!coop.guest() && b.dataset.map !== game.mapId) loadMap(b.dataset.map); };
 $('again').onclick = startRun;
 // sound settings, reachable from the menu and the pause screen
 function closeSound() {
@@ -635,9 +677,12 @@ renderer.setAnimationLoop(now => {
     ui.message('Something hiccuped. Press Esc and tell the developer!', 4);
   }
   if (game.state === 'menu') {
-    const t = now / 9000;
-    camera.position.set(Math.sin(t) * 24, 14, Math.cos(t) * 24);
-    camera.lookAt(0, 1, 0);
+    const t = now / 9000, v = game.map.preview;
+    if (v) { camera.position.set(v.at.x + Math.sin(t) * v.radius, v.height, v.at.z + Math.cos(t) * v.radius); camera.lookAt(v.at); }
+    else {
+      camera.position.set(Math.sin(t) * 24, 14, Math.cos(t) * 24);
+      camera.lookAt(0, 1, 0);
+    }
   }
   render(dt);
 });

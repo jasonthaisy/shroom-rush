@@ -7,6 +7,7 @@ import { addGrumpTypes, grumpyTrick, snowWallMesh } from './grumpy.js';
 
 export const TYPES = {
   puffcap: { hp: 70, speed: 2.4, dmg: 14, r: 0.6, head: [1.0, 0.55], body: [0.4, 0.45], color: 0xa98ad8, coins: 60 },
+  cottonsheep: { hp: 70, speed: 2.4, dmg: 14, r: 0.6, head: [0.78, 0.46], body: [0.6, 0.55], color: 0xffb6da, coins: 60 },   // Funhouse Mansion's first monster: a Puffcap's twin
   bramble: { hp: 90, speed: 3.3, dmg: 18, r: 0.55, head: [1.1, 0.45], body: [0.45, 0.45], color: 0x2f8c86, coins: 70 },
   jelly: { hp: 100, speed: 2.8, dmg: 14, r: 0.55, head: [0.95, 0.3], body: [0.45, 0.5], color: 0xf58ac0, coins: 60 },
   jellykid: { hp: 30, speed: 4.0, dmg: 8, r: 0.3, head: [0.52, 0.18], body: [0.25, 0.3], color: 0xf58ac0, coins: 20 },
@@ -46,7 +47,7 @@ export function createMonsters(scene, map, fx) {
   function spawn(type, x, z, hpScale, speedScale, entry) {
     const t = TYPES[type];
     const model = makeMonster(type);
-    model.root.position.set(x, 0, z);
+    model.root.position.set(x, map.heightAt(x, z), z);
     scene.add(model.root);
     const m = {
       id: ++nextId, type, kind: t.base || type, ...t, model, x, z, hp: t.hp * hpScale, speed: t.speed * speedScale * (0.9 + Math.random() * 0.2),
@@ -304,6 +305,7 @@ export function createMonsters(scene, map, fx) {
       m.entry = null;
 
       const dist = Math.hypot(player.pos.x - m.pos.x, player.pos.z - m.pos.z);
+      const floorY = map.heightAt(m.pos.x, m.pos.z);
       const toGoal = Math.hypot(goal.x - m.pos.x, goal.z - m.pos.z);
       m.stun = Math.max(0, (m.stun || 0) - dt);
       m.slow = Math.max(0, (m.slow || 0) - dt);
@@ -349,7 +351,7 @@ export function createMonsters(scene, map, fx) {
       } else if (m.kind === 'kingslime' && royalSplash(m, dt, player, dist, onHit)) speed = 0;
       if (m.fly) {
         // cruise high, swoop down when close
-        const height = dist < 5 ? 0.15 : 2.2;
+        const height = floorY + (dist < 5 ? 0.15 : 2.2);
         m.pos.y += (height - m.pos.y) * Math.min(1, dt * 3);
       }
 
@@ -364,7 +366,7 @@ export function createMonsters(scene, map, fx) {
         m.pos.x += dx * speed * dt;
         m.pos.z += dz * speed * dt;
       }
-      if (!m.stun && !m.hidden && !m.airborne && m.pos.y < 1 && dist < reach && player.pos.y < 1.4 && m.cool <= 0) { m.cool = 1.1; m.squash = 1; onHit(m.dmg);
+      if (!m.stun && !m.hidden && !m.airborne && m.pos.y - floorY < 1 && dist < reach && player.pos.y - floorY < 1.4 && m.cool <= 0) { m.cool = 1.1; m.squash = 1; onHit(m.dmg);
         if (m.grumpy && m.kind === 'puffbee') { m.loot = (m.loot || 0) + onHit(0, 0, null, 60); m.flee = 4; }
       }
 
@@ -382,7 +384,7 @@ export function createMonsters(scene, map, fx) {
       const ox = (dx || 0.01) / d * push, oz = dz / d * push;
       p.pos.x -= ox; p.pos.z -= oz; q.pos.x += ox; q.pos.z += oz;
     }
-    for (const m of list) if (!m.fly && !m.airborne) map.collide(m.pos, Math.min(m.r, 0.9));
+    for (const m of list) if (!m.fly && !m.airborne) { map.collide(m.pos, Math.min(m.r, 0.9)); m.pos.y = map.heightAt(m.pos.x, m.pos.z); }
     updateHazards(dt, awake, hit);
   }
 

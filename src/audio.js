@@ -1,4 +1,5 @@
 let ctx, master, musicBus, sfxBus, musicTimer;
+let track = 'town';   // which tune plays: 'town' or 'mansion'
 let muted = false;
 const KEY = 'shroomrush.sound';
 export const volumes = { all: 1, music: 1, sfx: 1 };
@@ -29,17 +30,41 @@ export function initAudio() {
     musicBus.connect(master);
     sfxBus.connect(master);
     applyVolumes();
-    let step = 0;
+    let step = 0, last = track, tick = 0;
     const tune = [0, 4, 7, 9, 7, 4, 2, 4, 0, 4, 7, 12, 9, 7, 4, 2];
+    // Funhouse Mansion: a wobbly music-box waltz in A minor, six eighth notes to a bar (semitones from A4)
+    const waltz = [
+      7, null, 12, null, 10, 7,    8, null, 11, null, 14, 11,
+      12, null, 9, null, 12, 16,   14, null, 11, null, 8, 11,
+      12, null, 17, null, 16, 12,  14, null, 11, null, 14, 17,
+      16, null, 12, null, 9, 12,   12, null, null, 7, 9, 12,
+    ];
+    const bass = [-24, -29, -24, -24, -26, -29, -24, -24];   // A, E, A, A, D(ish), E, A, A  (one per bar)
     musicTimer = setInterval(() => {
       if (ctx.state !== 'running') return;
+      if (track !== last) { last = track; step = 0; tick = 0; }
+      // one 100 ms clock: the town tune steps every 3 ticks, the waltz every 2
+      if (tick++ % (track === 'mansion' ? 2 : 3)) return;
+      if (track === 'mansion') {
+        const n = waltz[step % 48], bar = Math.floor(step / 6) % 8, beat = step % 6;
+        if (n !== null) {
+          const f = 440 * 2 ** (n / 12);
+          tone(f, 0.5, 'sine', 0.1, 0, 0, musicBus);          // music-box bell
+          tone(f * 2.005, 0.16, 'triangle', 0.035, 0, 0, musicBus);
+        }
+        if (beat === 0) tone(440 * 2 ** (bass[bar] / 12), 0.42, 'triangle', 0.2, 0, 0, musicBus);
+        if (beat === 2 || beat === 4) for (const o of [bass[bar] === -29 ? 4 : 3, 7]) tone(440 * 2 ** ((bass[bar] + 12 + o) / 12), 0.2, 'sine', 0.035, 0, 0, musicBus);
+        step++;
+        return;
+      }
       tone(262 * 2 ** (tune[step % 16] / 12), 0.25, 'triangle', 0.07, 0, 0, musicBus);
       if (step % 4 === 0) tone(65.4 * 2 ** ([0, 5, 7, 5][(step / 4) % 4] / 12), 0.6, 'sine', 0.18, 0, 0, musicBus);
       step++;
-    }, 300);
+    }, 100);
   }
   ctx.resume();
 }
+export function setTrack(name) { track = name; }
 export function toggleMute() {
   muted = !muted;
   applyVolumes();

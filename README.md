@@ -18,6 +18,11 @@ Use the **Sound** button on the main menu or pause screen to set overall, music 
 
 Clear wave 10 to reveal a new land north of the Old Mill.
 
+## Maps
+Pick a map on the main menu. The map picker (and the Funhouse Mansion) only shows when running on localhost for now; the live site plays Shroom Town.
+- **Shroom Town**: the original open village.
+- **Funhouse Mansion** (new, test map): a chibi funhouse with stairs, a basement and an upper floor. Start in the Grand Foyer; buy the Courtyard (up the west stairs), the Library (up the east stairs) and the Basement maze (two stairwells) with coins. Only Cotton Candy Sheep appear for now. It has its own music.
+
 ## Co-op
 Choose **Host co-op** to get a 5-letter code, and share it with friends so they can join. Hold E to wake a sleepy teammate.
 Players connect directly to each other (introduced by the free PeerJS service), so only play with people you know. Some school or office networks block this.

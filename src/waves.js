@@ -14,6 +14,14 @@ export function createWaves(game) {
   w.start = () => {
     w.wave++;
     const count = 5 + w.wave * 3;
+    // a map can run on a single monster (the Funhouse Mansion test map: cotton candy sheep)
+    if (game.map.onlyMonster) {
+      w.queue = w.empty ? [] : Array.from({ length: count }, () => game.map.onlyMonster);
+      w.active = true;
+      game.ui.message(`Wave ${w.wave}`);
+      sfx.wave();
+      return;
+    }
     const pool = ['puffcap', 'puffcap', 'puffcap'];
     if (w.wave >= 2) pool.push('bramble', 'bramble', 'piglet', 'piglet');
     if (w.wave >= 3) pool.push('jelly');

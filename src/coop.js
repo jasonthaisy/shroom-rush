@@ -56,7 +56,7 @@ export function createCoop(game, hooks) {
       hero.root.rotation.y = m.yaw;
       game.looks.show(hero.root, m.down ? null : m.fx, dt);
       if (m.down) anim.sleep(dt);
-      else anim.update(dt, { speed: moved > 0.05 ? 6 : 0, forward: 1, side: 0, pitch: m.pitch, air: m.pos.y, vy: m.want.y - m.pos.y, reload: 0 });
+      else anim.update(dt, { speed: moved > 0.05 ? 6 : 0, forward: 1, side: 0, pitch: m.pitch, air: m.pos.y - game.map.heightAt(m.pos.x, m.pos.z), vy: m.want.y - m.pos.y, reload: 0 });
     }
   }
 
@@ -122,7 +122,7 @@ export function createCoop(game, hooks) {
     c.role = 'host';
     c.lobby = true;
   };
-  const welcome = () => ({ t: 'start', grief: c.grief, gates: game.map.gates.map(g => g.open), sealed: game.map.gates[0].sealed });
+  const welcome = () => ({ t: 'start', map: game.mapId, grief: c.grief, gates: game.map.gates.map(g => g.open), sealed: game.map.gates[0].sealed });
   c.start = () => { c.lobby = false; link.all(welcome()); };
   c.players = () => [game.player, ...c.mates.values()];
   c.tellKill = (m, coins) => link.send(m.by, { t: 'kill', coins, at: [m.pos.x, m.pos.z] });
