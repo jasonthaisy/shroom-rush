@@ -9,7 +9,7 @@ export const TYPES = {
   puffcap: { hp: 70, speed: 2.4, dmg: 14, r: 0.6, head: [1.0, 0.55], body: [0.4, 0.45], color: 0xa98ad8, coins: 60 },
   cottonsheep: { hp: 70, speed: 2.4, dmg: 14, r: 0.6, head: [0.78, 0.46], body: [0.6, 0.55], color: 0xffb6da, coins: 60 },   // Funhouse Mansion's first monster: a Puffcap's twin
   bramble: { hp: 90, speed: 3.3, dmg: 18, r: 0.55, head: [1.1, 0.45], body: [0.45, 0.45], color: 0x2f8c86, coins: 70 },
-  jelly: { hp: 100, speed: 2.8, dmg: 14, r: 0.55, head: [0.95, 0.3], body: [0.45, 0.5], color: 0xf58ac0, coins: 60 },
+  jelly: { hp: 100, speed: 2.8, dmg: 14, r: 0.55, head: [0.95, 0.3], body: [0.45, 0.5], color: 0xf58ac0, coins: 80 },
   jellykid: { hp: 30, speed: 4.0, dmg: 8, r: 0.3, head: [0.52, 0.18], body: [0.25, 0.3], color: 0xf58ac0, coins: 20 },
   slime: { hp: 420, speed: 1.9, dmg: 26, r: 0.95, head: [1.6, 0.55], body: [0.75, 0.9], color: 0x8ee878, coins: 120 },
   slimemid: { hp: 130, speed: 2.8, dmg: 16, r: 0.58, head: [0.95, 0.3], body: [0.45, 0.52], color: 0x8ee878, coins: 50 },
@@ -26,7 +26,7 @@ export const TYPES = {
 addGrumpTypes(TYPES);
 
 // what each monster breaks into
-const SPLITS = { jelly: 'jellykid', slime: 'slimemid', slimemid: 'slimekid', kingslime: 'slime' };
+const SPLITS = { slime: 'slimemid', slimemid: 'slimekid', kingslime: 'slime' };
 
 const MAX_SUMMONED = 4;   // King Slime's summoned slimes alive at once
 
@@ -309,6 +309,7 @@ export function createMonsters(scene, map, fx) {
       const toGoal = Math.hypot(goal.x - m.pos.x, goal.z - m.pos.z);
       m.stun = Math.max(0, (m.stun || 0) - dt);
       m.slow = Math.max(0, (m.slow || 0) - dt);
+      if (m.kind === 'jelly' && !m.airborne && !m.hidden) hopJelly(m, dt);
       // flyers head straight there, over walls and props
       let [dx, dz] = m.fly ? [goal.x - m.pos.x, goal.z - m.pos.z] : steer(m, goal);
       const len = Math.hypot(dx, dz) || 1;
@@ -338,7 +339,7 @@ export function createMonsters(scene, map, fx) {
       } else if (m.kind === 'bramble') {
         m.special -= dt;
         if (m.special <= 0 && dist < 7 && dist > 2) { m.special = 3.5; m.stateT = 0.4; }
-        if (m.stateT > 0) { m.stateT -= dt; speed *= 2.8; }
+        if (m.stateT > 0) { m.stateT -= dt; speed *= m.grumpy ? 2.8 : 2.24; }
       }
 
       if (m.kind === 'peekamole') speed *= burrow(m, dt, dist);
@@ -384,8 +385,24 @@ export function createMonsters(scene, map, fx) {
       const ox = (dx || 0.01) / d * push, oz = dz / d * push;
       p.pos.x -= ox; p.pos.z -= oz; q.pos.x += ox; q.pos.z += oz;
     }
-    for (const m of list) if (!m.fly && !m.airborne) { map.collide(m.pos, Math.min(m.r, 0.9)); m.pos.y = map.heightAt(m.pos.x, m.pos.z); }
+    for (const m of list) if (!m.fly && !m.airborne) { map.collide(m.pos, Math.min(m.r, 0.9)); m.pos.y = map.heightAt(m.pos.x, m.pos.z) + (m.hopY || 0); }
     updateHazards(dt, awake, hit);
+  }
+
+  // Jellybuns hop for real: a steady beat, or random heights and pace when grumpy
+  function hopJelly(m, dt) {
+    const hp = m.hop ||= { t: 0, dur: 0.8, h: 1.5, rest: 0.25 };
+    if (m.stun > 0) { hp.t = 0; hp.rest = 0; m.hopY = (m.hopY || 0) * Math.max(0, 1 - dt * 8); return; }
+    if (hp.rest > 0) { hp.rest -= dt; m.hopY = 0; return; }
+    hp.t += dt;
+    if (hp.t >= hp.dur) {
+      hp.t = 0;
+      if (m.grumpy) { hp.dur = 0.4 + Math.random() * 0.8; hp.h = 0.6 + Math.random() * 2; hp.rest = Math.random() * 0.5; }
+      else hp.rest = 0.25;
+      m.hopY = 0;
+      return;
+    }
+    m.hopY = hp.h * Math.sin(Math.PI * hp.t / hp.dur);
   }
 
   // returns true when the monster is sent home
@@ -404,7 +421,7 @@ export function createMonsters(scene, map, fx) {
     const child = SPLITS[m.kind] && (m.grumpy ? 'g-' : '') + SPLITS[m.kind];
     if (m.grumpy && m.kind === 'puffcap') zone(m.pos, sporeMat, 2.4, 5);
     farewell(fx, m, at, child ? 0.4 : 0.9);
-    const sides = m.grumpy && m.kind === 'jelly' ? [-1.6, 0, 1.6] : [-1, 1];
+    const sides = [-1, 1];
     const kids = [];
     if (child) for (const side of sides) {
       const gap = side * m.r * 1.1;
@@ -431,6 +448,7 @@ export function createMonsters(scene, map, fx) {
       m.cool -= dt;
       m.squash = Math.max(0, m.squash - dt * 6);
       m.pos.lerp(m.want, Math.min(1, dt * 12));
+      if (m.kind === 'jelly') m.hopY = Math.max(0, m.pos.y - map.heightAt(m.pos.x, m.pos.z));
       animateMonster(m, dt, look);
     }
   }

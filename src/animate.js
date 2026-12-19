@@ -27,6 +27,14 @@ export function animateMonster(m, dt, look) {
   const land = Math.pow(1 - lift, 4);
   let sy = 1 + lift * 0.1 - land * 0.2 - m.squash * 0.25;
   body.position.y = lift * height;
+  if (m.kind === 'jelly') {                         // the real hop does the work: stretch up, squash on landing
+    const up = m.hopY > 0.15;
+    if (m.wasUp && !up) m.landT = 0.12;
+    m.wasUp = up;
+    m.landT = Math.max(0, (m.landT || 0) - dt);
+    body.position.y = 0;
+    sy = up ? 1.15 : m.landT > 0 ? 0.78 : 1 - m.squash * 0.25;
+  }
   body.rotation.set(0, 0, Math.sin(m.age * rate) * (heavy ? 0.12 : 0.05));
 
   if (m.state === 'charge') {                       // king winding up his stomp

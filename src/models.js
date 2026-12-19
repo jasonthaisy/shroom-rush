@@ -166,7 +166,7 @@ export function makeMonster(id) {
     part(rig.tail, 'round', white, 0.34, 0.3, 0.34, 0, 0, -0.04, soft);
     rig.cap = group(body, 0, 1.0, 0.0);                     // a tuft of candy floss that wobbles as it hops
     part(rig.cap, 'round', pink, 0.4, 0.3, 0.4, 0, 0.12, 0, soft);
-  } else if (type === 'bramble') {  } else if (type === 'bramble') {
+  } else if (type === 'bramble') {
     part(body, 'round', 0xffeacc, 0.84, 0.86, 0.8, 0, 0.45, 0, soft);
     const cap = rig.cap = group(body, 0, 0.74, 0);
     part(cap, 'dome', 0x3fb0a4, 1.16, 0.96, 1.16, 0, 0, 0, soft);

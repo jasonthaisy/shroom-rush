@@ -92,6 +92,19 @@ export function createUI() {
       for (const s of map.stations) if (s.z > -80 || !map.gates[0].sealed) dot(s.x, s.z, '#7ae0ff', 1.3);
       for (const d of g.drops) dot(d.mesh.position.x, d.mesh.position.z, '#70ff70', 1.2);
       for (const m of monsters.list) dot(m.pos.x, m.pos.z, '#ff4a3a', m.boss ? 2.6 : 1);
+      // teammates: pinned to the edge when far, gold and pulsing when asleep
+      if (g.coop?.on()) for (const t of g.coop.mates.values()) {
+        let dx = t.pos.x - player.pos.x, dz = t.pos.z - player.pos.z;
+        const d = Math.hypot(dx, dz), lim = span / 2 - 4, far = d > lim;
+        if (far) { dx *= lim / d; dz *= lim / d; }
+        mini.lineWidth = 0.6;
+        mini.strokeStyle = '#0b2a33';
+        mini.fillStyle = t.down ? '#ffd040' : '#8ff0ff';
+        mini.beginPath();
+        mini.arc(player.pos.x + dx, player.pos.z + dz, (far ? 1.8 : 2.2) + (t.down ? Math.sin(performance.now() / 150) * 0.6 : 0), 0, 7);
+        mini.fill();
+        mini.stroke();
+      }
       mini.restore();
       mini.fillStyle = '#fff';
       mini.beginPath();
