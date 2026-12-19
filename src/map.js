@@ -3,7 +3,7 @@ import { part, mat, label } from './models.js';
 import { tex } from './textures.js';
 import { blockOf, tagBlock, groupByBlock, cullBlocks } from './optimize.js';
 import { decorate, bake, house } from './scenery.js';
-import { HOLLOW_AREAS, HOLLOW_PATHS, HOLLOW_NAMES, HOLLOW_GATE, HOLLOW_SPAWNS, HOLLOW_STATIONS, buildHollow, makeCover } from './hollow.js';
+import { HOLLOW_AREAS, HOLLOW_PATHS, HOLLOW_ROCK, HOLLOW_NAMES, HOLLOW_GATE, HOLLOW_GATES, HOLLOW_SPAWNS, HOLLOW_STATIONS, buildHollow, makeCover } from './hollow.js';
 
 export const CELL = 2, N = 160, HALF = 160;
 export const FLOOR = 0, SOLID = 1, WALL = 2, GATE = 3, PROP = 4;
@@ -43,6 +43,7 @@ export function buildMap(scene) {
   set(-20, -18, -18, 18, WALL, 0x55504a);
 
   for (const [x0, x1, z0, z1] of HOLLOW_PATHS) set(x0, x1, z0, z1, FLOOR, 0x6a5a70);
+  for (const [x0, x1, z0, z1] of HOLLOW_ROCK) set(x0, x1, z0, z1, WALL, 0x3a3430);
   const gates = [
     { ...HOLLOW_GATE },
     { x0: -4, x1: 4, z0: -20, z1: -18, cost: 750, name: 'Old Mill' },
@@ -53,6 +54,7 @@ export function buildMap(scene) {
     { x0: 40, x1: 48, z0: -20, z1: -18, cost: 1250, name: 'Pumpkin Patch' },
     { x0: -48, x1: -40, z0: 18, z1: 20, cost: 1500, name: 'Frosty Pond' },
     { x0: -20, x1: -18, z0: 40, z1: 48, cost: 1500, name: 'Frosty Pond' },
+    ...HOLLOW_GATES.map(g => ({ ...g })),
   ];
   for (const g of gates) {
     set(g.x0, g.x1, g.z0, g.z1, GATE, 0x6a5a40);
