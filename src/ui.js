@@ -3,11 +3,12 @@ import { HEROES } from './classes.js';
 import { POWERUPS } from './waves.js';
 import { portraits } from './characters.js';
 import { PRANKS } from './pranks.js';
+import { ITEMS } from './items.js';
 
 const $ = id => document.getElementById(id);
 
 export function createUI() {
-  let msgTime = 0, hitTime = 0;
+  let msgTime = 0, hitTime = 0, shownItem = null;
   const mini = $('minimap').getContext('2d');
   const text = (id, v) => { const el = $(id); if (el.textContent !== String(v)) el.textContent = v; };
 
@@ -68,6 +69,18 @@ export function createUI() {
         if (badge.dataset.fx !== pr.fx) { badge.dataset.fx = pr.fx; badge.innerHTML = `<span>${look.icon}</span>`; }
         badge.style.setProperty('--p', `${pr.t / pr.dur * 360}deg`);
       }
+      const held = g.items?.held || null, box = $('itembox');
+      box.classList.toggle('hidden', !held);
+      if (held !== shownItem) {
+        shownItem = held;
+        if (held) {
+          text('itemicon', ITEMS[held].icon);
+          text('itemname', ITEMS[held].name);
+          box.classList.remove('flash');
+          void box.offsetWidth;
+          box.classList.add('flash');
+        }
+      }
       ui.minimap(g);
     },
     minimap(g) {
@@ -90,7 +103,7 @@ export function createUI() {
       }
       const dot = (x, z, c, r) => { mini.fillStyle = c; mini.beginPath(); mini.arc(x, z, r, 0, 7); mini.fill(); };
       for (const s of map.stations) if (s.z > -80 || !map.gates[0].sealed) dot(s.x, s.z, '#7ae0ff', 1.3);
-      for (const d of g.drops) dot(d.mesh.position.x, d.mesh.position.z, '#70ff70', 1.2);
+      for (const d of g.drops) dot(d.mesh.position.x, d.mesh.position.z, d.item ? '#' + ITEMS[d.type].color.toString(16).padStart(6, '0') : '#70ff70', d.item ? 1.7 : 1.2);
       for (const m of monsters.list) dot(m.pos.x, m.pos.z, '#ff4a3a', m.boss ? 2.6 : 1);
       // teammates: pinned to the edge when far, gold and pulsing when asleep
       if (g.coop?.on()) for (const t of g.coop.mates.values()) {

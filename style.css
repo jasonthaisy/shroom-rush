@@ -63,3 +63,10 @@ h1{font-size:52px}
 #joinrow{display:inline-flex;align-items:center}
 #code{height:46px;margin-right:6px}
 #actions button{height:46px;padding-top:0;padding-bottom:0}
+/* the held item sits right on top of the gun panel */
+#rightstack{position:absolute;right:12px;bottom:12px}#gunbox{position:static}
+/* only the gun panel sets the width; the item panel matches it and never stretches it */
+#itembox{bottom:calc(100% + 8px);right:0;left:0;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:14px;white-space:nowrap;transform-origin:right bottom}#itemtext{min-width:0;text-align:right}#itemname{display:block;overflow:hidden;text-overflow:ellipsis}#itembox i{display:block}
+#itemicon{font-size:26px}#itembox i{font-style:normal;font-size:11px;color:#bdb49c}
+#itembox.flash{animation:itemflash .6s}
+@keyframes itemflash{0%,50%{transform:scale(1.25);filter:brightness(1.8)}100%{transform:none;filter:none}}

@@ -12,6 +12,7 @@ import { GUNS, newGun, fire } from './weapons.js';
 import { createFx } from './fx.js';
 import { PRANKS, IMMUNE, createPrankLooks } from './pranks.js';
 import { makeSky } from './scenery.js';
+import { ITEMS, createItems } from './items.js';
 import { createUI } from './ui.js';
 import { part, makeGun, label } from './models.js';
 import { initAudio, suspendAudio, toggleMute, sfx, volumes, setVolume, setTrack } from './audio.js';
@@ -80,6 +81,7 @@ const debug = onLocalhost && new URLSearchParams(location.search).has('debug');
 if (!onLocalhost) document.getElementById('maps').classList.add('hidden');   // Funhouse Mansion is localhost-only for now
 
 export const game = { state: 'menu', mapId: 'town', camera, scene, renderer, ui, fx, looks: createPrankLooks(fx), keys, mouse, guns: [], power: {}, drops: [] };
+game.items = createItems(game);
 let world = null;
 
 function buildStations(map) {
@@ -124,6 +126,7 @@ function newGame() {
   game.monsters?.clear();
   game.player?.dispose();
   for (const d of game.drops) scene.remove(d.mesh);
+  game.items.clear();
 
   world = new THREE.Group();
   scene.add(world);
@@ -206,21 +209,26 @@ game.hitMonster = (m, dmg, cap, quiet, gun) => {
     else { earn(m.coins + (cap ? 40 : 0)); game.coins += m.loot || 0; }
     sfx.coin();
     if (m.boss || Math.random() < 0.045) drop(at);
+    else if (Math.random() < 0.02) drop(at, game.items.roll());
   }
 };
 
-function drop(at) {
+function drop(at, item) {
   const types = Object.keys(POWERUPS);
-  const type = types[Math.random() * types.length | 0];
+  const type = item || types[Math.random() * types.length | 0];
   const mesh = new THREE.Group();
   mesh.position.set(at.x, 1 + (at.y || 0), at.z);
-  part(mesh, 'ball', POWERUPS[type].color, 0.8, 0.8, 0.8, 0, 0, 0, { emissive: 0x444444 });
-  const tag = label(POWERUPS[type].name);
+  if (item) {
+    // items are spinning gift boxes in a ring, so they read differently from power-up balls
+    part(mesh, 'box', ITEMS[item].color, 0.7, 0.7, 0.7, 0, 0, 0, { emissive: 0x444444 });
+    part(mesh, 'ring', 0xffffff, 1.3, 1.3, 1.3, 0, 0, 0, { emissive: 0x888888 }).rotation.x = Math.PI / 2;
+  } else part(mesh, 'ball', POWERUPS[type].color, 0.8, 0.8, 0.8, 0, 0, 0, { emissive: 0x444444 });
+  const tag = label(item ? ITEMS[item].name : POWERUPS[type].name);
   tag.scale.set(2.6, 0.5, 1);
   tag.position.y = 0.9;
   mesh.add(tag);
   scene.add(mesh);
-  game.drops.push({ type, mesh, life: 20 });
+  game.drops.push({ type, mesh, life: item ? 25 : 20, item: !!item });
 }
 
 function applyPower(type) {
@@ -236,8 +244,16 @@ function updateDrops(dt) {
     d.life -= dt;
     d.mesh.rotation.y += dt * 2;
     d.mesh.visible = d.life > 5 || (d.life * 5 % 1) > 0.3;
-    const near = (coop.host() ? coop.players() : [game.player]).some(x => !x.down && Math.hypot(d.mesh.position.x - x.pos.x, d.mesh.position.z - x.pos.z) < 1.3);
-    if (near) { applyPower(d.type); coop.event({ t: 'power', type: d.type }); }
+    const players = coop.host() ? coop.players() : [game.player];
+    const close = x => !x.down && Math.hypot(d.mesh.position.x - x.pos.x, d.mesh.position.z - x.pos.z) < 1.3;
+    let near = false;
+    if (d.item) {
+      // items are personal: the first awake player in reach with empty hands takes it
+      const who = players.find(x => close(x) && !(x === game.player ? game.items.held : x.item));
+      if (who === game.player) game.items.give(d.type);
+      else if (who) { who.item = d.type; coop.giveItem(who.id, d.type); }
+      near = !!who;
+    } else if ((near = players.some(close))) { applyPower(d.type); coop.event({ t: 'power', type: d.type }); }
     if (near || d.life <= 0) { scene.remove(d.mesh); return false; }
     return true;
   });
@@ -326,7 +342,8 @@ function step(dt) {
 
   game.flowTimer -= dt;
   game.ability.update(dt);
-  player.lure = game.ability.lure;
+  game.items.update(dt);
+  player.lure = game.ability.lure || game.items.lure;
   // one path map per player
   const players = coop.host() ? coop.players() : [player];
   if (game.flowTimer <= 0 && !coop.guest()) {
@@ -522,6 +539,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR') reload();
   if (e.code === 'KeyQ') game.ability.use();
   if (e.code === 'KeyE') nearby()?.act();
+  if (e.code === 'KeyF') game.items.use();
+  if (onLocalhost && game.devRun && e.code === 'KeyI') { const k = Object.keys(ITEMS); game.items.give(k[(k.indexOf(game.items.held) + 1) % k.length]); }
   if (e.code === 'Digit1') swap(0);
   if (e.code === 'Digit2') swap(1);
   if (e.code === 'KeyP') setState('paused');
@@ -588,7 +607,9 @@ const coop = createCoop(game, {
   revive,
   killReward(coins) { game.poofs++; earn(coins); sfx.coin(); },
   power: applyPower,
-  powerColor: type => POWERUPS[type].color,
+  powerColor: type => ITEMS[type]?.color ?? POWERUPS[type].color,
+  gotItem: kind => game.items.give(kind),
+  itemFx: d => game.items.remote(d),
   toMenu() { setState('menu'); lobby(); },
   over: wave => gameOver(wave),
   closed(reason) { coop.leave(); setState('menu'); lobby(); note(reason); },

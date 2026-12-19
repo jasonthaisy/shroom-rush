@@ -68,12 +68,12 @@ export function createCoop(game, hooks) {
   // ---------- shared helpers ----------
   const me = () => {
     const p = game.player;
-    return { hero: p.info.id, x: round(p.pos.x), y: round(p.pos.y), z: round(p.pos.z), yaw: round(p.yaw), pitch: round(p.pitch), down: !!p.down, gun: game.guns[game.slot].id, lure: game.ability.lure ? [game.ability.lure.x, game.ability.lure.z] : null, fx: p.prank?.fx || null };
+    return { hero: p.info.id, x: round(p.pos.x), y: round(p.pos.y), z: round(p.pos.z), yaw: round(p.yaw), pitch: round(p.pitch), down: !!p.down, gun: game.guns[game.slot].id, lure: (game.ability.lure || game.items?.lure) ? [(game.ability.lure || game.items.lure).x, (game.ability.lure || game.items.lure).z] : null, item: game.items?.held || null, fx: p.prank?.fx || null };
   };
   function apply(m, s) {
     if (m.hero !== s.hero) { m.hero = s.hero; undress(m); }
     m.want.set(s.x, s.y, s.z);
-    Object.assign(m, { yaw: s.yaw, pitch: s.pitch, down: s.down, gun: s.gun, fx: s.fx || null, lure: s.lure ? new THREE.Vector3(s.lure[0], 0, s.lure[1]) : null });
+    Object.assign(m, { yaw: s.yaw, pitch: s.pitch, down: s.down, gun: s.gun, fx: s.fx || null, item: s.item || null, lure: s.lure ? new THREE.Vector3(s.lure[0], 0, s.lure[1]) : null });
   }
 
   c.leave = () => {
@@ -118,6 +118,7 @@ export function createCoop(game, hooks) {
         }
         if (d.t === 'stun' && mon) mon.stun = d.stun;
         if (d.t === 'shot') { drawShot(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
+        if (d.t === 'itemfx') { hooks.itemFx(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
         if (d.t === 'wake') c.wake(d.who);
         if (d.t === 'prank') { if (d.who === 'host') hooks.prank(d.fx, d.from, d.dir); else link.send(d.who, d); }
         if (d.t === 'gate') { const g = game.map.gates[d.i]; if (g && !g.open && !g.sealed) { game.map.openGate(g); link.all({ t: 'gate', i: d.i }); } }
@@ -141,7 +142,7 @@ export function createCoop(game, hooks) {
       t: 'snap',
       mon: list.map(m => [m.id, m.type, round(m.pos.x), round(m.pos.y), round(m.pos.z), round(m.hp), m.state, m.hidden ? 1 : 0, round(m.stateT), round(m.stun || 0), m.airborne ? 1 : 0, round(m.squash), m.maxHp]),
       wave: w.wave, active: w.active, rest: round(w.rest), left: w.left(),
-      players: [['host', me()], ...[...c.mates].map(([id, m]) => [id, { hero: m.hero, x: m.want.x, y: m.want.y, z: m.want.z, yaw: m.yaw, pitch: m.pitch, down: m.down, gun: m.gun, lure: null, fx: m.fx }])],
+      players: [['host', me()], ...[...c.mates].map(([id, m]) => [id, { hero: m.hero, x: m.want.x, y: m.want.y, z: m.want.z, yaw: m.yaw, pitch: m.pitch, down: m.down, gun: m.gun, lure: null, item: m.item || null, fx: m.fx }])],
       boards: game.map.spawns.map(s => s.boards),
       shots: game.monsters.shots.map(s => [round(s.mesh.position.x), round(s.mesh.position.y), round(s.mesh.position.z), s.grav ? 1 : 0]),
       rings: game.monsters.rings.filter(r => r.parent).map(r => [round(r.position.x), round(r.position.z), r.userData.radius]),
@@ -200,6 +201,8 @@ export function createCoop(game, hooks) {
     if (d.t === 'revive') hooks.revive();
     if (d.t === 'over') hooks.over(d.wave);
     if (d.t === 'power') hooks.power(d.type);
+    if (d.t === 'item') hooks.gotItem(d.kind);
+    if (d.t === 'itemfx') hooks.itemFx(d);
     if (d.t === 'menu') { c.lobby = true; hooks.toMenu(); }
   }
 
@@ -237,6 +240,13 @@ export function createCoop(game, hooks) {
 
   // hit claims from a guest's own shots and abilities
   c.claim = (m, dmg, cap, gun) => link.send({ t: 'hit', id: m.id, dmg: round(dmg), cap, stun: m.stun > (m.netStun || 0) ? m.stun : 0, gun: !!gun, drill: !!gun?.drill });
+  // held items: the host hands a pickup to a guest; effects are shown on every screen
+  c.giveItem = (id, kind) => link.send(id, { t: 'item', kind });
+  c.itemFx = d => {
+    if (!c.on() || c.lobby || !link) return;
+    if (c.host()) link.all(d); else link.send(d);
+  };
+  c.wakeMate = id => c.host() ? c.wake(id) : link.send({ t: 'wake', who: id });
   c.prank = (who, fx, dir) => {
     const d = { t: 'prank', who, fx, from: game.player.info.id, dir: [round(dir.x), round(dir.z)] };
     if (c.host()) link.send(who, d); else link.send(d);

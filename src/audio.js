@@ -102,5 +102,7 @@ export const sfx = {
   pop: () => tone(900, 0.08, 'square', 0.2, -700),
   zap: () => { tone(1500, 0.15, 'sawtooth', 0.3, -1200); tone(800, 0.1, 'square', 0.25, 300, 0.05); },
   thump: () => tone(130, 0.15, 'sine', 0.6, -70),
+  beep: () => tone(1800, 0.06, 'square', 0.16),
+  squeak: () => { tone(1400, 0.07, 'triangle', 0.25, 400); tone(1500, 0.08, 'triangle', 0.25, 500, 0.09); },
   boom: () => { tone(90, 0.4, 'sawtooth', 0.5, -50); tone(60, 0.5, 'sine', 0.6, -20); },
 };
