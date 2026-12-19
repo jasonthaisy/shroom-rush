@@ -78,7 +78,7 @@ const mouse = { fire: false, aim: false, clicked: false };
 // dev mode and test keys work only when the game is run on your own computer
 const onLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const debug = onLocalhost && new URLSearchParams(location.search).has('debug');
-if (!onLocalhost) document.getElementById('maps').classList.add('hidden');   // Funhouse Mansion is localhost-only for now
+if (onLocalhost) document.getElementById('maps').classList.remove('hidden');   // Funhouse Mansion is localhost-only for now (hidden in the page until here, so it never flashes)
 
 export const game = { state: 'menu', mapId: 'town', camera, scene, renderer, ui, fx, looks: createPrankLooks(fx), keys, mouse, guns: [], power: {}, drops: [] };
 game.items = createItems(game);
