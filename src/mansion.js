@@ -14,7 +14,7 @@ export const MANSION_AREAS = {
   foyer: [-28, 28, 0, 50],
   courtyard: [-56, -2, -56, -4],
   library: [2, 56, -56, -4],
-  basement: [-28, 26, 50, 106],
+  basement: [-32, 38, 50, 122],
 };
 export const MANSION_NAMES = [['foyer', 'Grand Foyer'], ['courtyard', 'Courtyard'], ['library', 'Library'], ['basement', 'Basement']];
 const UPPER = 5, CELLAR = -4;       // floor heights
@@ -22,8 +22,12 @@ const STEP = 0.5;                   // height of one stair step
 const FOYER_CEIL = 12, LIBRARY_CEIL = UPPER + 7, CELLAR_CEIL = CELLAR + 6;   // ceiling heights; walls rise to meet them
 const WALLH = 7;                    // walls rise this far above the highest floor beside them
 
-// the basement is a small maze: 8 x 8 rooms, each 4 units wide with a 2 unit wall between
-export const MAZE = { cols: 8, rows: 8, x: -26, z: 54, entrances: [1, 6] };
+// the basement is a small maze: 8 x 8 rooms, each 6 units wide (3 cells) with a 2 unit wall between
+export const MAZE = { cols: 8, rows: 8, x: -30, z: 54, entrances: [1, 5] };
+const CELLAR_STAIRS = [-20, 12];                // west edge x of each down-stair, in MAZE.entrances order
+const CELLAR_STAIR_W = 6;                      // stair width: matches the 6 unit entrance rooms
+const MAZE_PITCH = 4;                          // cells from one room to the next (3 room + 1 wall)
+const MAZE_CELLS = MAZE.cols * MAZE_PITCH + 1; // cells per side, including the outer wall ring
 
 // small seeded random numbers, so every game builds the same mansion
 const seeded = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -131,25 +135,26 @@ export function buildMansion(scene) {
   const fx = fi => MAZE.x + 2 * fi, fz = fj => MAZE.z + 2 * fj;
   const carve = (i0, i1, j0, j1) => floor(fx(i0), fx(i1 + 1), fz(j0), fz(j1 + 1), CELLAR, 1, pickCellar);
   for (let c = 0; c < MAZE.cols; c++) for (let r = 0; r < MAZE.rows; r++) {
-    carve(3 * c + 1, 3 * c + 2, 3 * r + 1, 3 * r + 2);
-    if (maze.right[c][r]) carve(3 * c + 3, 3 * c + 3, 3 * r + 1, 3 * r + 2);
-    if (maze.down[c][r]) carve(3 * c + 1, 3 * c + 2, 3 * r + 3, 3 * r + 3);
+    carve(4 * c + 1, 4 * c + 3, 4 * r + 1, 4 * r + 3);
+    if (maze.right[c][r]) carve(4 * c + 4, 4 * c + 4, 4 * r + 1, 4 * r + 3);
+    if (maze.down[c][r]) carve(4 * c + 1, 4 * c + 3, 4 * r + 4, 4 * r + 4);
   }
-  for (const c of MAZE.entrances) {
-    carve(3 * c + 1, 3 * c + 2, 0, 0);
-    floor(fx(3 * c + 1), fx(3 * c + 3), 50, 54, CELLAR, 1, pickCellar);   // bottom landing
+  for (const [k, c] of MAZE.entrances.entries()) {
+    const sx = CELLAR_STAIRS[k];                                  // the stair this entrance sits under
+    carve(4 * c + 1, 4 * c + 3, 0, 0);
+    floor(sx, sx + CELLAR_STAIR_W, 50, 54, CELLAR, 1, pickCellar);         // bottom landing
   }
   const cellar = [0x8a84b4, 0x767099];
   const upW = ramp(-28, -20, 0, 14, 'z', 14, 0, 0, UPPER, 0, [0xd0506a, 0xe87a98]);
   const upE = ramp(20, 28, 0, 14, 'z', 14, 0, 0, UPPER, 0, [0xd0506a, 0xe87a98]);
-  for (const x of [-18, 12]) ramp(x, x + 4, 38, 50, 'z', 38, 50, 0, CELLAR, 0, cellar);
+  for (const x of CELLAR_STAIRS) ramp(x, x + CELLAR_STAIR_W, 38, 50, 'z', 38, 50, 0, CELLAR, 0, cellar);
   // stair rails: low walls along the open side of each staircase
   const railCells = (x0, x1, z0, z1, topAt) => cells(x0, x1, z0, z1, (i, j, k) => { grid[k] = WALL; zone[k] = 0; hasFloor[k] = 0; rampId[k] = 0; rail[k] = 1; top[k] = topAt(cellMid(j)); });
   railCells(-20, -18, 0, 14, z => rampH(upW, z) + 1.4);
   railCells(18, 20, 0, 14, z => rampH(upE, z) + 1.4);
-  for (const x of [-18, 12]) { railCells(x - 2, x, 36, 50, () => 1.4); railCells(x + 4, x + 6, 36, 50, () => 1.4); }
+  for (const x of CELLAR_STAIRS) { railCells(x - 2, x, 36, 50, () => 1.4); railCells(x + CELLAR_STAIR_W, x + CELLAR_STAIR_W + 2, 36, 50, () => 1.4); }
   // maze outer ring and library shelves
-  for (let fi = 0; fi < 25; fi++) for (let fj = 0; fj < 25; fj++) {
+  for (let fi = 0; fi < MAZE_CELLS; fi++) for (let fj = 0; fj < MAZE_CELLS; fj++) {
     const k = K(toCell(fx(fi)), toCell(fz(fj)));
     if (grid[k] === SOLID) { grid[k] = WALL; top[k] = CELLAR_CEIL; zone[k] = 1; }
   }
@@ -181,8 +186,8 @@ export function buildMansion(scene) {
   // gates: candy-striped barriers, bought with coins. Gates sharing a group open together.
   const gates = [
     { x0: -28, x1: -20, z0: 14, z1: 16, cost: 750, name: 'Courtyard', group: 'courtyard' },
-    { x0: -18, x1: -14, z0: 36, z1: 38, cost: 1000, name: 'Basement', group: 'basement' },
-    { x0: 12, x1: 16, z0: 36, z1: 38, cost: 1000, name: 'Basement', group: 'basement' },
+    { x0: CELLAR_STAIRS[0], x1: CELLAR_STAIRS[0] + CELLAR_STAIR_W, z0: 36, z1: 38, cost: 1000, name: 'Basement', group: 'basement' },
+    { x0: CELLAR_STAIRS[1], x1: CELLAR_STAIRS[1] + CELLAR_STAIR_W, z0: 36, z1: 38, cost: 1000, name: 'Basement', group: 'basement' },
     { x0: 20, x1: 28, z0: 14, z1: 16, cost: 1000, name: 'Library', group: 'library' },
     { x0: -2, x1: 0, z0: -36, z1: -30, cost: 1000, name: 'Library', group: 'library' },     // courtyard side of the doorway
     { x0: 0, x1: 2, z0: -36, z1: -30, cost: 750, name: 'Courtyard', group: 'courtyard' },   // library side of the doorway
@@ -316,7 +321,7 @@ export function buildMansion(scene) {
   };
   ceiling(-28, 28, 0, 50, FOYER_CEIL, new THREE.MeshBasicMaterial({ map: candy, color: 0xf0f0f0 }), 10);
   ceiling(2, 56, -56, -4, LIBRARY_CEIL, new THREE.MeshBasicMaterial({ map: tex('planks'), color: 0xa8744a }), 8);
-  ceiling(MAZE.x, MAZE.x + 50, MAZE.z, MAZE.z + 50, CELLAR_CEIL, new THREE.MeshBasicMaterial({ map: tex('stone'), color: 0x9690c0 }), 6);
+  ceiling(MAZE.x, MAZE.x + MAZE_CELLS * 2, MAZE.z, MAZE.z + MAZE_CELLS * 2, CELLAR_CEIL, new THREE.MeshBasicMaterial({ map: tex('stone'), color: 0x9690c0 }), 6);
   const ceilingAt = (x, z) => {
     const i = toCell(x), j = toCell(z);
     if (i < 0 || j < 0 || i >= N || j >= N) return Infinity;
@@ -403,7 +408,7 @@ export function buildMansion(scene) {
   }
   // basement: glowing lanterns set into the maze pillars
   for (let c2 = 1; c2 < MAZE.cols; c2++) for (let r = 1; r < MAZE.rows; r++) if ((c2 + r) % 2 === 0) {
-    const x = cellMid(toCell(fx(3 * c2))), z = cellMid(toCell(fz(3 * r)));
+    const x = cellMid(toCell(fx(4 * c2))), z = cellMid(toCell(fz(4 * r)));
     part(g, 'ball', [0x9af0c0, 0xffb0e0, 0xa8d0ff][(c2 + r) % 3], 1.3, 1.3, 1.3, x, CELLAR + 3.0, z, glow(0x446655));
   }
   // grass and carpets are in the floor colours; everything above is still, so merge it
@@ -456,7 +461,7 @@ export function buildMansion(scene) {
   for (const x of [12, 30, 48]) wallSpawn(x, -53.5, UPPER, 0, 2.5, true);
   for (const z of [-42, -23, -8]) wallSpawn(53.5, z, UPPER, -Math.PI / 2, 2.5, true);
   // basement: burrows in the maze
-  const room = (c2, r) => [fx(3 * c2 + 1) + 2, fz(3 * r + 1) + 2];
+  const room = (c2, r) => [fx(4 * c2 + 1) + 3, fz(4 * r + 1) + 3];
   for (const [c2, r] of [[3, 1], [6, 3], [1, 4], [4, 5], [7, 6], [2, 7], [5, 7], [0, 2]]) floorSpawn(...room(c2, r), CELLAR);
   const setBoards = (s, count) => { s.boards = count; s.meshes.forEach((m, k) => m.visible = k < count); };
 
