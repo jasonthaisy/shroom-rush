@@ -407,7 +407,7 @@ function step(dt) {
 
 function hurt(dmg, chill, push, steal) {
   const { player, map, ability } = game;
-  if (ability.shield || player.down) return 0;
+  if (ability.shield || player.down || player.prank?.fx === 'honey') return 0;   // stuck in honey: monsters can't touch you
   if (push) { player.pos.x += push.x; player.pos.z += push.z; map.collide(player.pos, 0.45); }
   if (steal) {
     const taken = Math.min(steal, game.coins);
@@ -427,7 +427,7 @@ function prank(kind, from, dir) {
   player.prank = { fx: kind, t: P.dur, dur: P.dur };
   if (P.knock && dir) {
     const n = Math.hypot(dir[0], dir[1]) || 1;
-    player.knock = { x: dir[0] / n * P.knock, z: dir[1] / n * P.knock };
+    player.knock = { x: dir[0] / n * P.knock, z: dir[1] / n * P.knock, glide: !!P.glide };
   }
   if (P.hop) player.vy = P.hop;
   if (kind === 'chill') player.chill = Math.max(player.chill || 0, P.dur);
@@ -477,7 +477,7 @@ function render(dt = 0) {
   game.map.animate(clock, game.state === 'paused' ? 0 : dt, focus);
   renderer.render(scene, camera);
 }
-Object.assign(game, { step, render, newGame, setState, give, swap, reload, nearby, drop });
+Object.assign(game, { step, render, newGame, setState, give, swap, reload, nearby, drop, prankMe: prank });
 
 // secret developer panel: Shift + `
 const dev = document.getElementById('dev');

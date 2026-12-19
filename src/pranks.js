@@ -3,14 +3,14 @@ import * as THREE from '../vendor/three.module.js';
 import { sfx } from './audio.js';
 
 // dur: seconds the effect lasts. verb/icon/color give the victim a message, a badge and a screen tint.
-// knock: push speed away from the shot. hop: upward kick. shake: camera shake.
+// knock: push speed away from the shot (glide: it carries through the whole airborne arc). hop: upward kick. shake: camera shake.
 export const PRANKS = {
   honey: { dur: 2, verb: 'honeyed', icon: '🍯', color: '#ffb020', sound: 'honey', shake: 0.15 },
   chill: { dur: 3, verb: 'chilled', icon: '❄️', color: '#7fd8ff', sound: 'frost', shake: 0.1 },
   bubble: { dur: 3, verb: 'bubbled', icon: '🫧', color: '#a8e4ff', sound: 'bubble', shake: 0.1 },
   zap: { dur: 0.8, verb: 'zapped', icon: '⚡', color: '#fff27a', sound: 'zap', shake: 0.5 },
   shove: { dur: 0.4, knock: 14, sound: 'thump', shake: 0.6 },
-  launch: { dur: 1, knock: 30, hop: 7, sound: 'boom', shake: 1 },
+  launch: { dur: 1.6, knock: 26, hop: 12, glide: true, sound: 'boom', shake: 1 },
 };
 export const IMMUNE = 5;
 

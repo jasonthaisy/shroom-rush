@@ -62,7 +62,7 @@ export function createPlayer(scene, camera, heroId) {
         p.pos.z += p.knock.z * dt / n;
         map.collide(p.pos, 0.45);
       }
-      const keep = Math.exp(-5 * dt);
+      const keep = Math.exp((p.knock.glide && !p.grounded ? -0.4 : -5) * dt);   // a launch carries through the air
       p.knock.x *= keep; p.knock.z *= keep;
       if (Math.hypot(p.knock.x, p.knock.z) < 0.5) p.knock = null;
     }
@@ -76,6 +76,8 @@ export function createPlayer(scene, camera, heroId) {
       if (p.grounded && p.vy <= 0 && p.pos.y > gy && p.pos.y - gy <= 0.8) p.pos.y = gy;   // walk down a step
       p.vy -= 20 * dt;
       p.pos.y += p.vy * dt;
+      const top = map.ceilingAt(p.pos.x, p.pos.z) - 2;   // don't rise through a ceiling
+      if (p.pos.y > top && top > gy) { p.pos.y = top; p.vy = Math.min(p.vy, 0); }
       if (p.pos.y <= gy) { p.pos.y = gy; p.vy = 0; }
       p.grounded = p.pos.y <= gy + 0.001;
     }
