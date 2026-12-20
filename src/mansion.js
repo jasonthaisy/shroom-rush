@@ -17,7 +17,7 @@ export const MANSION_AREAS = {
   library: [2, 56, -56, -4],
   shaft: [32, 54, -4, 104],
   basement: [-32, 38, 50, 122],
-  bigtop: [-104, -60, -56, -4],
+  bigtop: [-82, -30, -56, 104],   // the hallway and the bottom corridor (the courtyard and foyer are listed first, so they win where the boxes overlap)
 };
 export const MANSION_NAMES = [['foyer', 'Grand Foyer'], ['courtyard', 'Courtyard'], ['library', 'Library'], ['shaft', 'Pendulum Shaft'], ['bigtop', 'Big Top'], ['basement', 'Basement']];
 // who turns up when (see TOWN_ROSTER in waves.js). Types that don't exist yet are skipped by the wave logic.
@@ -108,7 +108,7 @@ export function buildMansion(scene) {
   const rampId = new Uint8Array(size);
   const shelf = new Uint8Array(size);
   const springId = new Uint8Array(size);        // Big Top: 1 + index of the spring pad on this cell
-  const noFlow = new Uint8Array(size);          // Big Top: pads and the island, never part of the monsters' flow
+  const noFlow = new Uint8Array(size);          // Big Top: pads, never part of the monsters' flow
   const rail = new Uint8Array(size);
   const tile = new Array(size).fill(0xffffff), tileKind = new Array(size).fill('noise');
   const ramps = [];
@@ -166,26 +166,49 @@ export function buildMansion(scene) {
   ramp(38, 54, 68, 80, 'z', 68, 80, 0, CELLAR, 4, shaftStairs);
   floor(38, 54, 80, 104, CELLAR, 4, pickShaft);
   floor(34, 38, 96, 102, CELLAR, 1, pickCellar);               // side door into maze room (7,5); sits under the maze ceiling
-  // Big Top: a sealed circus ring west of the courtyard. A balcony ring at UPPER around a sawdust pit at CELLAR;
-  // springs on pillars lead to a centre island. Two ramps are the only ways out of the pit.
+  // Big Top: a sealed circus hallway, the mirror of the Pendulum Shaft on the west side. Courtyard -> Landing A -> Pit 1 -> Landing B
+  // -> Pit 2 -> Landing C -> stairs down -> bottom room -> corridor -> side door into the maze. The pits (CELLAR) are crossed on spring pads;
+  // each pit has one stair back up to the landing before it.
   const pickBal = (i, j) => [((i >> 1) + (j >> 1)) % 2 ? 0xd8283c : 0xfff0d8, 'noise'];
   const pickPit = (i, j) => [(i + j) % 2 ? 0xd8b078 : 0xc9a066, 'noise'];
-  const pickIsland = (i, j) => [(i + j) % 2 ? 0xffd24a : 0xfff0d8, 'noise'];
   const bigStairs = [0xd8283c, 0xfff0d8];
-  floor(-60, -56, -34, -26, UPPER, 5, pickBal);                // the doorway through the courtyard's west wall
-  floor(-104, -100, -56, -4, UPPER, 5, pickBal); floor(-64, -60, -56, -4, UPPER, 5, pickBal);
-  floor(-100, -64, -56, -52, UPPER, 5, pickBal); floor(-100, -64, -8, -4, UPPER, 5, pickBal);
-  floor(-100, -64, -52, -8, CELLAR, 5, pickPit);
-  ramp(-100, -80, -52, -48, 'x', -80, -100, CELLAR, UPPER, 5, bigStairs);
-  ramp(-84, -64, -12, -8, 'x', -84, -64, CELLAR, UPPER, 5, bigStairs);
-  floor(-88, -76, -36, -24, UPPER, 5, pickIsland);             // the centre island: springs only
-  cells(-88, -76, -36, -24, (i, j, k) => { noFlow[k] = 1; });
-  // spring pads, 4 x 4 on pillars: [x0, x1, z0, z1, top]. Every pad is 4+ units of pit from the balcony, ramps, island and other pads.
+  floor(-58, -56, -52, -46, UPPER, 5, pickBal);                // the doorway through the courtyard's west wall
+  floor(-82, -58, -56, -42, UPPER, 5, pickBal);                // Landing A
+  floor(-82, -58, -42, 0, CELLAR, 5, pickPit);                 // Pit 1
+  floor(-82, -58, 0, 14, UPPER, 5, pickBal);                   // Landing B (the Fizz shrine)
+  floor(-82, -58, 14, 56, CELLAR, 5, pickPit);                 // Pit 2
+  floor(-82, -58, 56, 70, UPPER, 5, pickBal);                  // Landing C
+  ramp(-82, -58, 70, 88, 'z', 70, 88, UPPER, CELLAR, 5, bigStairs);   // the way on, down to the cellar
+  floor(-82, -58, 88, 104, CELLAR, 5, pickPit);                // bottom room
+  floor(-58, -28, 96, 102, CELLAR, 1, pickCellar);             // corridor east to maze room (0,5); sits under the maze ceiling
+  ramp(-82, -76, -42, -24, 'z', -24, -42, CELLAR, UPPER, 5, bigStairs);   // Pit 1 -> Landing A, along the west wall
+  ramp(-64, -58, 14, 32, 'z', 32, 14, CELLAR, UPPER, 5, bigStairs);       // Pit 2 -> Landing B, along the east wall
+  // spring pads, 2 x 2 on pillars: [x0, x1, z0, z1, top]. Every pad is 2+ units of pit from landings, stairs, walls and other pads.
   const bigPads = [
-    [-96, -92, -44, -40, 4], [-96, -92, -34, -30, 4], [-96, -92, -24, -20, 4], [-92, -88, -16, -12, 4],   // west chain: 6 unit gaps
-    [-72, -68, -48, -44, 4], [-80, -76, -44, -40, 5], [-88, -84, -44, -40, 5],                             // north
-    [-72, -68, -38, -34, 4], [-72, -68, -28, -24, 4],                                                      // east, either side of the doorway
-    [-84, -80, -20, -16, 5], [-76, -72, -20, -16, 5],                                                      // south
+    // pit 1
+    [-74, -72, -40, -38, 4],
+    [-72, -70, -34, -32, 5],
+    [-70, -68, -28, -26, 5.5],
+    [-72, -70, -22, -20, 6],
+    [-74, -72, -16, -14, 5],
+    [-70, -68, -10, -8, 5.5],
+    [-72, -70, -4, -2, 4],
+    [-64, -62, -40, -38, 4],
+    [-64, -62, -28, -26, 6],
+    [-64, -62, -16, -14, 6.5],
+    [-64, -62, -4, -2, 4],
+    // pit 2
+    [-72, -70, 16, 18, 4],
+    [-70, -68, 22, 24, 5.5],
+    [-68, -66, 28, 30, 5],
+    [-70, -68, 34, 36, 6.5],
+    [-72, -70, 40, 42, 5.5],
+    [-70, -68, 46, 48, 5],
+    [-68, -66, 52, 54, 4],
+    [-78, -76, 16, 18, 4],
+    [-78, -76, 28, 30, 6.5],
+    [-78, -76, 40, 42, 5.5],
+    [-78, -76, 52, 54, 4],
   ].map(([x0, x1, z0, z1, top], n) => {
     floor(x0, x1, z0, z1, top, 5, () => [0xe0485a, 'noise']);
     cells(x0, x1, z0, z1, (i, j, k) => { springId[k] = n + 1; noFlow[k] = 1; hasFloor[k] = 0; });
@@ -259,7 +282,8 @@ export function buildMansion(scene) {
     // sealed until wave 10 is done (map.reveal); co-op syncs gates by index, so these stay last
     { x0: 40, x1: 48, z0: -4, z1: -2, cost: 2500, name: 'Pendulum Shaft', group: 'shaft', sealed: true },   // library side
     { x0: 36, x1: 38, z0: 96, z1: 102, cost: 2500, name: 'Pendulum Shaft', group: 'shaft', sealed: true },  // basement side
-    { x0: -58, x1: -56, z0: -34, z1: -26, cost: 2500, name: 'Big Top', group: 'bigtop', sealed: true },    // courtyard's west wall
+    { x0: -58, x1: -56, z0: -52, z1: -46, cost: 2500, name: 'Big Top', group: 'bigtop', sealed: true },    // courtyard's west wall
+    { x0: -30, x1: -28, z0: 96, z1: 102, cost: 2500, name: 'Big Top', group: 'bigtop', sealed: true },     // basement side
   ];
   // a stopped clock face, local +z is the face; used on sealed gates and on the walls
   const clockFace = (parent, r, x, y, z, rotY = 0, hands = [0.9, 4.1]) => {
@@ -419,7 +443,8 @@ export function buildMansion(scene) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
   })();
-  ceiling(-104, -56, -56, -4, BIGTOP_CEIL, new THREE.MeshBasicMaterial({ map: tent, color: 0xe0d8d0 }), 8);
+  ceiling(-82, -58, -56, 104, BIGTOP_CEIL, new THREE.MeshBasicMaterial({ map: tent, color: 0xe0d8d0 }), 8);
+  ceiling(-58, -30, 94, 104, CELLAR_CEIL, new THREE.MeshBasicMaterial({ map: tex('stone'), color: 0x9690c0 }), 6);   // the low corridor
   const ceilingAt = (x, z) => {
     const i = toCell(x), j = toCell(z);
     if (i < 0 || j < 0 || i >= N || j >= N) return Infinity;
@@ -568,7 +593,7 @@ export function buildMansion(scene) {
     pendulums.push({ swing, z, L, max: Math.asin(6.5 / L), phi: n * Math.PI / 2, cool: 0, dir: 0 });
   }
   const pendAngle = (p, t) => p.max * Math.sin(2 * Math.PI * t / PEND_PERIOD + p.phi);
-  // Big Top: a vertical face under every raised floor cell (balcony edge, island, pillars), so nothing looks hollow.
+  // Big Top: a vertical face under every raised floor cell (landing edges, pillars), so nothing looks hollow.
   // Pillars stop 1.4 short of the pad top; the spring shows in that gap.
   const cellLow = (i, j) => {
     const x0 = -HALF + i * CELL + 0.05, z0 = -HALF + j * CELL + 0.05, x1 = x0 + CELL - 0.1, z1 = z0 + CELL - 0.1;
@@ -596,23 +621,23 @@ export function buildMansion(scene) {
     grp.position.set(pad.x, pad.top, pad.z);
     const coil = new THREE.Group();
     coil.position.y = -1.4;
-    for (let r = 0; r < 5; r++) part(coil, 'ring', 0xc8d0e0, 2.2, 2.2, 2.2, 0, 0.1 + r * 0.2, 0).rotation.x = Math.PI / 2;
-    part(coil, 'cyl', 0x9aa4b8, 0.25, 1, 0.25, 0, 0.5, 0);
+    for (let r = 0; r < 5; r++) part(coil, 'ring', 0xc8d0e0, 1.1, 1.1, 1.1, 0, 0.1 + r * 0.2, 0).rotation.x = Math.PI / 2;
+    part(coil, 'cyl', 0x9aa4b8, 0.18, 1, 0.18, 0, 0.5, 0);
     const drum = new THREE.Group();
-    part(drum, 'box', 0xd8283c, 3.9, 0.4, 3.9, 0, -0.2, 0);
-    part(drum, 'cyl', 0xfff0d8, 3.3, 0.06, 3.3, 0, 0.0, 0);
-    part(drum, 'cyl', 0xd8283c, 1.5, 0.08, 1.5, 0, 0.02, 0);
+    part(drum, 'box', 0xd8283c, 1.9, 0.4, 1.9, 0, -0.2, 0);
+    part(drum, 'cyl', 0xfff0d8, 1.6, 0.06, 1.6, 0, 0.0, 0);
+    part(drum, 'cyl', 0xd8283c, 0.8, 0.08, 0.8, 0, 0.02, 0);
     grp.add(coil, drum);
     pad.coil = coil; pad.drum = drum;
     bigFx.add(tagBlock(grp, blockOf(pad.x, pad.z)));
   }
   // bunting across the tent and a few coloured spotlight beams
-  for (const z of [-46, -30, -14]) for (let f = 0; f < 22; f++) {
-    const x = -102 + f * 2, y = BIGTOP_CEIL - 1.2 - Math.sin((f / 21) * Math.PI) * 1.4;
+  for (const z of [-50, -30, -10, 8, 26, 46, 64, 82, 98]) for (let f = 0; f < 13; f++) {
+    const x = -82 + f * 2, y = BIGTOP_CEIL - 1.2 - Math.sin((f / 12) * Math.PI) * 1.4;
     part(g, 'cone', [0xff5f8f, 0xffd24a, 0x6fc8ff, 0xfff0d8][f % 4], 0.9, 1.1, 0.12, x, y, z).rotation.z = Math.PI;
     if (f % 4 === 0) part(g, 'cyl', 0x3a2a40, 0.06, 0.8, 0.06, x, BIGTOP_CEIL - 0.4, z);
   }
-  for (const [x, z, color] of [[-90, -46, 0xff7a7a], [-74, -46, 0x7ad0ff], [-90, -14, 0xffe27a], [-74, -14, 0xc08aff]]) {
+  for (const [x, z, color] of [[-70, -49, 0xff7a7a], [-70, -21, 0x7ad0ff], [-70, 7, 0xffe27a], [-70, 35, 0xc08aff], [-70, 63, 0xff7a7a], [-70, 96, 0x7ad0ff]]) {
     const beam = part(scene, 'cone', color, 9, 15, 9, x, BIGTOP_CEIL - 7.5, z, { transparent: true, opacity: 0.1, depthWrite: false, emissive: color });
     beam.rotation.x = Math.PI;
     beam.castShadow = beam.receiveShadow = false;
@@ -673,8 +698,9 @@ export function buildMansion(scene) {
   // Pendulum Shaft: boarded holes in the east wall (added last, co-op syncs spawns by index)
   wallSpawn(51.5, 20, UPPER, -Math.PI / 2, 2.5); wallSpawn(51.5, 60, 0, -Math.PI / 2, 2.5); wallSpawn(51.5, 92, CELLAR, -Math.PI / 2, 2.5);
   // Big Top: trap doors in the pit and tent flaps on the outer walls (added last, co-op syncs spawns by index)
-  for (const [x, z] of [[-66, -46], [-98, -30], [-66, -20]]) floorSpawn(x, z, CELLAR);
-  wallSpawn(-101.5, -18, UPPER, Math.PI / 2, 2.5); wallSpawn(-90, -53.5, UPPER, 0, 2.5);
+  for (const [x, z] of [[-79, -6], [-66, -30], [-77, 50], [-64, 44]]) floorSpawn(x, z, CELLAR);   // two per pit, away from the stair bottoms
+  wallSpawn(-79.5, -49, UPPER, Math.PI / 2, 2.5); wallSpawn(-79.5, 7, UPPER, Math.PI / 2, 2.5); wallSpawn(-60.5, 63, UPPER, -Math.PI / 2, 2.5);   // one per landing
+  wallSpawn(-44, 98.5, CELLAR, 0, 2.5);   // the bottom corridor
   const setBoards = (s, count) => { s.boards = count; s.meshes.forEach((m, k) => m.visible = k < count); };
 
   // ---------- shops ----------
@@ -688,7 +714,7 @@ export function buildMansion(scene) {
     { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, x: 10, z: -23, h: UPPER },
     { type: 'chest', cost: 950, x: 31, z: -33, h: UPPER },
     { type: 'gun', gun: 'popper', cost: 4000, x: 40, z: 66, h: 0 },   // the Pendulum Shaft landing
-    { type: 'perk', perk: 'fizz', name: 'Rubber Band Fizz (monsters bounce off you)', cost: 2500, x: -82, z: -30, h: UPPER },   // the Big Top island
+    { type: 'perk', perk: 'fizz', name: 'Rubber Band Fizz (monsters bounce off you)', cost: 2500, x: -70, z: 7, h: UPPER },   // Big Top landing B, the reward for crossing pit 1
   ];
   function pos([x, z]) { return { x, z }; }
   for (const s of stations) {
@@ -809,7 +835,7 @@ export function buildMansion(scene) {
       const q = [start];
       f[start] = 0;
       if (noFlow[start]) {
-        // the player is on a pad or the island: monsters crowd the nearest ground around it instead
+        // the player is on a pad: monsters crowd the nearest ground around it instead
         const si = start % N, sj = (start / N) | 0;
         for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) {
           if (!inGrid(si + a, sj + b)) continue;
