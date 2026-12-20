@@ -22,9 +22,11 @@ import * as THREE from '../vendor/three.module.js';
 import { sfx } from './audio.js';
 import { DOLL_PAINT } from './funhouse-models.js';
 import { part } from './models.js';
+import { WALK_SPEED } from './player.js';
 
 // kinds that need funhouseTrick each frame
-export const FUNHOUSE_KINDS = new Set(['clockmouse', 'clownsnuffle', 'gumball', 'flutterbook', 'piejester', 'jackbox', 'ticktock', 'mirage', 'mirageclone']);
+export const CONFETTI = [0xff4fd0, 0xffd23c, 0x4fd8ff, 0x7fe84a, 0xa060e0, 0xffffff];
+export const FUNHOUSE_KINDS = new Set(['clockmouse', 'clownsnuffle', 'tintock', 'gumball', 'flutterbook', 'piejester', 'jackbox', 'ticktock', 'mirage', 'mirageclone']);
 
 // the funhouse needs the map for wall checks on guests too (monsters.js hands it over)
 let world = null;
@@ -45,11 +47,13 @@ const shardGeo = new THREE.OctahedronGeometry(0.2, 0);
 shardGeo.scale(0.7, 0.7, 1.9);
 const shardMat = new THREE.MeshLambertMaterial({ color: 0xdff4ff, emissive: 0x5a86b0, flatShading: true });
 
-// 'snow' | 'thorn' | 'gumball0'..'gumball5' | 'plane' | 'pie' | 'peck' | 'shard'. Planes, pecks and shards point along +z: lookAt them.
+// 'snow' | 'thorn' | 'gumball0'..'gumball5' | 'plane' | 'planeHoming' | 'pie' | 'peck' | 'shard' | 'cork'. Planes, pecks and shards point along +z: lookAt them.
 export function lookMesh(look = 'snow') {
   if (look === 'thorn') { const t = new THREE.Mesh(snowGeo, thornMat); t.scale.setScalar(0.7); return t; }
   if (look.startsWith('gumball')) return new THREE.Mesh(gumGeo, gumMats[(+look.slice(7) || 0) % gumMats.length]);
   if (look === 'plane') return new THREE.Mesh(planeGeo, planeMat);
+  if (look === 'planeHoming') return new THREE.Mesh(planeGeo, planeHomingMat);
+  if (look === 'cork') return new THREE.Mesh(corkGeo, corkMat);
   if (look === 'shard') return new THREE.Mesh(shardGeo, shardMat);
   if (look === 'pie') {
     const mesh = new THREE.Group();
@@ -68,6 +72,11 @@ export function lookMesh(look = 'snow') {
   }
   return new THREE.Mesh(snowGeo, snowMat);
 }
+
+const corkGeo = new THREE.CylinderGeometry(0.1, 0.13, 0.32, 8);
+corkGeo.rotateX(Math.PI / 2);
+const corkMat = new THREE.MeshLambertMaterial({ color: 0xd8a868, emissive: 0x4a3010 });
+const planeHomingMat = new THREE.MeshLambertMaterial({ color: 0xffb0b0, emissive: 0x802030, flatShading: true });   // still chasing (a shot plane turns back to cream)
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -95,7 +104,12 @@ export function funhouseTrick(m, dt, player, dist, onHit, w) {
     }
     m.stateT -= dt;
     if (m.state === 'dash') {
-      if (m.stateT <= 0) { m.state = 'unwound'; m.stateT = 2; }
+      if (m.stateT <= 0) {
+        if (m.grumpy) {                       // never unwinds: a second dash straight away, then back to walking
+          if (!m.dashed) { m.dashed = true; m.stateT = 1; }
+          else { m.dashed = false; m.state = 'walk'; m.special = 3; }
+        } else { m.state = 'unwound'; m.stateT = 2; }
+      }
       return 3;
     }
     if (m.stateT <= 0) { m.state = 'walk'; m.special = 3; }
@@ -117,6 +131,14 @@ export function funhouseTrick(m, dt, player, dist, onHit, w) {
     return 0;
   }
 
+  if (m.kind === 'tintock') {
+    if (!m.grumpy) return 1;
+    m.special -= dt;                           // grumpy: a cork straight at the nearest player every 3 s
+    const g = player.lure || player.pos;
+    if (m.special <= 0 && dist < CORK.range && !m.stun && w.clearLine(m.pos, g)) { m.special = CORK.every; corkShot(m, player, w); }
+    return 1;
+  }
+
   if (m.kind === 'gumball') {
     if (m.state === 'spill') { m.stateT -= dt; if (m.stateT <= 0) m.state = 'walk'; return 0; }
     return 1;
@@ -127,7 +149,10 @@ export function funhouseTrick(m, dt, player, dist, onHit, w) {
     m.special -= dt;
     const g = player.lure || player.pos;
     const clear = w.clearLine(m.pos, g);
-    if (clear && dist <= PLANE.range && m.special <= 0 && !m.stun) { m.special = PLANE.every; fireFlutter(m, player, w); }
+    if (clear && dist <= PLANE.range && m.special <= 0 && !m.stun) {
+      // grumpy: no volley while HOMING_CAP or more homing planes are alive (11 still fires, making 14); it tries again as soon as one is gone
+      if (!m.grumpy || w.homingCount() < HOMING_CAP) { m.special = PLANE.every; fireFlutter(m, player, w); }
+    }
     if (!clear || dist > 10) return 1;       // close in (the flow field finds a way round walls)
     return dist < 6 ? -1 : 0;                // too close: back off; in the 6-10 band: hover
   }
@@ -135,7 +160,10 @@ export function funhouseTrick(m, dt, player, dist, onHit, w) {
   if (m.kind === 'piejester') {
     m.special -= dt;
     if (dist < 13 && dist > 4 && !player.lure && w.clearLine(m.pos, player.pos)) {
-      if (m.special <= 0 && !m.stun) { m.special = 2.8; m.squash = 0.8; throwPie(m, player, w); }
+      if (m.special <= 0 && !m.stun) {
+        m.special = 2.8; m.squash = 0.8;
+        for (const deg of m.grumpy ? [-14, 0, 14] : [0]) throwPie(m, player, w, deg * Math.PI / 180);   // grumpy: a fan of 3
+      }
       return 0;                              // stand off and throw
     }
     return 1;
@@ -176,12 +204,16 @@ function spillGumballs(m, w) {
     const mesh = lookMesh('gumball' + i % gumMats.length);
     mesh.position.set(m.pos.x + dx * (m.r + 0.2), floor + 0.3, m.pos.z + dz * (m.r + 0.2));
     w.scene.add(mesh);
-    w.addShot({ mesh, v: new THREE.Vector3(dx * 6, 0, dz * 6), dmg: 10, life: 2.5, grav: 0, chill: 0, look: 'gumball' + i % gumMats.length });
+    w.addShot({ mesh, v: new THREE.Vector3(dx * 6, 0, dz * 6), dmg: 10, life: 2.5, grav: 0, chill: 0, look: 'gumball' + i % gumMats.length, bounce: m.grumpy ? 1 : 0 });   // grumpy: one bounce off a wall
   }
 }
 
 // ---------- flutterbook ----------
 const PLANE = { range: 16, every: 2.5, speed: 12, dmg: 14 };
+// Grumpy Flutterbook: 3 homing planes at 1.3x the walk speed, 20 damage each. Turn rate (rad/s) is set in monsters.js (PLANE_TURN).
+export const HOMING_CAP = 12;            // no volley while this many (or more) planes are still homing, over every flutterbook
+const HOMING = { spread: [-15, 0, 15], speed: WALK_SPEED * 1.3, dmg: 20, life: 6, delay: 0.35 };
+const UP = new THREE.Vector3(0, 1, 0);
 const planeGeo = new THREE.ConeGeometry(0.16, 0.7, 3);
 planeGeo.rotateX(Math.PI / 2);          // nose along +z so lookAt points it
 planeGeo.scale(1.8, 0.35, 1);           // wide and flat like a paper dart
@@ -203,13 +235,38 @@ export function paperPlane(w, m, dir, extra = {}) {
 export function fireFlutter(m, player, w) {
   const g = player.lure || player.pos;
   const dir = new THREE.Vector3(g.x - m.pos.x, g.y + 1.2 - (m.pos.y + 0.8), g.z - m.pos.z).normalize();
-  paperPlane(w, m, dir);
+  if (m.grumpy) {
+    for (const deg of HOMING.spread) {
+      const plane = paperPlane(w, m, dir.clone().applyAxisAngle(UP, deg * Math.PI / 180), {
+        speed: HOMING.speed, dmg: HOMING.dmg, life: HOMING.life, look: 'planeHoming', homing: true, homeDelay: HOMING.delay, target: player, shootable: true,
+        // being shot stops the chase; the plane flies on straight and still hurts
+        onShot: s => { s.homing = false; s.shootable = false; s.look = 'plane'; },
+      });
+      plane.speed = HOMING.speed;
+    }
+  } else paperPlane(w, m, dir);
   m.state = 'throw';
   m.stateT = 0.25;
 }
 
+// ---------- tintock ----------
+const CORK = { every: 3, range: 14, speed: 13, dmg: 0.5, life: 1.6 };
+function corkShot(m, player, w) {
+  const g = player.lure || player.pos;
+  const from = new THREE.Vector3(m.pos.x, w.map.heightAt(m.pos.x, m.pos.z) + 1.0, m.pos.z);
+  const dir = new THREE.Vector3(g.x - from.x, g.y + 1.2 - from.y, g.z - from.z).normalize();
+  from.addScaledVector(dir, 0.9);
+  const mesh = lookMesh('cork');
+  mesh.position.copy(from);
+  mesh.lookAt(from.clone().add(dir));
+  w.scene.add(mesh);
+  m.squash = 0.6;
+  sfx.pop();
+  w.addShot({ mesh, v: dir.multiplyScalar(CORK.speed), dmg: m.dmg * CORK.dmg, life: CORK.life, grav: 0, chill: 0, look: 'cork' });
+}
+
 // ---------- piejester ----------
-function throwPie(m, player, w) {
+function throwPie(m, player, w, yaw = 0) {
   const mesh = lookMesh('pie');
   const startY = w.map.heightAt(m.pos.x, m.pos.z) + 1.1;
   mesh.position.set(m.pos.x, startY, m.pos.z);
@@ -217,6 +274,7 @@ function throwPie(m, player, w) {
   const time = Math.max(0.55, Math.hypot(player.pos.x - m.pos.x, player.pos.z - m.pos.z) / 11);
   const v = new THREE.Vector3((player.pos.x - m.pos.x) / time, 0, (player.pos.z - m.pos.z) / time);
   v.y = (player.pos.y + 1 - startY) / time + 6 * time;
+  if (yaw) { const c = Math.cos(yaw), s = Math.sin(yaw), x = v.x; v.x = x * c + v.z * s; v.z = v.z * c - x * s; }
   w.addShot({ mesh, v, dmg: m.dmg, life: 3, grav: 12, chill: 0, fx: 'splat', look: 'pie' });
 }
 
@@ -599,7 +657,7 @@ function jackbox(m, dt, player, dist, w) {
     const nx = m.pos.x + L.x * step, nz = m.pos.z + L.z * step;
     if (!w.map.solidAt(nx, nz)) { m.pos.x = nx; m.pos.z = nz; }
     if (!L.hit) for (const p of w.awake || [player]) {
-      if (Math.hypot(p.pos.x - m.pos.x, p.pos.z - m.pos.z) < m.r + 0.6 && Math.abs(p.pos.y - m.pos.y) < 1.4) { L.hit = true; m.cool = 1.1; w.hit(p, m.dmg); break; }
+      if (Math.hypot(p.pos.x - m.pos.x, p.pos.z - m.pos.z) < m.r + 0.6 && Math.abs(p.pos.y - m.pos.y) < 1.4) { L.hit = true; m.cool = 1.1; w.hit(p, m.dmg, 0, null, 0, m.grumpy ? 'launch' : undefined); break; }
     }
     if (m.stateT <= 0) { m.state = 'open'; m.stateT = BOX.open; }
     return 0;
@@ -615,7 +673,7 @@ function honk(m, player, w) {
   for (const p of w.awake || [player]) {
     const dx = p.pos.x - m.pos.x, dz = p.pos.z - m.pos.z, d = Math.hypot(dx, dz);
     if (d > HONK.range || Math.abs(p.pos.y - m.pos.y) > 2 || Math.abs(wrap(Math.atan2(dx, dz) - aim)) > HONK.half) continue;
-    w.hit(p, HONK.dmg, 0, new THREE.Vector3(dx / (d || 1) * HONK.push, 0, dz / (d || 1) * HONK.push));
+    w.hit(p, HONK.dmg, 0, new THREE.Vector3(dx / (d || 1) * HONK.push, 0, dz / (d || 1) * HONK.push), 0, m.grumpy ? 'flip' : undefined);   // grumpy: swapped strafe too
   }
 }
 

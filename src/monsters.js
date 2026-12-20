@@ -4,7 +4,7 @@ import { N, toCell, cellMid } from './map.js';
 import { sfx } from './audio.js';
 import { animateMonster, farewell } from './animate.js';
 import { addGrumpTypes, grumpyTrick, snowWallMesh } from './grumpy.js';
-import { FUNHOUSE_KINDS, funhouseTrick, funhouseScale, funhouseHurt, crackOpen, funhouseWorld, hideArena, lookMesh } from './funhouse.js';
+import { CONFETTI, FUNHOUSE_KINDS, funhouseTrick, funhouseScale, funhouseHurt, crackOpen, funhouseWorld, hideArena, lookMesh } from './funhouse.js';
 
 export const TYPES = {
   puffcap: { hp: 70, speed: 2.4, dmg: 14, r: 0.6, head: [1.0, 0.55], body: [0.4, 0.45], color: 0xa98ad8, coins: 60 },
@@ -67,6 +67,8 @@ export function createMonsters(scene, map, fx) {
   const puddleGeo = new THREE.CircleGeometry(1, 20);
   const sporeMat = new THREE.MeshLambertMaterial({ color: 0x9a5ac8, emissive: 0x331155, transparent: true, opacity: 0.6, depthWrite: false });
   const bombMat = new THREE.MeshLambertMaterial({ color: 0xff7030, emissive: 0x882200, transparent: true, opacity: 0.7, depthWrite: false });
+  const patchMat = new THREE.MeshLambertMaterial({ color: 0xff8ac8, emissive: 0x662244, transparent: true, opacity: 0.6, depthWrite: false });   // grumpy Cottonsheep's sticky patch
+  const confettiMat = new THREE.MeshLambertMaterial({ color: 0xff4fd0, emissive: 0x6a1a5a, transparent: true, opacity: 0.7, depthWrite: false });
   const puddleMat = new THREE.MeshLambertMaterial({ color: 0x4fc488, emissive: 0x114422, transparent: true, opacity: 0.75, depthWrite: false });
 
   // Every monster shot goes through here so it gets a stable id. A shot may also carry:
@@ -249,6 +251,7 @@ export function createMonsters(scene, map, fx) {
   // the toolbox grumpy tricks use
   const tools = {
     list, fx, clearLine, map, scene, addShot, spawn,
+    homingCount: () => shots.filter(s => s.homing).length,   // live homing planes, for the Flutterbook cap
     thorn(at, angle, dmg) {
       const mesh = lookMesh('thorn');
       mesh.position.set(at.x, map.heightAt(at.x, at.z) + 0.8, at.z);
@@ -277,6 +280,25 @@ export function createMonsters(scene, map, fx) {
     puddles.push({ mesh, life, r: radius, floor, ...extra });
   }
 
+  // a homing paper plane turns towards its target's chest at a limited rate and keeps its speed
+  const PLANE_TURN = 2.5;
+  const _want = new THREE.Vector3(), _axis = new THREE.Vector3(), _dir = new THREE.Vector3();
+  function homePlane(s, players, dt) {
+    const t = s.target;
+    if (!t || t.down || !players.includes(t)) { s.homing = false; s.look = 'plane'; return; }   // nobody left to chase
+    if ((s.homeDelay -= dt) > 0) return;                                                         // fan out first
+    const g = t.lure || t.pos, p = s.mesh.position;
+    _want.set(g.x - p.x, g.y + 1.2 - p.y, g.z - p.z).normalize();
+    _dir.copy(s.v).normalize();
+    const ang = _dir.angleTo(_want);
+    if (ang < 1e-4) return;
+    _axis.crossVectors(_dir, _want);
+    if (_axis.lengthSq() < 1e-10) _axis.set(0, 1, 0);
+    _dir.applyAxisAngle(_axis.normalize(), Math.min(ang, PLANE_TURN * dt));
+    s.v.copy(_dir).multiplyScalar(s.speed);
+    s.mesh.lookAt(p.x + s.v.x, p.y + s.v.y, p.z + s.v.z);
+  }
+
   function updateHazards(dt, players, onHit) {
     const each = fn => players.forEach(fn);
     for (const g of pendingMerge.splice(0)) {
@@ -292,7 +314,18 @@ export function createMonsters(scene, map, fx) {
       const s = shots[i], p = s.mesh.position;
       s.life -= dt;
       s.v.y -= s.grav * dt;
+      if (s.homing) homePlane(s, players, dt);
+      const ox = p.x, oz = p.z;
       p.addScaledVector(s.v, dt);
+      // a shot with bounces left turns back off the first wall it meets (grumpy Gumball), on the axis it crossed
+      if (s.bounce > 0 && map.stopsShot(p.x, p.y, p.z)) {
+        const hitX = map.stopsShot(p.x, p.y, oz), hitZ = map.stopsShot(ox, p.y, p.z);
+        if (hitX || !hitZ) s.v.x = -s.v.x;
+        if (hitZ || !hitX) s.v.z = -s.v.z;
+        p.x = ox; p.z = oz;
+        s.bounce--;
+        fx.burst(p.clone(), [0xffffff, 0xf0b030], 4, 2, 0.1);
+      }
       let hit = false;
       each(player => {
         if (hit || Math.hypot(p.x - player.pos.x, p.z - player.pos.z) >= 0.8 || p.y <= player.pos.y || p.y >= player.pos.y + 2.2) return;
@@ -312,7 +345,7 @@ export function createMonsters(scene, map, fx) {
       if (u.bomb) {
         u.mesh.scale.setScalar(u.r * (0.85 + Math.sin(u.life * 25) * 0.15));
         if (u.life <= 0) {
-          fx.burst(u.mesh.position.clone().setY(u.floor + 0.3), [0xffa040, 0x8a5a30], 30, 9, 0.3);
+          fx.burst(u.mesh.position.clone().setY(u.floor + 0.3), u.burst || [0xffa040, 0x8a5a30], 30, 9, 0.3);
           each(player => { if (Math.abs(player.pos.y - u.floor) < 3 && Math.hypot(u.mesh.position.x - player.pos.x, u.mesh.position.z - player.pos.z) < u.r) onHit(player, u.bomb); });
           scene.remove(u.mesh);
           puddles.splice(i, 1);
@@ -484,6 +517,11 @@ export function createMonsters(scene, map, fx) {
     // splitters say goodbye quickly so their little ones are easy to see
     const child = SPLITS[m.kind] && (m.grumpy ? 'g-' : '') + SPLITS[m.kind];
     if (m.grumpy && m.kind === 'puffcap') zone(m.pos, sporeMat, 2.4, 5);
+    if (m.grumpy && m.kind === 'cottonsheep') zone(m.pos, patchMat, 2.4, 5);          // sticky pink slowing patch
+    if (m.grumpy && m.kind === 'matryoshkakid') {                                       // pops like confetti: delayed bomb
+      zone(m.pos, confettiMat, 2, 1.6, { bomb: m.dmg * 3, burst: CONFETTI });
+      fx.burst(at, CONFETTI, 24, 8, 0.2);
+    }
     farewell(fx, m, at, child ? 0.4 : 0.9);
     const sides = SPLIT_COUNT[m.kind] === 1 ? [0] : [-1, 1];
     const kids = [];

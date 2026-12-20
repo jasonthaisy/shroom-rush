@@ -3,6 +3,9 @@ import { makeGun } from './models.js';
 import { makeHero, createHeroAnimator } from './characters.js';
 import { heroInfo } from './classes.js';
 
+// base walking speed in units per second (the Grumpy Flutterbook's planes are 1.3x this)
+export const WALK_SPEED = 6;
+
 export function createPlayer(scene, camera, heroId) {
   const info = heroInfo(heroId);
   const hero = makeHero(info.id);
@@ -34,7 +37,7 @@ export function createPlayer(scene, camera, heroId) {
     if (p.prank && (p.prank.t -= dt) <= 0) p.prank = null;
     const fx = p.prank?.fx, rooted = fx === 'honey', floaty = fx === 'bubble';
     if (floaty || fx === 'zap') p.sprint = false;
-    let speed = 6 * (info.speed || 1) * (p.chill ? 0.6 : 1) * (floaty ? 0.7 : 1) * (fx === 'zap' ? 0.3 : 1) * (p.boost || 1) * (p.perks.swift ? 1.25 : 1) * (p.sprint ? 1.55 : 1) * (aiming ? 0.6 : 1);
+    let speed = WALK_SPEED * (info.speed || 1) * (p.chill ? 0.6 : 1) * (floaty ? 0.7 : 1) * (fx === 'zap' ? 0.3 : 1) * (p.boost || 1) * (p.perks.swift ? 1.25 : 1) * (p.sprint ? 1.55 : 1) * (aiming ? 0.6 : 1);
     const len = rooted ? 0 : Math.hypot(f, r);
     p.moving = len ? speed : 0;
     if (p.dash) {                         // a charge overrides the controls

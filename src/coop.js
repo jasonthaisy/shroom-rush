@@ -148,7 +148,7 @@ export function createCoop(game, hooks) {
       players: [['host', me()], ...[...c.mates].map(([id, m]) => [id, { hero: m.hero, x: m.want.x, y: m.want.y, z: m.want.z, yaw: m.yaw, pitch: m.pitch, down: m.down, gun: m.gun, lure: null, item: m.item || null, fx: m.fx }])],
       boards: game.map.spawns.map(s => s.boards),
       // [x, y, z, look, id, shootable, heading]: heading (unit vector) only for shots that point somewhere (planes, pecks)
-      shots: game.monsters.shots.map(s => [round(s.mesh.position.x), round(s.mesh.position.y), round(s.mesh.position.z), s.look, s.id, s.shootable ? 1 : 0, s.look === 'plane' || s.look === 'peck' || s.look === 'shard' ? heading(s.v) : 0]),
+      shots: game.monsters.shots.map(s => [round(s.mesh.position.x), round(s.mesh.position.y), round(s.mesh.position.z), s.look, s.id, s.shootable ? 1 : 0, s.look === 'plane' || s.look === 'planeHoming' || s.look === 'peck' || s.look === 'shard' || s.look === 'cork' ? heading(s.v) : 0]),
       rings: game.monsters.rings.filter(r => r.parent).map(r => [round(r.position.x), round(r.position.z), r.userData.radius, round(r.position.y)]),
       walls: game.monsters.walls.map(w => [w.mesh.position.x, w.mesh.position.z, w.mesh.rotation.y, w.mesh.position.y]),
       drops: game.drops.map(d => [d.type, round(d.mesh.position.x), round(d.mesh.position.z), round(d.mesh.position.y)]),
