@@ -2,9 +2,11 @@ import * as THREE from '../vendor/three.module.js';
 import { makeGun } from './models.js';
 import { makeHero, createHeroAnimator } from './characters.js';
 import { heroInfo } from './classes.js';
+import { sfx } from './audio.js';
 
 // base walking speed in units per second (the Grumpy Flutterbook's planes are 1.3x this)
 export const WALK_SPEED = 6;
+const SPRING_VY = 14.8;   // a spring pad launches you ~5.5 units straight up
 
 export function createPlayer(scene, camera, heroId) {
   const info = heroInfo(heroId);
@@ -82,8 +84,13 @@ export function createPlayer(scene, camera, heroId) {
       p.pos.y += p.vy * dt;
       const top = map.ceilingAt(p.pos.x, p.pos.z) - 2;   // don't rise through a ceiling
       if (p.pos.y > top && top > gy) { p.pos.y = top; p.vy = Math.min(p.vy, 0); }
-      if (p.pos.y <= gy) { p.pos.y = gy; p.vy = 0; }
-      p.grounded = p.pos.y <= gy + 0.001;
+      let bounced = false;
+      if (p.pos.y <= gy) {
+        p.pos.y = gy;
+        const pad = p.vy <= 0 ? map.springAt?.(p.pos.x, p.pos.z) : null;   // the Big Top's springs: straight up, every time
+        if (pad) { p.vy = SPRING_VY; pad.squash = 1; sfx.spring(); bounced = true; } else p.vy = 0;
+      }
+      p.grounded = !bounced && p.pos.y <= gy + 0.001;
     }
     p.eyeY = Math.abs(p.pos.y - (p.eyeY ?? p.pos.y)) > 3 ? p.pos.y : (p.eyeY ?? p.pos.y) + (p.pos.y - (p.eyeY ?? p.pos.y)) * Math.min(1, dt * 12);   // the camera glides up stairs
 
