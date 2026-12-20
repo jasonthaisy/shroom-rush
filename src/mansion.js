@@ -44,6 +44,7 @@ const STEP = 0.5;                   // height of one stair step
 const FOYER_CEIL = 12, LIBRARY_CEIL = UPPER + 7, CELLAR_CEIL = CELLAR + 6;   // ceiling heights; walls rise to meet them
 const SHAFT_CEIL = 15;              // the Pendulum Shaft is a tall hall
 const TUNNEL_COST = 4;              // Big Top tunnels: one step plus a little for the trip
+const PAD_SHRINK = 0.85;            // Big Top: each row of spring pads, going in from either end of a pit, is this much of the size of the one before (end rows are 2 x 2)
 const BIGTOP_CEIL = 20;             // the circus tent
 const WALLH = 7;                    // walls rise this far above the highest floor beside them
 
@@ -123,6 +124,7 @@ export function buildMansion(scene) {
     const i = toCell(x), j = toCell(z);
     if (i < 0 || j < 0 || i >= N || j >= N) return 0;
     const k = K(i, j);
+    if (springId[k]) { const pd = bigPads[springId[k] - 1]; return Math.abs(x - pd.x) <= pd.half && Math.abs(z - pd.z) <= pd.half ? pd.top : CELLAR; }   // the pit floor around a small pad
     return rampId[k] ? rampH(ramps[rampId[k] - 1], ramps[rampId[k] - 1].axis === 'z' ? z : x) : H[k];
   };
 
@@ -211,10 +213,16 @@ export function buildMansion(scene) {
     [-78, -76, 40, 42, 5.5],
     [-78, -76, 52, 54, 4],
   ].map(([x0, x1, z0, z1, top], n) => {
-    floor(x0, x1, z0, z1, top, 5, () => [0xe0485a, 'noise']);
-    cells(x0, x1, z0, z1, (i, j, k) => { springId[k] = n + 1; noFlow[k] = 1; hasFloor[k] = 0; });
-    return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, top, squash: 0, x0, x1, z0, z1 };
+    // the cell keeps the pad top as its height, but the pad itself only fills its footprint (see heightAt); the pit floor is drawn under it
+    floor(x0, x1, z0, z1, top, 5, pickPit);
+    cells(x0, x1, z0, z1, (i, j, k) => { springId[k] = n + 1; noFlow[k] = 1; });
+    return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, top, squash: 0, x0, x1, z0, z1, size: 2, half: 1, scale: 1 };
   });
+  // rows run from each pit's start landing (north, low z): pads sharing a z are one row, and each row is PAD_SHRINK times the one before it, counting in from whichever end of the pit is nearer (biggest at both ends)
+  for (const pit of [bigPads.filter(pd => pd.z < 7), bigPads.filter(pd => pd.z > 7)]) {
+    const zs = [...new Set(pit.map(pd => pd.z))].sort((a, b) => a - b);
+    for (const pd of pit) { pd.row = zs.indexOf(pd.z); pd.scale = PAD_SHRINK ** Math.min(pd.row, zs.length - 1 - pd.row); pd.size = 2 * pd.scale; pd.half = pd.size / 2; }
+  }
   // basement maze
   const maze = makeMaze(MAZE);
   const fx = fi => MAZE.x + 2 * fi, fz = fj => MAZE.z + 2 * fj;
@@ -329,7 +337,7 @@ export function buildMansion(scene) {
     const l = layers[tileKind[k] + '|' + blockOf(x, z)] ||= { pos: [], col: [], uv: [] };
     c.setHex(tile[k]).multiplyScalar((0.94 + rnd() * 0.12) * 1.05);
     for (const [dx, dz] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) {
-      l.pos.push(x + dx * CELL, H[k], z + dz * CELL);
+      l.pos.push(x + dx * CELL, springId[k] ? CELLAR : H[k], z + dz * CELL);
       l.col.push(c.r, c.g, c.b);
       l.uv.push(dx, dz);
     }
@@ -610,8 +618,9 @@ export function buildMansion(scene) {
       const low = cellLow(i + a, j + b), topY = springId[k] ? H[k] - 1.4 : H[k] - 0.02;
       if (topY - low < 0.05) continue;
       const along = a === 0;   // the face runs along x when the neighbour is north or south
-      part(g, 'box', (i + j) % 2 ? 0xd8283c : 0xfff0d8, along ? CELL : 0.12, topY - low, along ? 0.12 : CELL,
-        cellMid(i) + a * (CELL / 2 - 0.06), (topY + low) / 2, cellMid(j) + b * (CELL / 2 - 0.06), { tex: 'noise' });
+      const w = springId[k] ? bigPads[springId[k] - 1].size : CELL;   // a small pad's pillar is only as wide as the pad
+      part(g, 'box', (i + j) % 2 ? 0xd8283c : 0xfff0d8, along ? w : 0.12, topY - low, along ? 0.12 : w,
+        cellMid(i) + a * (w / 2 - 0.06), (topY + low) / 2, cellMid(j) + b * (w / 2 - 0.06), { tex: 'noise' });
     }
   }
   // Big Top tunnels (monsters only): a dark arched hole set in the wall face, framed like a circus drum. Purely visual, the wall behind stays solid.
@@ -641,6 +650,7 @@ export function buildMansion(scene) {
   for (const pad of bigPads) {
     const grp = new THREE.Group();
     grp.position.set(pad.x, pad.top, pad.z);
+    grp.scale.set(pad.scale, 1, pad.scale);   // smaller pads shrink in x and z only
     const coil = new THREE.Group();
     coil.position.y = -1.4;
     for (let r = 0; r < 5; r++) part(coil, 'ring', 0xc8d0e0, 1.1, 1.1, 1.1, 0, 0.1 + r * 0.2, 0).rotation.x = Math.PI / 2;
@@ -816,7 +826,12 @@ export function buildMansion(scene) {
       const floor = heightAt(p.x, p.z);
       return Math.abs(heightAt(m.x, m.z) - floor) > 1.2 || (typeof p.y === 'number' && p.y - floor > 1.5);
     },
-    springAt(x, z) { const i = toCell(x), j = toCell(z); return inGrid(i, j) && springId[K(i, j)] ? bigPads[springId[K(i, j)] - 1] : null; },
+    springAt(x, z) {
+      const i = toCell(x), j = toCell(z);
+      if (!inGrid(i, j) || !springId[K(i, j)]) return null;
+      const pad = bigPads[springId[K(i, j)] - 1];
+      return Math.abs(x - pad.x) <= pad.half && Math.abs(z - pad.z) <= pad.half ? pad : null;
+    },
     blocked(i, j) { return !inGrid(i, j) || grid[K(i, j)] !== FLOOR; },
     solidAt(x, z) { return this.blocked(toCell(x), toCell(z)); },
     // stops bullets and the camera: floors from below, walls and props up to their height
@@ -839,20 +854,22 @@ export function buildMansion(scene) {
         const ci = toCell(p.x), cj = toCell(p.z);
         for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
           const x0 = -HALF + i * CELL, z0 = -HALF + j * CELL;
-          const nx = Math.max(x0, Math.min(p.x, x0 + CELL)), nz = Math.max(z0, Math.min(p.z, z0 + CELL));
+          let bx = x0, bz = z0, bw = CELL;   // the box that pushes: the cell, or just the footprint of a spring pad
+          if (inGrid(i, j) && springId[K(i, j)]) { const pd = bigPads[springId[K(i, j)] - 1]; bx = pd.x - pd.half; bz = pd.z - pd.half; bw = pd.size; }
+          const nx = Math.max(bx, Math.min(p.x, bx + bw)), nz = Math.max(bz, Math.min(p.z, bz + bw));
           if (!this.blocked(i, j)) {
             // Big Top floors are solid from below: a cell more than 1 unit above the body's feet blocks, like a wall
             if (!inGrid(i, j) || zone[K(i, j)] !== 5 || grid[K(i, j)] !== FLOOR) continue;
             const body = typeof p.y === 'number' ? p.y : heightAt(p.x, p.z);
-            if (heightAt(Math.max(x0 + 0.01, Math.min(nx, x0 + CELL - 0.01)), Math.max(z0 + 0.01, Math.min(nz, z0 + CELL - 0.01))) - body <= 1.0) continue;
+            if (heightAt(Math.max(bx + 0.01, Math.min(nx, bx + bw - 0.01)), Math.max(bz + 0.01, Math.min(nz, bz + bw - 0.01))) - body <= 1.0) continue;
           }
           const dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz);
           if (d >= r) continue;
           if (d > 1e-6) { p.x += dx / d * (r - d); p.z += dz / d * (r - d); }
           else {
-            const ox = p.x - (x0 + CELL / 2), oz = p.z - (z0 + CELL / 2);
-            if (Math.abs(ox) > Math.abs(oz)) p.x = x0 + CELL / 2 + Math.sign(ox || 1) * (CELL / 2 + r);
-            else p.z = z0 + CELL / 2 + Math.sign(oz || 1) * (CELL / 2 + r);
+            const ox = p.x - (bx + bw / 2), oz = p.z - (bz + bw / 2);
+            if (Math.abs(ox) > Math.abs(oz)) p.x = bx + bw / 2 + Math.sign(ox || 1) * (bw / 2 + r);
+            else p.z = bz + bw / 2 + Math.sign(oz || 1) * (bw / 2 + r);
           }
         }
       }
