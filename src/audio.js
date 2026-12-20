@@ -1,6 +1,7 @@
 let ctx, master, musicBus, sfxBus, musicTimer;
 let track = 'town';   // which tune plays: 'town' or 'mansion'
 let muted = false;
+let lastFizz = 0, noise = null;   // the seltzer's hiss: when it last played, and a cached burst of noise
 const KEY = 'shroomrush.sound';
 export const volumes = { all: 1, music: 1, sfx: 1 };
 try {
@@ -102,6 +103,18 @@ export const sfx = {
   frost: () => [1200, 1500, 1800].forEach((f, i) => tone(f, 0.25, 'triangle', 0.2, -300, i * 0.05)),
   bubble: () => { tone(400, 0.25, 'sine', 0.4, 500); tone(700, 0.2, 'sine', 0.25, 500, 0.1); },
   pop: () => tone(900, 0.08, 'square', 0.2, -700),
+  slip: () => { tone(900, 0.18, 'sine', 0.3, -600); tone(500, 0.25, 'triangle', 0.25, 400, 0.08); },
+  // a short fizzing hiss, rate limited so a held spray runs together instead of stacking
+  fizz: () => {
+    if (!ctx || ctx.currentTime - lastFizz < 0.1) return;
+    lastFizz = ctx.currentTime;
+    noise ||= (() => { const b = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; })();
+    const s = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime;
+    s.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 3500;
+    g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    s.connect(hp).connect(g).connect(sfxBus);
+    s.start(t); s.stop(t + 0.14);
+  },
   zap: () => { tone(1500, 0.15, 'sawtooth', 0.3, -1200); tone(800, 0.1, 'square', 0.25, 300, 0.05); },
   thump: () => tone(130, 0.15, 'sine', 0.6, -70),
   beep: () => tone(1800, 0.06, 'square', 0.16),

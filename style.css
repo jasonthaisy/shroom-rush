@@ -23,6 +23,16 @@ html,body{width:100%;height:100%;overflow:hidden;background:#1b1a12;font-family:
 #splat i{position:absolute;border-radius:50%;transform:translate(-50%,-50%) scale(1,.85);box-shadow:inset -6px -8px 14px #0002}
 @keyframes splatfade{0%,45%{opacity:1}100%{opacity:0}}
 #prank{position:absolute;inset:0;pointer-events:none;opacity:0}
+#slipdrips{position:absolute;inset:0;pointer-events:none;overflow:hidden;opacity:0;transition:opacity .4s}
+#slipdrips.on{opacity:1}
+#slipdrips::before,#slipdrips::after{content:'';position:absolute;top:0;bottom:0;width:16vmin;transform-origin:top;background:
+  linear-gradient(#b8e8ffd0,#8fd8ff90) 8% 0/1.4vmin 46% no-repeat,linear-gradient(#b8e8ffd0,#8fd8ff90) 30% 0/1vmin 28% no-repeat,
+  linear-gradient(#b8e8ffd0,#8fd8ff90) 52% 0/1.8vmin 62% no-repeat,linear-gradient(#b8e8ffd0,#8fd8ff90) 74% 0/1.1vmin 36% no-repeat,
+  linear-gradient(#b8e8ffd0,#8fd8ff90) 92% 0/1.5vmin 54% no-repeat,linear-gradient(#b8e8ff90,#b8e8ff00) 0 0/100% 18% no-repeat}
+#slipdrips::before{left:0}
+#slipdrips::after{right:0;transform:scaleX(-1)}
+#slipdrips.on::before,#slipdrips.on::after{animation:slipdrip 1.6s ease-out both}
+@keyframes slipdrip{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
 #prankbadge{position:absolute;left:50%;bottom:30%;transform:translateX(-50%);width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;background:conic-gradient(#ffd83d var(--p,360deg),#0008 0)}
 #prankbadge::before{content:'';position:absolute;inset:6px;border-radius:50%;background:#1d2a18}
 #prankbadge span{position:relative}

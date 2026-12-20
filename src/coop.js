@@ -255,7 +255,7 @@ export function createCoop(game, hooks) {
   }
 
   // bullet trails: everyone's shots are drawn on everyone's screen, relayed through the host
-  const drawShot = d => game.fx.tracer(new THREE.Vector3(...d.a), new THREE.Vector3(...d.b), d.c, true);
+  const drawShot = d => d.c === -1 ? game.fx.spray(new THREE.Vector3(...d.a), new THREE.Vector3(...d.b), true) : game.fx.tracer(new THREE.Vector3(...d.a), new THREE.Vector3(...d.b), d.c, true);   // c = -1: a seltzer spray
   c.shot = (a, b, color) => {
     if (!c.on() || c.lobby || !link) return;
     const d = { t: 'shot', a: [round(a.x), round(a.y), round(a.z)], b: [round(b.x), round(b.y), round(b.z)], c: color };

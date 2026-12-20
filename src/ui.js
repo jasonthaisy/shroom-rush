@@ -104,6 +104,7 @@ export function createUI() {
       const tint = look?.verb ? `inset 0 0 110px 30px ${look.color}` : '';
       if ($('prank').style.boxShadow !== tint && tint) $('prank').style.boxShadow = tint;
       $('prank').style.opacity = tint ? Math.min(1, pr.t * 2) * 0.55 : 0;
+      $('slipdrips').classList.toggle('on', pr?.fx === 'slip');   // pale-blue drips run down the screen edges
       badge.classList.toggle('hidden', !look?.verb);
       if (look?.verb) {
         if (badge.dataset.fx !== pr.fx) { badge.dataset.fx = pr.fx; badge.innerHTML = `<span>${look.icon}</span>`; }

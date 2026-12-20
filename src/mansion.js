@@ -818,6 +818,7 @@ export function buildMansion(scene) {
     { type: 'gun', gun: 'popper', cost: 4000, x: 40, z: 66, h: 0 },   // the Pendulum Shaft landing
     { type: 'perk', perk: 'fizz', name: 'Rubber Band Fizz (monsters bounce off you)', cost: 2500, x: -70, z: 7, h: UPPER },   // Big Top landing B, the reward for crossing pit 1
     { type: 'gun', gun: 'tripop', cost: 1750, x: -14, z: 150.6, h: CELLAR },   // the Bunker's south wall
+    { type: 'gun', gun: 'seltzer', cost: 3500, x: -81, z: 36, h: CELLAR },     // Big Top pit 2's west wall: you have to drop into the pit for it
   ];
   function pos([x, z]) { return { x, z }; }
   for (const s of stations) {

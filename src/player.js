@@ -6,6 +6,7 @@ import { sfx } from './audio.js';
 
 // base walking speed in units per second (the Grumpy Flutterbook's planes are 1.3x this)
 export const WALK_SPEED = 6;
+const SLIP_TURN = 1.4, SLIP_FRICTION = 0.5;   // soaked: how fast the velocity eases toward the steering, and how fast it dies with no input (per second)
 const SPRING_VY = 14.8;   // a spring pad launches you ~5.5 units straight up
 
 export function createPlayer(scene, camera, heroId) {
@@ -42,7 +43,29 @@ export function createPlayer(scene, camera, heroId) {
     let speed = WALK_SPEED * (info.speed || 1) * (p.chill ? 0.6 : 1) * (floaty ? 0.7 : 1) * (fx === 'zap' ? 0.3 : 1) * (p.boost || 1) * (p.perks.swift ? 1.25 : 1) * (p.sprint ? 1.55 : 1) * (aiming ? 0.6 : 1);
     const len = rooted ? 0 : Math.hypot(f, r);
     p.moving = len ? speed : 0;
-    if (p.dash) {                         // a charge overrides the controls
+    const slip = fx === 'slip' && !p.dash;
+    if (fx !== 'slip') p.slide = null;
+    if (slip) {
+      // soaked: acceleration-based movement. The velocity eases slowly toward where you steer, and barely slows with no input
+      const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+      const v = p.slide ||= { x: p.vel?.x || 0, z: p.vel?.z || 0 };   // starts from how I was moving, so there's no sudden stop
+      if (len) {
+        const k = 1 - Math.exp(-SLIP_TURN * dt);
+        v.x += ((sin * f - cos * r) / len * speed - v.x) * k;
+        v.z += ((cos * f + sin * r) / len * speed - v.z) * k;
+      } else { const keep = Math.exp(-SLIP_FRICTION * dt); v.x *= keep; v.z *= keep; }
+      const sx = p.pos.x, sz = p.pos.z, steps = Math.ceil(Math.hypot(v.x, v.z) * dt / 0.4) || 1;
+      for (let k = 0; k < steps; k++) {
+        p.pos.x += v.x * dt / steps;
+        p.pos.z += v.z * dt / steps;
+        map.collide(p.pos, 0.45);
+      }
+      // a wall takes the speed it stops
+      if (Math.abs(p.pos.x - sx) < Math.abs(v.x * dt) * 0.5) v.x *= 0.3;
+      if (Math.abs(p.pos.z - sz) < Math.abs(v.z * dt) * 0.5) v.z *= 0.3;
+      p.moving = Math.hypot(v.x, v.z);
+    } else p.vel = len ? { x: (Math.sin(p.yaw) * f - Math.cos(p.yaw) * r) / len * speed, z: (Math.cos(p.yaw) * f + Math.sin(p.yaw) * r) / len * speed } : { x: 0, z: 0 };
+    if (slip) { /* moved above */ } else if (p.dash) {                         // a charge overrides the controls
       p.moving = p.dash.speed;
       const n = Math.ceil(p.dash.speed * dt / 0.3);
       for (let k = 0; k < n; k++) {

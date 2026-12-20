@@ -83,6 +83,19 @@ export function makeGun(id) {
     box(gold, 0.11, 0.04, 0.13, -0.21, -0.07);                                                    // gold grip cap
     part(g, 'ball', 0xffd24a, 0.1, 0.1, 0.1, 0, 0.17, 0.02, { emissive: 0x886600 });              // rear sight bauble
   }
+  if (id === 'seltzer') {
+    const glassy = { transparent: true, opacity: 0.55 }, silver = 0xd4d8de;
+    part(g, 'cyl', 0xa8dcff, 0.2, 0.46, 0.2, 0, 0.15, 0, glassy);                    // the bottle
+    part(g, 'ball', 0xa8dcff, 0.2, 0.16, 0.2, 0, 0.4, 0, glassy);                    // rounded shoulder
+    part(g, 'cyl', 0xa8dcff, 0.09, 0.14, 0.09, 0, 0.5, 0, glassy);                   // neck
+    for (let k = 0; k < 4; k++) part(g, 'cyl', k % 2 ? 0xffffff : 0xe02a3c, 0.215, 0.045, 0.215, 0, 0.06 + k * 0.045, 0);   // red-and-white striped clown label
+    part(g, 'cyl', silver, 0.13, 0.1, 0.13, 0, 0.6, 0);                              // silver siphon head
+    part(g, 'ball', silver, 0.13, 0.1, 0.13, 0, 0.66, 0);
+    tube(silver, 0.05, 0.3, 0.62, 0.15);                                              // spout, pointing forward
+    tube(0x8a9098, 0.07, 0.04, 0.62, 0.3);                                            // nozzle tip
+    box(silver, 0.035, 0.05, 0.14, 0.7, -0.05);                                       // trigger lever on top
+    box(silver, 0.03, 0.14, 0.04, 0.58, 0.07).rotation.x = 0.35;                      // and its bent arm down the front
+  }
   if (id === 'comet') { tube(0x5a3a80, 0.3, 0.9, 0.08, 0.2); tube(0xff70d0, 0.34, 0.08, 0.08, 0.64); tube(0xffd83d, 0.34, 0.08, 0.08, -0.2); box(dark, 0.1, 0.22, 0.12, -0.14, 0.06); }
   if (id === 'pinwheel') {
     box(0x5a3a80, 0.2, 0.22, 0.4, 0.0, 0.0);                      // purple body

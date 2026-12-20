@@ -9,6 +9,7 @@ export const PRANKS = {
   chill: { dur: 3, verb: 'chilled', icon: '❄️', color: '#7fd8ff', sound: 'frost', shake: 0.1 },
   bubble: { dur: 3, verb: 'bubbled', icon: '🫧', color: '#a8e4ff', sound: 'bubble', shake: 0.1 },
   zap: { dur: 0.8, verb: 'zapped', icon: '⚡', color: '#fff27a', sound: 'zap', shake: 0.5 },
+  slip: { dur: 2.5, verb: 'soaked', icon: '💦', color: '#8fd8ff', sound: 'slip', shake: 0 },
   shove: { dur: 0.4, knock: 14, sound: 'thump', shake: 0.6 },
   // scaled: the shot's direction is as long as its wind (0..1), and knock and hop shrink with it
   cork: { dur: 0.5, knock: 20, hop: 4, verb: 'corked', icon: '🍾', color: '#e0a060', sound: 'cork', shake: 0.5, scaled: true },
@@ -18,6 +19,7 @@ export const IMMUNE = 5;
 
 const ball = new THREE.SphereGeometry(1, 16, 12);
 const chip = new THREE.OctahedronGeometry(1);
+const puddle = new THREE.CircleGeometry(1.1, 20);
 const glass = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
 const solid = color => new THREE.MeshBasicMaterial({ color });
 
@@ -98,6 +100,39 @@ const LOOKS = {
       }
     },
   },
+  // a fizzy seltzer puddle on the floor under the character (its height follows the ground, not the jump), with bubbles that pop and refresh
+  slip: {
+    build(g) {
+      const disc = new THREE.Mesh(puddle, new THREE.MeshBasicMaterial({ color: 0xa8e0ff, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      disc.rotation.x = -Math.PI / 2;
+      g.add(disc);
+      g.userData.disc = disc;
+      g.userData.specks = [0, 1, 2, 3, 4].map(k => {
+        const s = new THREE.Mesh(ball, solid(0xffffff));
+        g.add(s);
+        return { s, phase: k * 0.21, last: 1 };
+      });
+    },
+    tick(g, t, fx, at, dt, map) {
+      const y = (map ? map.heightAt(at.x, at.z) : at.y) - at.y + 0.04;   // the group is a child of the character, so this is relative to their feet
+      g.userData.disc.position.y = y;
+      g.userData.disc.scale.setScalar(1 + Math.sin(t * 6) * 0.03);
+      for (const sp of g.userData.specks) {
+        const u = (t * 1.5 + sp.phase) % 1;
+        if (u < sp.last) sp.s.position.set((Math.random() - 0.5) * 1.5, 0, (Math.random() - 0.5) * 1.5);   // popped: a new bubble elsewhere
+        sp.last = u;
+        sp.s.position.y = y + 0.03;
+        sp.s.scale.set(0.12 * Math.sin(u * Math.PI) ** 0.5 + 0.001, 0.05, 0.12 * Math.sin(u * Math.PI) ** 0.5 + 0.001);
+      }
+    },
+    // the puddle stays behind and fades over 0.3 s
+    end(fx, at, map) {
+      const disc = new THREE.Mesh(puddle, new THREE.MeshBasicMaterial({ color: 0xa8e0ff, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      disc.rotation.x = -Math.PI / 2;
+      disc.position.set(at.x, (map ? map.heightAt(at.x, at.z) : at.y) + 0.04, at.z);
+      fx.play(disc, 0.3, it => { disc.material.opacity = 0.5 * it.life / it.max; });
+    },
+  },
   shove: { start(fx, at) { fx.burst(at.clone().setY(at.y + 0.3), [0xe8dcc0, 0xffffff], 14, 4, 0.2); } },
   launch: {
     start(fx, at) {
@@ -116,13 +151,13 @@ const LOOKS = {
 };
 
 // One manager for everyone's characters: show(root, name, dt) keeps the right effect on that character.
-export function createPrankLooks(fx) {
+export function createPrankLooks(fx, getMap = () => null) {
   const world = new THREE.Vector3();
   return {
     show(root, name, dt) {
       let s = root.userData.prank;
       if (s && s.name !== (name || null)) {
-        LOOKS[s.name]?.end?.(fx, root.position);
+        LOOKS[s.name]?.end?.(fx, root.position, getMap());
         if (s.group) { root.remove(s.group); s.group.traverse(o => o.material?.dispose()); }
         s = root.userData.prank = null;
       }
@@ -135,7 +170,7 @@ export function createPrankLooks(fx) {
       }
       s.t += dt;
       world.copy(root.position);
-      if (look.tick && s.group) look.tick(s.group, s.t, fx, world, dt);
+      if (look.tick && s.group) look.tick(s.group, s.t, fx, world, dt, getMap());
       else if (look.tick) look.tick(null, s.t, fx, world, dt);
     },
   };

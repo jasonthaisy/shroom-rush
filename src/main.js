@@ -80,7 +80,7 @@ const mouse = { fire: false, aim: false, clicked: false };
 const onLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const debug = onLocalhost && new URLSearchParams(location.search).has('debug');
 
-export const game = { state: 'menu', mapId: 'town', camera, scene, renderer, ui, fx, looks: createPrankLooks(fx), keys, mouse, guns: [], power: {}, drops: [] };
+export const game = { state: 'menu', mapId: 'town', camera, scene, renderer, ui, fx, looks: createPrankLooks(fx, () => game.map), keys, mouse, guns: [], power: {}, drops: [] };
 game.items = createItems(game);
 let world = null;
 
@@ -537,7 +537,9 @@ function playerEffect(fx) {
 // a teammate's shot landed on me: it never hurts, it only changes how I move
 function prank(kind, from, dir) {
   const { player, ability } = game, P = PRANKS[kind];
-  if (!P || !coop.grief || !coop.on() || player.down || ability.shield || player.immune > 0) return;
+  if (!P || !coop.grief || !coop.on() || player.down || ability.shield) return;
+  if (kind === 'slip' && player.prank?.fx === 'slip') { player.prank.t = P.dur; player.immune = IMMUNE; return; }   // soaked again: just restart the timer
+  if (player.immune > 0) return;
   player.immune = IMMUNE;
   player.prank = { fx: kind, t: P.dur, dur: P.dur };
   if (P.knock && dir) {
@@ -730,6 +732,8 @@ game.coop = coop;
 // share my bullet trails with teammates (trails that arrive from them pass remote = true)
 const drawTracer = fx.tracer;
 fx.tracer = (a, b, color, remote) => { drawTracer(a, b, color); if (!remote) coop.shot(a, b, color); };
+const drawSpray = fx.spray;
+fx.spray = (a, b, remote) => { drawSpray(a, b); if (!remote) coop.shot(a, b, -1); };   // color -1 tells teammates to draw a spray
 async function connect(action) {
   note('Connecting…');
   try { await action(); lobby(); }

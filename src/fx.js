@@ -76,6 +76,23 @@ export function createFx(scene) {
       m.lookAt(b);
       add(m, 0.06, () => {});
     },
+    // seltzer: a stream of small white and pale-blue droplets and bubbles flying from a to b
+    spray(a, b) {
+      const dir = b.clone().sub(a), len = dir.length();
+      if (len < 0.3) return;
+      dir.divideScalar(len);
+      const count = items.length > 400 ? 2 : 6;
+      for (let k = 0; k < count; k++) {
+        const bubble = k % 3 === 0, color = [0xffffff, 0xbfe8ff, 0xdff6ff][k % 3];
+        const m = new THREE.Mesh(ball, bubble ? mat(0xcdefff, { transparent: true, opacity: 0.55 }) : mat(color, { emissive: color }));
+        const speed = 20 + Math.random() * 12, size = (bubble ? 0.17 : 0.09) * (0.7 + Math.random() * 0.6);
+        m.position.copy(a).addScaledVector(dir, Math.random() * 0.8);
+        m.scale.setScalar(size);
+        const v = dir.clone().multiplyScalar(speed);
+        v.x += (Math.random() - 0.5) * 2; v.y += (Math.random() - 0.5) * 2; v.z += (Math.random() - 0.5) * 2;
+        add(m, Math.max(0.05, len / speed), (it, dt) => { v.y -= 3 * dt; m.position.addScaledVector(v, dt); m.scale.setScalar(size * Math.min(1, it.life * 12)); });
+      }
+    },
     // squash, then a puff of spores and a little star floating up
     poof(pos, color, big) {
       burst(pos, [color, 0xffffff, 0xffe070, 0xff9ac0], big ? 70 : 18, big ? 9 : 5, big ? 0.4 : 0.18);

@@ -22,6 +22,8 @@ GUNS.pinwheel = { name: 'Pinwheel Barrage', prank: 'shove', dmg: 75, rate: 0.8, 
   volley: 5, fan: 0.12, rocketSpeed: 26, turn: 4, seekRange: 30, seekCone: 35, fuse: 1.6, color: 0xff70d0, sound: 260 };
 // Funhouse only (sold in the Bunker): one click fires a burst of `burst` bullets, `burstGap` seconds apart; `rate` is the wait after the burst.
 GUNS.tripop = { name: 'Tri-Pop Pistol', prank: 'shove', dmg: 70, rate: 0.35, burst: 3, burstGap: 0.07, mag: 18, reserve: 144, reload: 1.5, spread: 0.01, kick: 0.015, auto: false, color: 0xff6a7a, sound: 600 };
+// Mansion only (sold in Big Top pit 2): hold to spray. Each tick is a short-range hitscan (`range` caps the ray), drawn as a stream of droplets instead of a tracer.
+GUNS.seltzer = { name: 'Seltzer Squirter', prank: 'slip', dmg: 40, rate: 0.06, mag: 120, reserve: 480, reload: 2.6, spread: 0.03, kick: 0.004, auto: true, range: 9, pierce: 3, spray: true, color: 0xbfe8ff, sound: 0 };
 export const newGun = id => ({ id, ...GUNS[id], clip: GUNS[id].mag, ammo: GUNS[id].reserve });
 
 // distance along a ray to a sphere, or Infinity
@@ -148,11 +150,16 @@ export function fire(game, gun, charge = 0) {
     return;
   }
   const pranked = new Set();
-  const prank = (m, dir) => { if (!pranked.has(m)) { pranked.add(m); coop.prank(m.id, gun.prank, dir); } };
+  const prank = (m, dir) => {
+    if (pranked.has(m)) return;
+    pranked.add(m);
+    if (gun.spray) { const now = performance.now(); if (now - (m.sprayed || 0) < 500) return; m.sprayed = now; }   // a spray ticks 16 times a second: tell a soaked mate twice a second, plenty to keep them slipping
+    coop.prank(m.id, gun.prank, dir);
+  };
 
   for (let n = 0; n < (gun.pellets || 1); n++) {
     const d = base.clone().add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(spread * 2)).normalize();
-    let wall = wallDistance(map, origin, d, 80);
+    let wall = wallDistance(map, origin, d, gun.range || 80);
     if (!gun.drill) for (const snow of monsters.walls) for (const spot of snow.spots) wall = Math.min(wall, raySphere(origin, d, spot, 0.75));
     const hits = [];
     for (const m of monsters.list) {
@@ -169,7 +176,8 @@ export function fire(game, gun, charge = 0) {
     hits.sort((a, b) => a.t - b.t);
     const taken = hits.slice(0, reach);
     const end = origin.clone().addScaledVector(d, taken.length === reach ? taken.at(-1).t : wall);
-    fx.tracer(muzzle, end, gun.color);
+    if (gun.spray) { fx.spray(muzzle, end); if (taken.length || wall < gun.range) fx.burst(end, [0xffffff, 0xbfe8ff, 0xdff6ff], 3, 1.2, 0.1); }   // a stream, and a little foam where it lands
+    else fx.tracer(muzzle, end, gun.color);
     // monster shots that can be shot (homing planes and the like): anything the ray passes within 0.5 of
     const range = origin.distanceTo(end);
     for (const s of monsters.shootables()) if (raySphere(origin, d, s.mesh.position, 0.5) <= range) game.shotHit(s);
@@ -208,10 +216,10 @@ export function fire(game, gun, charge = 0) {
           from = next;
         }
       }
-      if (!taken.length && wall < 80) fx.burst(end, [0xc8c0a8], 3, 2, 0.08);
+      if (!taken.length && wall < 80 && !gun.spray) fx.burst(end, [0xc8c0a8], 3, 2, 0.08);
     }
   }
-  fx.flash(muzzle, gun.color);
+  if (!gun.spray) fx.flash(muzzle, gun.color);
   player.kick(Math.min(1, 0.3 + gun.kick * 14));
-  if (gun.windup) sfx.cork(charge); else sfx.shot(gun.sound);
+  if (gun.windup) sfx.cork(charge); else if (gun.spray) sfx.fizz(); else sfx.shot(gun.sound);
 }
