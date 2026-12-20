@@ -64,7 +64,7 @@ export function createUI() {
       $('hpfill').style.width = `${p.hp / p.maxHp * 100}%`;
       text('hptext', `${Math.ceil(p.hp)} / ${p.maxHp}`);
       text('coins', g.coins);
-      text('perks', Object.keys(p.perks).map(k => ({ hearty: 'Hearty', quick: 'Nimble', swift: 'Breeze' })[k]).join(' · '));
+      text('perks', Object.keys(p.perks).map(k => ({ hearty: 'Hearty', quick: 'Nimble', swift: 'Breeze', fizz: 'Fizz' })[k]).join(' · '));
       text('gunname', gun.name);
       text('ammo', g.reloading > 0 ? 'reloading…' : `${gun.clip} / ${gun.ammo}`);
       const meter = $('windmeter'), wound = gun.windup && g.wind > 0;   // wind-up guns: a brass ring fills while winding

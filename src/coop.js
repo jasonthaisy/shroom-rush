@@ -70,12 +70,12 @@ export function createCoop(game, hooks) {
   // ---------- shared helpers ----------
   const me = () => {
     const p = game.player;
-    return { hero: p.info.id, x: round(p.pos.x), y: round(p.pos.y), z: round(p.pos.z), yaw: round(p.yaw), pitch: round(p.pitch), down: !!p.down, gun: game.guns[game.slot].id, lure: (game.ability.lure || game.items?.lure) ? [(game.ability.lure || game.items.lure).x, (game.ability.lure || game.items.lure).z] : null, item: game.items?.held || null, fx: p.prank?.fx || null };
+    return { hero: p.info.id, x: round(p.pos.x), y: round(p.pos.y), z: round(p.pos.z), yaw: round(p.yaw), pitch: round(p.pitch), down: !!p.down, gun: game.guns[game.slot].id, lure: (game.ability.lure || game.items?.lure) ? [(game.ability.lure || game.items.lure).x, (game.ability.lure || game.items.lure).z] : null, item: game.items?.held || null, fx: p.prank?.fx || null, fz: p.perks?.fizz ? 1 : 0 };
   };
   function apply(m, s) {
     if (m.hero !== s.hero) { m.hero = s.hero; undress(m); }
     m.want.set(s.x, s.y, s.z);
-    Object.assign(m, { yaw: s.yaw, pitch: s.pitch, down: s.down, gun: s.gun, fx: s.fx || null, item: s.item || null, lure: s.lure ? new THREE.Vector3(s.lure[0], 0, s.lure[1]) : null });
+    Object.assign(m, { yaw: s.yaw, pitch: s.pitch, down: s.down, gun: s.gun, fx: s.fx || null, fizz: !!s.fz, item: s.item || null, lure: s.lure ? new THREE.Vector3(s.lure[0], 0, s.lure[1]) : null });
   }
 
   c.leave = () => {
@@ -199,6 +199,11 @@ export function createCoop(game, hooks) {
     }
     if (d.t === 'shot') drawShot(d);
     if (d.t === 'prank') hooks.prank(d.fx, d.from, d.dir);
+    if (d.t === 'fizz') {
+      const m = game.monsters.list.find(x => x.id === d.id);
+      if (m) game.monsters.fizzShow(m, d.at[0], d.at[1], d.at[2]);
+      if (d.who === link.id) sfx.twang();
+    }
     if (d.t === 'gate') { const g = game.map.gates[d.i]; if (!g.open) game.map.openGate(g); }
     if (d.t === 'reveal' && game.map.reveal()) game.ui.message(game.map.revealText || 'The trees past the Old Mill are parting…', 5);
     if (d.t === 'hurt') hooks.hurt(d.dmg, d.chill, d.push && new THREE.Vector3(d.push[0], 0, d.push[1]), d.steal, d.fx);

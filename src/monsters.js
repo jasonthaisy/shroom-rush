@@ -56,6 +56,57 @@ const MAX_SUMMONED = 4;   // King Slime's summoned slimes alive at once
 
 export function createMonsters(scene, map, fx) {
   funhouseWorld(map);
+  // Rubber Band Fizz: the shove (host only) is 1.5 units over 0.15 s; the stretch-and-snap look runs everywhere
+  const bands = [];
+  const bandMat = new THREE.MeshBasicMaterial({ color: 0xff7ab8, transparent: true });
+  const bandGeo = new THREE.BoxGeometry(1, 1, 1);
+  function fizzShow(m, px, py, pz) {
+    m.fizzT = 0;
+    const mesh = new THREE.Mesh(bandGeo, bandMat.clone());
+    scene.add(mesh);
+    bands.push({ mesh, m, from: new THREE.Vector3(px, py + 1, pz), life: 0.18 });
+  }
+  function fizzHit(m, who) {
+    if (m.boss || m.kind === 'gumball' || m.airborne || m.fly || m.hidden) return null;
+    const dx = m.pos.x - who.pos.x, dz = m.pos.z - who.pos.z;
+    const d = Math.hypot(dx, dz) || 1;
+    m.fizzMove = { dx: dx / d, dz: dz / d, left: 0.15 };
+    fizzShow(m, who.pos.x, who.pos.y, who.pos.z);
+    return [who.pos.x, who.pos.y, who.pos.z];
+  }
+  function fizzStep(m, dt) {   // host: the collided shove
+    const f = m.fizzMove;
+    if (!f) return;
+    const step = Math.min(dt, f.left);
+    f.left -= step;
+    const dist = 10 * step, n = Math.max(1, Math.ceil(dist / 0.5));
+    for (let i = 0; i < n; i++) { m.pos.x += f.dx * dist / n; m.pos.z += f.dz * dist / n; map.collide(m.pos, Math.min(m.r, 0.9)); }
+    if (f.left <= 0) m.fizzMove = null;
+  }
+  function fizzLook(m, dt) {   // stretch toward the player, snap back and squash, settle
+    if (m.fizzT == null) return;
+    m.fizzT += dt;
+    const t = m.fizzT;
+    if (t > 0.25) { m.fizzT = null; return; }
+    let f;
+    if (t < 0.06) f = 1 + 0.35 * (t / 0.06);
+    else { const k = (t - 0.06) / 0.19; f = 1 + 0.35 * Math.exp(-4 * k) * Math.cos(k * Math.PI * 2.2); }
+    const w = 1 - 0.6 * (f - 1);
+    const b = m.model.body;   // the body faces the player along its local z
+    b.scale.set(b.scale.x * w, b.scale.y * w, b.scale.z * f);
+  }
+  function updateBands(dt) {
+    for (let i = bands.length - 1; i >= 0; i--) {
+      const b = bands[i];
+      b.life -= dt;
+      const to = new THREE.Vector3(b.m.pos.x, b.m.pos.y + 0.7, b.m.pos.z), len = b.from.distanceTo(to);
+      if (b.life <= 0 || len < 0.05) { scene.remove(b.mesh); b.mesh.material.dispose(); bands.splice(i, 1); continue; }
+      b.mesh.position.copy(b.from).lerp(to, 0.5);
+      b.mesh.scale.set(0.04, 0.04, len);
+      b.mesh.lookAt(to);
+      b.mesh.material.opacity = Math.min(1, b.life / 0.1);
+    }
+  }
   const list = [];
   const rings = [];
   let nextId = 0;
@@ -451,11 +502,13 @@ export function createMonsters(scene, map, fx) {
         m.pos.x += dx * speed * dt;
         m.pos.z += dz * speed * dt;
       }
-      if (!m.stun && !m.hidden && !m.airborne && m.pos.y - floorY < 1 && dist < reach && player.pos.y - floorY < 1.4 && m.cool <= 0) { m.cool = 1.1; m.squash = 1; onHit(m.dmg);
+      if (!m.stun && !m.hidden && !m.airborne && m.pos.y - floorY < 1 && dist < reach && player.pos.y - floorY < 1.4 && m.cool <= 0) { m.cool = 1.1; m.squash = 1; onHit(m.dmg, 0, null, 0, null, m);
         if (m.grumpy && m.kind === 'puffbee') { m.loot = (m.loot || 0) + onHit(0, 0, null, 60); m.flee = 4; }
       }
 
+      fizzStep(m, dt);
       animateMonster(m, dt, goal);
+      fizzLook(m, dt);
       if (m.stun) s.body.rotation.z = Math.sin(m.age * 16) * 0.22;
     }
 
@@ -472,6 +525,7 @@ export function createMonsters(scene, map, fx) {
     for (const m of list) if (m.kind === 'flutterbook') map.collide(m.pos, m.r);   // flies at hover height but not through walls
     for (const m of list) if (!m.fly && !m.airborne) { map.collide(m.pos, Math.min(m.r, 0.9)); m.pos.y = map.heightAt(m.pos.x, m.pos.z) + (m.hopY || 0); }
     updateHazards(dt, awake, hit);
+    updateBands(dt);
   }
 
   // Jellybuns hop for real: a steady beat, or random heights and pace when grumpy
@@ -547,6 +601,7 @@ export function createMonsters(scene, map, fx) {
   }
 
   function follow(dt, look) {
+    updateBands(dt);
     for (const m of list) {
       m.age += dt;
       m.cool -= dt;
@@ -555,6 +610,7 @@ export function createMonsters(scene, map, fx) {
       else m.pos.lerp(m.want, Math.min(1, dt * 12));
       if (m.kind === 'jelly') m.hopY = Math.max(0, m.pos.y - map.heightAt(m.pos.x, m.pos.z));
       animateMonster(m, dt, look);
+      fizzLook(m, dt);
     }
   }
 
@@ -564,8 +620,10 @@ export function createMonsters(scene, map, fx) {
     for (const s of [...shots, ...puddles]) scene.remove(s.mesh);
     ghostShots.length = 0;
     for (const w of walls) scene.remove(w.mesh);
+    for (const b of bands) scene.remove(b.mesh);
+    bands.length = 0;
     rings.length = shots.length = puddles.length = walls.length = pendingMerge.length = 0;
   }
 
-  return { list, rings, vanish, follow, tools, shots, ghostShots, shootables, onShotHit, addShot, walls, puddles, spawn, damage, update, clear };
+  return { fizzHit, fizzShow, list, rings, vanish, follow, tools, shots, ghostShots, shootables, onShotHit, addShot, walls, puddles, spawn, damage, update, clear };
 }

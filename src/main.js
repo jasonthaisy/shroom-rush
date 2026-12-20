@@ -101,7 +101,7 @@ function buildStations(map) {
       for (const x of [-0.8, 0.8]) part(g, 'box', 0xe0b840, 0.2, 1.75, 1.4, x, 0.8, 0);
       s.title = `Mystery Chest · ${s.cost}`;
     } else {
-      const c = { hearty: 0xd85040, quick: 0x50b0e0, swift: 0x70c850 }[s.perk];
+      const c = { hearty: 0xd85040, quick: 0x50b0e0, swift: 0x70c850, fizz: 0xff7ab8 }[s.perk];
       part(g, 'box', 0x8d877a, 1.8, 0.6, 1.8, 0, 0.3, 0);
       part(g, 'cyl', 0x8d877a, 0.8, 1.0, 0.8, 0, 1.0, 0);
       part(g, 'ball', c, 1.0, 1.0, 1.0, 0, 2.0, 0, { emissive: 0x222222 });
@@ -437,7 +437,14 @@ function step(dt) {
       coop.mates.forEach(x => coop.wake(x.id));
       if (waves.wave >= 10 && map.reveal()) { ui.message(map.revealText || 'The trees past the Old Mill are parting…', 5); coop.event({ t: 'reveal' }); }
     }
-    monsters.update(dt, players, (who, dmg, chill, push, steal, fx) => {
+    monsters.update(dt, players, (who, dmg, chill, push, steal, fx, from) => {
+      if (from && dmg && (who.perks?.fizz || who.fizz) && !(who === player && (game.ability.shield || player.prank?.fx === 'honey'))) {   // Rubber Band Fizz
+        const at = game.monsters.fizzHit(from, who);
+        if (at) {
+          if (who === player) sfx.twang();
+          coop.event({ t: 'fizz', id: from.id, who: who === player ? 'host' : who.id, at });
+        }
+      }
       if (who === player) return hurt(dmg, chill, push, steal, fx);
       coop.hurt(who, dmg, chill, push, steal, fx);
       return steal || 0;
