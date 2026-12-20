@@ -194,20 +194,23 @@ export function createMonsters(scene, map, fx) {
     const i = toCell(m.pos.x), j = toCell(m.pos.z), f = map.flow;
     let best = f[j * N + i] < 0 ? 1e9 : f[j * N + i], to = null;
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
-      if (a && b && (map.blocked(i + a, j) || map.blocked(i, j + b))) continue;
+      if (a && b && (map.blocked(i + a, j) || map.blocked(i, j + b) || map.springAt?.(cellMid(i + a), cellMid(j)) || map.springAt?.(cellMid(i), cellMid(j + b)))) continue;   // no cutting a corner past a spring pad
       if (map.blocked(i + a, j + b)) continue;
       const v = f[(j + b) * N + i + a];
       if (v >= 0 && v < best) { best = v; to = [cellMid(i + a) - m.pos.x, cellMid(j + b) - m.pos.z]; }
     }
-    if (!to && f[j * N + i] > 0) { const t = mouthAt(i, j); if (t) return [t.x - m.pos.x, t.z - m.pos.z]; }   // the flow ends at a tunnel mouth: head into it
+    if (!to && f[j * N + i] > 0) { const t = mouthAt(i, j); if (t) return [t.wx - m.pos.x, t.wz - m.pos.z]; }   // the flow ends at a tunnel mouth: head into it
     return to || [dx, dz];
   }
 
   // Big Top tunnels: monsters (never players) slip into a mouth and pop out of the other one
-  const TUN_IN = 0.25, TUN_HIDE = 1, TUN_OUT = 0.3, TUN_RANGE = 1.2;
+  const TUN_IN = 0.25, TUN_HIDE = 1, TUN_OUT = 0.3, TUN_IN_BIG = 0.4, TUN_OUT_BIG = 0.5, TUN_MIN = 0.1;   // bosses and Gumball Golems take longer to squeeze in and out; everyone shrinks to TUN_MIN
+  const bigBody = m => m.boss || m.kind === 'gumball';
   const tunnels = map.tunnels || [];
   const mouthAt = (i, j) => { for (const t of tunnels) for (const o of [t.a, t.b]) if (o.cell === j * N + i) return o; return null; };
-  const canTunnel = m => !m.boss && !m.fake && m.kind !== 'gumball' && !m.fly && !m.airborne && !m.hidden && !m.stun && m.state === 'walk' && m.fallV === undefined && !(m.tunCool > 0);
+  // only states that are ability wind-ups, attacks or burrowing keep a monster out of a tunnel; anything else that walks may go in
+  const NO_TUNNEL = new Set(['charge', 'crouch', 'leap', 'dig', 'under', 'rise', 'rattle', 'lunge', 'open', 'puff', 'honk', 'dash', 'unwound', 'spill', 'sweep', 'chime', 'cuckoo', 'rewindcue', 'swapcue', 'glare', 'throw']);
+  const canTunnel = m => !m.fake && !m.fly && !m.airborne && !m.hidden && !m.stun && !NO_TUNNEL.has(m.state) && m.fallV === undefined && !(m.tunCool > 0);
   // hidden walkers (inside a tunnel) vanish entirely, and the host's shrink into the hole shows on the model
   function tunnelLook(m) {
     const rig = m.model;
@@ -220,17 +223,18 @@ export function createMonsters(scene, map, fx) {
     const t = m.tun;
     if (t) {
       t.t += dt;
+      const big = bigBody(m), tin = big ? TUN_IN_BIG : TUN_IN, tout = big ? TUN_OUT_BIG : TUN_OUT;
       if (t.phase === 'in') {
-        const k = Math.min(1, t.t / TUN_IN);
-        m.pos.set(t.from.x - t.from.nx * 0.9 * k, map.heightAt(t.from.x, t.from.z), t.from.z - t.from.nz * 0.9 * k);
-        m.sink = 1 - 0.85 * k;
-        if (t.t >= TUN_IN) { t.phase = 'hide'; t.t = 0; m.hidden = true; m.sink = 1; m.pos.set(t.to.x - t.to.nx * 0.9, map.heightAt(t.to.x, t.to.z), t.to.z - t.to.nz * 0.9); }
+        const k = Math.min(1, t.t / tin), hx = t.from.x - t.from.nx * 0.9, hz = t.from.z - t.from.nz * 0.9;
+        m.pos.set(t.sx + (hx - t.sx) * k, map.heightAt(m.pos.x, m.pos.z), t.sz + (hz - t.sz) * k);   // slide from where it touched into the hole
+        m.sink = 1 - (1 - TUN_MIN) * k;
+        if (t.t >= tin) { t.phase = 'hide'; t.t = 0; m.hidden = true; m.sink = 1; m.pos.set(t.to.x - t.to.nx * 0.9, map.heightAt(t.to.x, t.to.z), t.to.z - t.to.nz * 0.9); }
       } else if (t.phase === 'hide') {
         if (t.t >= TUN_HIDE) { t.phase = 'out'; t.t = 0; m.hidden = false; m.squash = 1; if (near) sfx.pop(); }
       } else {
-        const k = Math.min(1, t.t / TUN_OUT);
+        const k = Math.min(1, t.t / tout);
         m.pos.set(t.to.x - t.to.nx * 0.9 * (1 - k), map.heightAt(t.to.x, t.to.z) + Math.sin(k * Math.PI) * 0.7, t.to.z - t.to.nz * 0.9 * (1 - k));
-        m.sink = 0.3 + 0.7 * k;
+        m.sink = TUN_MIN + (1 - TUN_MIN) * k;
         if (k >= 1) { m.tun = null; m.sink = 1; m.tunCool = 3; m.pos.y = map.heightAt(m.pos.x, m.pos.z); m.gy = m.pos.y; }
       }
       return true;
@@ -239,9 +243,9 @@ export function createMonsters(scene, map, fx) {
     if (!tunnels.length || !canTunnel(m)) return false;
     const f = map.flow, cell = toCell(m.pos.z) * N + toCell(m.pos.x), mine = f[cell];
     for (const tn of tunnels) for (const [from, to] of [[tn.a, tn.b], [tn.b, tn.a]]) {
-      if (Math.hypot(m.pos.x - from.x, m.pos.z - from.z) > TUN_RANGE && cell !== from.cell) continue;
+      if (Math.hypot(m.pos.x - from.wx, m.pos.z - from.wz) > Math.max(m.r + 0.6, 1.2)) continue;   // its body has to touch the mouth (a tiny one still counts from 1.2 away, the middle of the mouth cell)
       if (f[to.cell] < 0 || (mine >= 0 && f[to.cell] >= mine)) continue;
-      m.tun = m.tunLast = { phase: 'in', t: 0, from, to };
+      m.tun = m.tunLast = { phase: 'in', t: 0, from, to, sx: m.pos.x, sz: m.pos.z };
       m.fizzMove = null;
       if (near) sfx.thump();
       return true;

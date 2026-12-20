@@ -189,7 +189,7 @@ const gumMats = [0xe0463c, 0x3a78d0, 0xf0b030, 0x3fae4a, 0xe86ab8, 0xa060e0].map
 
 // called from monsters.damage() whenever a monster survives a hit (host side: own hits and claimed guest hits)
 export function funhouseHurt(m, w) {
-  if (m.kind !== 'gumball' || !m.maxHp) return;
+  if (m.kind !== 'gumball' || !m.maxHp || m.tun) return;   // not while it is squeezing through a Big Top tunnel (the next hit catches up)
   m.spills ||= 0;
   while (m.spills < SPILL_AT.length && m.hp / m.maxHp <= SPILL_AT[m.spills]) { m.spills++; spillGumballs(m, w); }
 }
