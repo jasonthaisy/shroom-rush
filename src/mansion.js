@@ -487,6 +487,10 @@ export function buildMansion(scene) {
     parent.add(c);
     return spin;
   };
+  // light blue glass in the foyer window, from the rail up to the lintel; kept out of the baked group so it stays see-through
+  const glass = part(scene, 'box', 0xa8dcff, 0.15, FOYER_CEIL - UPPER - 1.2, 14, 30, (FOYER_CEIL + UPPER + 1.2) / 2, 15, { transparent: true, opacity: 0.3, depthWrite: false, emissive: 0x204060 });
+  glass.castShadow = glass.receiveShadow = false;
+  tagBlock(glass, blockOf(30, 15));
   const brass = [0xd0a040, 0xb88830, 0xe0b850];
   // big wall gears stay out of the baked group so they can turn; the rest are still
   const shaftGears = new THREE.Group();
@@ -497,7 +501,7 @@ export function buildMansion(scene) {
     tagBlock(spin.parent, blockOf(x, z));
     spinners.push({ spin, rate });
   }
-  for (const [x, y, z, face, r, color] of [[53.6, 11, 31, -1, 1.6, 0xb88830], [53.6, 5, 64, -1, 1.8, 0xd0a040], [53.6, 4, 96, -1, 2.2, 0xe0b850], [38.4, 4, 66, 1, 1.5, 0xd0a040], [38.4, 10, 50, 1, 2, 0xb88830], [38.4, 3, 92, 1, 1.8, 0xd0a040], [32.4, 9, 12, 1, 1.5, 0xb88830]]) gear(g, r, x, y, z, face * Math.PI / 2, color, 8);
+  for (const [x, y, z, face, r, color] of [[53.6, 11, 31, -1, 1.6, 0xb88830], [53.6, 5, 64, -1, 1.8, 0xd0a040], [53.6, 4, 96, -1, 2.2, 0xe0b850], [38.4, 4, 66, 1, 1.5, 0xd0a040], [38.4, 10, 50, 1, 2, 0xb88830], [38.4, 3, 92, 1, 1.8, 0xd0a040], [32.4, UPPER + 2.4, 9.3, 1, 1.5, 0xb88830]]) gear(g, r, x, y, z, face * Math.PI / 2, color, 8);
   // clock faces on the walls (stopped at different times)
   for (const [x, y, z, face, r] of [[53.6, 7, 36, -1, 1.8], [53.6, 8, 70, -1, 1.8], [38.4, 8, 76, 1, 1.8], [32.4, 11, 6, 1, 1.4], [32.4, 9, 3, 1, 1.5]]) clockFace(g, r, x, y, z, face * Math.PI / 2, [z % 5, z % 7 + 1]);
   // brass lamps along both walls of the hall
@@ -660,6 +664,7 @@ export function buildMansion(scene) {
       const i = toCell(x), j = toCell(z);
       if (!inGrid(i, j)) return true;
       const k = K(i, j);
+      if (rail[k] && zone[k] === 4) return y < SHAFT_CEIL;   // the glass window and its lintel stop shots all the way up
       return grid[k] === FLOOR ? y < heightAt(x, z) : y < top[k];
     },
     openGate(gate) {
