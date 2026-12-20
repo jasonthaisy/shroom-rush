@@ -523,7 +523,17 @@ export function createMonsters(scene, map, fx) {
       p.pos.x -= ox; p.pos.z -= oz; q.pos.x += ox; q.pos.z += oz;
     }
     for (const m of list) if (m.kind === 'flutterbook') map.collide(m.pos, m.r);   // flies at hover height but not through walls
-    for (const m of list) if (!m.fly && !m.airborne) { map.collide(m.pos, Math.min(m.r, 0.9)); m.pos.y = map.heightAt(m.pos.x, m.pos.z) + (m.hopY || 0); }
+    for (const m of list) if (!m.fly && !m.airborne) {
+      map.collide(m.pos, Math.min(m.r, 0.9));
+      const gy = map.heightAt(m.pos.x, m.pos.z), want = gy + (m.hopY || 0);
+      if (m.fallV === undefined && m.gy !== undefined && m.gy - gy > 1.0) m.fallV = 0;   // walked off a ledge (stairs drop 0.5 and still snap)
+      if (m.fallV !== undefined) {                                                          // fall with gravity, land on the floor below
+        m.fallV += 20 * dt;
+        m.pos.y -= m.fallV * dt;
+        if (m.pos.y <= want) { m.pos.y = want; m.fallV = undefined; }
+      } else m.pos.y = want;
+      m.gy = gy;
+    }
     updateHazards(dt, awake, hit);
     updateBands(dt);
   }

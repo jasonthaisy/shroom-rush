@@ -688,6 +688,7 @@ export function buildMansion(scene) {
     { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, x: 10, z: -23, h: UPPER },
     { type: 'chest', cost: 950, x: 31, z: -33, h: UPPER },
     { type: 'gun', gun: 'popper', cost: 4000, x: 40, z: 66, h: 0 },   // the Pendulum Shaft landing
+    { type: 'perk', perk: 'fizz', name: 'Rubber Band Fizz (monsters bounce off you)', cost: 2500, x: -82, z: -30, h: UPPER },   // the Big Top island
   ];
   function pos([x, z]) { return { x, z }; }
   for (const s of stations) {
