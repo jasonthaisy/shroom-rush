@@ -57,21 +57,22 @@ const MAX_SUMMONED = 4;   // King Slime's summoned slimes alive at once
 export function createMonsters(scene, map, fx) {
   const rules = { scrub: false };   // scrub mode: every monster goes home on its second damaging hit
   funhouseWorld(map);
-  // Rubber Band Fizz: the shove (host only) is 1.5 units over 0.15 s; the stretch-and-snap look runs everywhere
+  // Rubber Band Fizz: the shove (host only) is 3 units over 0.2 s with a hop; the slingshot look (0.4 s) runs everywhere
   const bands = [];
-  const bandMat = new THREE.MeshBasicMaterial({ color: 0xff7ab8, transparent: true });
+  const bandMat = new THREE.MeshBasicMaterial({ color: 0xff3fa4, transparent: true });
   const bandGeo = new THREE.BoxGeometry(1, 1, 1);
+  const FIZZ_PUSH = 3, FIZZ_TIME = 0.2, BAND_LIFE = 0.35, BAND_HOLD = 0.2;
   function fizzShow(m, px, py, pz) {
     m.fizzT = 0;
     const mesh = new THREE.Mesh(bandGeo, bandMat.clone());
     scene.add(mesh);
-    bands.push({ mesh, m, from: new THREE.Vector3(px, py + 1, pz), life: 0.18 });
+    bands.push({ mesh, m, from: new THREE.Vector3(px, py + 1.1, pz), age: 0, sparked: false });
   }
   function fizzHit(m, who) {
     if (m.boss || m.kind === 'gumball' || m.airborne || m.fly || m.hidden) return null;
     const dx = m.pos.x - who.pos.x, dz = m.pos.z - who.pos.z;
     const d = Math.hypot(dx, dz) || 1;
-    m.fizzMove = { dx: dx / d, dz: dz / d, left: 0.15 };
+    m.fizzMove = { dx: dx / d, dz: dz / d, left: FIZZ_TIME };
     fizzShow(m, who.pos.x, who.pos.y, who.pos.z);
     return [who.pos.x, who.pos.y, who.pos.z];
   }
@@ -80,32 +81,45 @@ export function createMonsters(scene, map, fx) {
     if (!f) return;
     const step = Math.min(dt, f.left);
     f.left -= step;
-    const dist = 10 * step, n = Math.max(1, Math.ceil(dist / 0.5));
+    const dist = (FIZZ_PUSH / FIZZ_TIME) * step, n = Math.max(1, Math.ceil(dist / 0.5));
     for (let i = 0; i < n; i++) { m.pos.x += f.dx * dist / n; m.pos.z += f.dz * dist / n; map.collide(m.pos, Math.min(m.r, 0.9)); }
     if (f.left <= 0) m.fizzMove = null;
   }
-  function fizzLook(m, dt) {   // stretch toward the player, snap back and squash, settle
+  // wind-up 0.08 s (1.8x along, 0.65x across), snap to 0.6x / 1.3x, then a damped settle; runs after animateMonster and overrides its squash and bonk
+  function fizzLook(m, dt) {
     if (m.fizzT == null) return;
     m.fizzT += dt;
     const t = m.fizzT;
-    if (t > 0.25) { m.fizzT = null; return; }
-    let f;
-    if (t < 0.06) f = 1 + 0.35 * (t / 0.06);
-    else { const k = (t - 0.06) / 0.19; f = 1 + 0.35 * Math.exp(-4 * k) * Math.cos(k * Math.PI * 2.2); }
-    const w = 1 - 0.6 * (f - 1);
-    const b = m.model.body;   // the body faces the player along its local z
-    b.scale.set(b.scale.x * w, b.scale.y * w, b.scale.z * f);
+    if (t > 0.4) { m.fizzT = null; return; }
+    let along, across, wob = 0;
+    if (t < 0.08) { const k = t / 0.08; along = 1 + 0.8 * k; across = 1 - 0.35 * k; }
+    else if (t < 0.14) { const k = (t - 0.08) / 0.06; along = 1.8 + (0.6 - 1.8) * k; across = 0.65 + (1.3 - 0.65) * k; wob = Math.sin(t * 60) * 0.4; }
+    else { const k = (t - 0.14) / 0.26, e = Math.exp(-4 * k) * Math.cos(k * Math.PI * 3); along = 1 - 0.4 * e; across = 1 + 0.3 * e; wob = Math.sin(t * 60) * 0.4 * Math.exp(-8 * k); }
+    const b = m.model.body;   // root.rotation.y faces the player, so the body's local z points at them
+    b.scale.set(across, 1 + (across - 1) * 0.6, along);
+    b.rotation.x = 0;
+    b.rotation.z = wob;
+    if (t < FIZZ_TIME) b.position.y += Math.sin(t / FIZZ_TIME * Math.PI) * 0.6;
   }
   function updateBands(dt) {
     for (let i = bands.length - 1; i >= 0; i--) {
       const b = bands[i];
-      b.life -= dt;
-      const to = new THREE.Vector3(b.m.pos.x, b.m.pos.y + 0.7, b.m.pos.z), len = b.from.distanceTo(to);
-      if (b.life <= 0 || len < 0.05) { scene.remove(b.mesh); b.mesh.material.dispose(); bands.splice(i, 1); continue; }
+      b.age += dt;
+      const mon = new THREE.Vector3(b.m.pos.x, b.m.pos.y + 0.7, b.m.pos.z);
+      if (b.age >= BAND_LIFE || !b.m.model) { scene.remove(b.mesh); b.mesh.material.dispose(); bands.splice(i, 1); continue; }
+      if (!b.sparked && b.age >= 0.08) { b.sparked = true; fx.burst(mon, [0xff3fa4, 0xff7ab8, 0xffffff, 0xffd0e8], 12, 4, 0.16); }
+      let to = mon, thick = 0.12;
+      if (b.age > BAND_HOLD) {   // snap: the far end races back to the player
+        const k = Math.min(1, (b.age - BAND_HOLD) / (BAND_LIFE - BAND_HOLD));
+        to = mon.clone().lerp(b.from, k * k);
+        thick = 0.12 * (1 - 0.5 * k);
+      }
+      const len = b.from.distanceTo(to);
+      b.mesh.visible = len > 0.05;
       b.mesh.position.copy(b.from).lerp(to, 0.5);
-      b.mesh.scale.set(0.04, 0.04, len);
-      b.mesh.lookAt(to);
-      b.mesh.material.opacity = Math.min(1, b.life / 0.1);
+      b.mesh.scale.set(thick, thick, Math.max(0.01, len));
+      if (len > 0.05) b.mesh.lookAt(to);
+      b.mesh.material.opacity = Math.min(1, (BAND_LIFE - b.age) / 0.1);
     }
   }
   const list = [];

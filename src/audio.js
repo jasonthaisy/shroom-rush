@@ -140,7 +140,7 @@ export const sfx = {
   wind: up => { for (let i = 0; i < 5; i++) tone(up ? 500 + i * 160 : 1100 - i * 170, 0.04, 'square', 0.14, 0, i * (up ? 0.035 : 0.07)); },
   inflate: () => tone(170, 0.5, 'sine', 0.3, 330),
   rattle: () => { for (let i = 0; i < 7; i++) tone(180 + (i % 2) * 90, 0.04, 'square', 0.2, 0, i * 0.055); },
-  twang: () => { tone(330, 0.15, 'triangle', 0.16, 420); tone(660, 0.12, 'sine', 0.07, 380, 0.03); tone(520, 0.06, 'sine', 0.05, -60, 0.1); },   // Rubber Band Fizz: a short quiet elastic twang
+  twang: () => { tone(300, 0.25, 'triangle', 0.38, 480); tone(640, 0.2, 'sine', 0.2, 420, 0.03); tone(520, 0.1, 'sine', 0.14, -80, 0.14); },   // Rubber Band Fizz: a short, clear elastic twang
   spring: () => { tone(260, 0.35, 'sine', 0.35, 700); tone(520, 0.3, 'triangle', 0.2, -260, 0.12); },
   clink: () => { [2400, 3100, 2700].forEach((f, i) => tone(f, 0.12, 'triangle', 0.16, -300, i * 0.045)); tone(700, 0.1, 'sine', 0.2, -300); },
   ratchet: p => tone(600 + p * 1400, 0.025, 'square', 0.12),   // a wind-up click, higher as the spring tightens
