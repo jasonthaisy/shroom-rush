@@ -210,7 +210,7 @@ export function createMonsters(scene, map, fx) {
   const mouthAt = (i, j) => { for (const t of tunnels) for (const o of [t.a, t.b]) if (o.cell === j * N + i) return o; return null; };
   // only states that are ability wind-ups, attacks or burrowing keep a monster out of a tunnel; anything else that walks may go in
   const NO_TUNNEL = new Set(['charge', 'crouch', 'leap', 'dig', 'under', 'rise', 'rattle', 'lunge', 'open', 'puff', 'honk', 'dash', 'unwound', 'spill', 'sweep', 'chime', 'cuckoo', 'rewindcue', 'swapcue', 'glare', 'throw']);
-  const canTunnel = m => !m.fake && !m.fly && !m.airborne && !m.hidden && !m.stun && !NO_TUNNEL.has(m.state) && m.fallV === undefined && !(m.tunCool > 0);
+  const canTunnel = m => !m.fly && !m.airborne && !m.hidden && !m.stun && !NO_TUNNEL.has(m.state) && m.fallV === undefined && !(m.tunCool > 0);
   // hidden walkers (inside a tunnel) vanish entirely, and the host's shrink into the hole shows on the model
   function tunnelLook(m) {
     const rig = m.model;
