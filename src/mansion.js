@@ -7,6 +7,7 @@ import { part, mat, label } from './models.js';
 import { tex } from './textures.js';
 import { tagBlock, blockOf, cullBlocks, groupByBlock } from './optimize.js';
 import { bake } from './scenery.js';
+import { sfx } from './audio.js';
 import { CELL, N, HALF, FLOOR, SOLID, WALL, GATE, PROP, toCell, cellMid } from './map.js';
 
 // world rectangles [x0, x1, z0, z1]
@@ -497,6 +498,24 @@ export function buildMansion(scene) {
     part(g, 'cyl', 0x6a4a20, 0.22, 2.6, 0.22, x, h + 1.3, z);
     part(g, 'ball', 0xffd890, 0.9, 1.0, 0.9, x, h + 3.0, z, glow(0xaa7722));
   }
+  // pendulums: pivot gear at the ceiling, brass rod, big clock bob. They swing in x across the hall; angle comes from the wall clock so co-op agrees
+  const PEND_PERIOD = 3.6, BOB_R = 1.4;
+  const pendulums = [];
+  for (const [n, z] of [22, 47, 60, 74].entries()) {
+    const low = heightAt(46, z) + 1.1, L = SHAFT_CEIL - low;
+    const root = new THREE.Group();
+    root.position.set(46, SHAFT_CEIL, z);
+    tagBlock(root, blockOf(46, z));
+    const swing = new THREE.Group();
+    root.add(swing);
+    part(root, 'cyl', 0xb88830, 2.4, 0.6, 2.4, 0, 0, 0).rotation.x = Math.PI / 2;
+    part(swing, 'cyl', 0xd0a040, 0.28, L - 1.2, 0.28, 0, -L / 2, 0);
+    part(swing, 'ball', 0xe0b850, 2.8, 2.8, 2.8, 0, -L, 0, glow(0x553a10));
+    for (const s of [1, -1]) clockFace(swing, 1.0, 0, -L, s * 1.2, s > 0 ? 0 : Math.PI, [n + 1, n * 2 + 3]);
+    shaftGears.add(root);
+    pendulums.push({ swing, z, L, max: Math.asin(6.5 / L), phi: n * Math.PI / 2, cool: 0, dir: 0 });
+  }
+  const pendAngle = (p, t) => p.max * Math.sin(2 * Math.PI * t / PEND_PERIOD + p.phi);
   // grass and carpets are in the floor colours; everything above is still, so merge it
   bake(g);
 
@@ -587,11 +606,34 @@ export function buildMansion(scene) {
     look: { fog: 0xe9d2f2, near: 36, far: 100, sky: false, hemi: 1.9, sun: 1.5, dusk: false, hemiSky: 0xfff0f8, hemiGround: 0x9a78b0 },
     // the courtyard is open to a daytime sky like the town's; everywhere else is indoors
     areaLooks: { shaft: { fog: 0xcfb48a, near: 30, far: 90, sky: false, hemi: 1.6, sun: 1.2, dusk: false, hemiSky: 0xffe2b0, hemiGround: 0x6a4a30 }, courtyard: { fog: 0xc3d6cf, near: 32, far: 85, sky: true, hemi: 1.75, sun: 2.3, dusk: false, hemiSky: 0xcfe0ff, hemiGround: 0x6a5232 } },
-    animate: (t, dt, focus) => { for (const s of spinners) s.spin.rotation.z = t * s.rate; water.offset.set(Math.sin(t * 0.5) * 0.15, t * 0.08 % 1); },
+    animate: (t, dt, focus) => { const now = Date.now() / 1000; for (const p of pendulums) p.swing.rotation.z = pendAngle(p, now); for (const s of spinners) s.spin.rotation.z = t * s.rate; water.offset.set(Math.sin(t * 0.5) * 0.15, t * 0.08 % 1); },
     cull: (focus, range) => cullBlocks(blocks, focus, range),
     revealText: 'The clocks in the mansion have started ticking…',
     // Phase 3 spins these: map.shaft.gears = [{ spin, rate }], and hangs pendulums from (46, pivotY, z) for z in pendulumZ
-    shaft: { gears: spinners, group: shaftGears, ceil: SHAFT_CEIL, pendulumZ: [22, 47, 60, 74], hallX: 46 },
+    shaft: { gears: spinners, group: shaftGears, ceil: SHAFT_CEIL, pendulumZ: [22, 47, 60, 74], hallX: 46, pendulums },
+    // a pendulum bob knocks the local player back (no damage, monsters walk through); true on a hit
+    hazard(player, dt) {
+      const now = Date.now() / 1000, px = player.pos.x, pz = player.pos.z;
+      let hit = false;
+      for (const p of pendulums) {
+        p.cool -= dt;
+        if (Math.abs(pz - p.z) > 6) continue;
+        const w = 2 * Math.PI * now / PEND_PERIOD + p.phi, th = p.max * Math.sin(w), c = Math.cos(w);
+        const sgn = c > 0 ? 1 : -1;
+        if (sgn !== p.dir) { if (p.dir && map.areaAt(px, pz) === 'shaft') sfx.tick(); p.dir = sgn; }   // a soft tick at each swing end
+        if (p.cool > 0 || player.prank?.fx === 'honey') continue;
+        const bx = 46 + p.L * Math.sin(th), by = SHAFT_CEIL - p.L * Math.cos(th);
+        const cy = Math.min(Math.max(by, player.pos.y + 0.4), player.pos.y + 1.7);
+        const d = Math.hypot(px - bx, cy - by, pz - p.z);
+        if (d > BOB_R + 0.45) continue;
+        p.cool = 0.8;
+        const dirX = Math.abs(c) < 0.25 ? (px >= bx ? 1 : -1) : sgn;   // near the end of its swing, shove away from the bob instead
+        player.knock = { x: dirX * 20, z: 0, glide: false };
+        player.vy = 5;
+        hit = true;
+      }
+      return hit;
+    },
     reveal() {
       let any = false;
       for (const g of gates) if (g.sealed) {

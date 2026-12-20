@@ -359,6 +359,7 @@ function step(dt) {
   const reloadProgress = game.reloading > 0 ? 1 - game.reloading / game.reloadTotal : 0;
   player.update(dt, active ? keys : {}, map, active && mouse.aim, reloadProgress);
   if (player.down) { player.hp = 0; player.sleep(dt); }
+  if (!player.down && map.hazard?.(player, dt)) { player.shake = Math.max(player.shake || 0, 0.5); sfx.bong(); }
 
   game.flowTimer -= dt;
   game.ability.update(dt);

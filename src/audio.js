@@ -93,6 +93,8 @@ export const sfx = {
   buy: () => [523, 659, 784].forEach((f, i) => tone(f, 0.15, 'triangle', 0.3, 0, i * 0.08)),
   no: () => tone(150, 0.18, 'sawtooth', 0.2),
   reload: () => { tone(220, 0.05, 'square', 0.2); tone(330, 0.05, 'square', 0.2, 0, 0.12); },
+  bong: () => { tone(110, 0.9, 'sine', 0.6, -30); tone(165, 0.7, 'triangle', 0.25, -40); tone(55, 1.0, 'sine', 0.4); },
+  tick: () => tone(900, 0.04, 'triangle', 0.07, -300),
   hurt: () => tone(330, 0.2, 'sine', 0.5, -200),
   wave: () => [392, 523, 659, 784].forEach((f, i) => tone(f, 0.3, 'triangle', 0.3, 0, i * 0.14)),
   sleepy: () => [523, 440, 349, 262].forEach((f, i) => tone(f, 0.5, 'sine', 0.3, 0, i * 0.3)),
