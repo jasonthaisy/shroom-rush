@@ -114,6 +114,7 @@ export function createCoop(game, hooks) {
         const mon = d.id && game.monsters.list.find(x => x.id === d.id);
         if (d.t === 'hit' && mon) {
           if (d.stun) mon.stun = d.stun;
+          if (d.push) game.pushMonster(mon, d.push[0], d.push[1], 0);   // a guest's wind-up shot: the host moves it
           game.credit = id;
           game.hitMonster(mon, d.dmg, d.cap, true, d.drill ? { drill: true } : d.gun ? {} : undefined, true);
           game.credit = null;
@@ -199,7 +200,7 @@ export function createCoop(game, hooks) {
     if (d.t === 'shot') drawShot(d);
     if (d.t === 'prank') hooks.prank(d.fx, d.from, d.dir);
     if (d.t === 'gate') { const g = game.map.gates[d.i]; if (!g.open) game.map.openGate(g); }
-    if (d.t === 'reveal' && game.map.reveal()) game.ui.message('The trees past the Old Mill are parting…', 5);
+    if (d.t === 'reveal' && game.map.reveal()) game.ui.message(game.map.revealText || 'The trees past the Old Mill are parting…', 5);
     if (d.t === 'hurt') hooks.hurt(d.dmg, d.chill, d.push && new THREE.Vector3(d.push[0], 0, d.push[1]), d.steal, d.fx);
     if (d.t === 'kill') hooks.killReward(d.coins, d.at);
     if (d.t === 'revive') hooks.revive();
@@ -256,7 +257,7 @@ export function createCoop(game, hooks) {
   // hit claims from a guest's own shots and abilities
   // a guest shot one of the host's shootable shots (not the tracer message, which is t:'shot')
   c.claimShot = id => link.send({ t: 'shothit', id });
-  c.claim = (m, dmg, cap, gun) => link.send({ t: 'hit', id: m.id, dmg: round(dmg), cap, stun: m.stun > (m.netStun || 0) ? m.stun : 0, gun: !!gun, drill: !!gun?.drill });
+  c.claim = (m, dmg, cap, gun, push) => link.send({ t: 'hit', id: m.id, dmg: round(dmg), cap, stun: m.stun > (m.netStun || 0) ? m.stun : 0, gun: !!gun, drill: !!gun?.drill, ...(push && { push: [round(push[0]), round(push[1])] }) });
   // held items: the host hands a pickup to a guest; effects are shown on every screen
   c.giveItem = (id, kind) => link.send(id, { t: 'item', kind });
   c.itemFx = d => {

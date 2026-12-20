@@ -140,5 +140,7 @@ export const sfx = {
   rattle: () => { for (let i = 0; i < 7; i++) tone(180 + (i % 2) * 90, 0.04, 'square', 0.2, 0, i * 0.055); },
   spring: () => { tone(260, 0.35, 'sine', 0.35, 700); tone(520, 0.3, 'triangle', 0.2, -260, 0.12); },
   clink: () => { [2400, 3100, 2700].forEach((f, i) => tone(f, 0.12, 'triangle', 0.16, -300, i * 0.045)); tone(700, 0.1, 'sine', 0.2, -300); },
+  ratchet: p => tone(600 + p * 1400, 0.025, 'square', 0.12),   // a wind-up click, higher as the spring tightens
+  cork: (c = 1) => { tone(700 - c * 400, 0.09, 'sine', 0.3 + c * 0.3, -450); tone(1500, 0.04, 'square', 0.12 + c * 0.1, -900); tone(160 - c * 70, 0.18, 'sine', 0.15 + c * 0.4, -60, 0.02); },
   boom: () => { tone(90, 0.4, 'sawtooth', 0.5, -50); tone(60, 0.5, 'sine', 0.6, -20); },
 };

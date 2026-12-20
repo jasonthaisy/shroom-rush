@@ -10,6 +10,8 @@ export const PRANKS = {
   bubble: { dur: 3, verb: 'bubbled', icon: '🫧', color: '#a8e4ff', sound: 'bubble', shake: 0.1 },
   zap: { dur: 0.8, verb: 'zapped', icon: '⚡', color: '#fff27a', sound: 'zap', shake: 0.5 },
   shove: { dur: 0.4, knock: 14, sound: 'thump', shake: 0.6 },
+  // scaled: the shot's direction is as long as its wind (0..1), and knock and hop shrink with it
+  cork: { dur: 0.5, knock: 20, hop: 4, verb: 'corked', icon: '🍾', color: '#e0a060', sound: 'cork', shake: 0.5, scaled: true },
   launch: { dur: 1.6, knock: 26, hop: 12, glide: true, sound: 'boom', shake: 1 },
 };
 export const IMMUNE = 5;

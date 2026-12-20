@@ -15,6 +15,8 @@ Object.assign(GUNS, {
   drill: { name: 'Drill Popper', dmg: 130, rate: 0.22, mag: 24, reserve: 144, reload: 2, spread: 0.006, kick: 0.012, auto: true, pierce: 5, drill: true, color: 0xff8850, sound: 360 },
   comet: { name: 'Comet Launcher', prank: 'launch', dmg: 520, rate: 0.9, mag: 4, reserve: 32, reload: 2.6, spread: 0.004, kick: 0.05, auto: false, splash: 5, color: 0xff70d0, sound: 130 },
 });
+// Funhouse only (no chest has it): hold to wind, release to fire. charge 0..1 sets damage, pierce and knockback.
+GUNS.popper = { name: 'Wind-Up Popper', prank: 'cork', dmg: 150, rate: 0.35, mag: 6, reserve: 48, reload: 2.4, spread: 0.004, kick: 0.04, auto: false, windup: 1.2, maxDmg: 900, maxPierce: 6, push: 4, color: 0xe0a060, sound: 200 };
 export const newGun = id => ({ id, ...GUNS[id], clip: GUNS[id].mag, ammo: GUNS[id].reserve });
 
 // distance along a ray to a sphere, or Infinity
@@ -33,7 +35,7 @@ function wallDistance(map, o, d, max) {
 }
 
 // Shots follow the crosshair, starting level with the player so nothing behind them is hit.
-export function fire(game, gun) {
+export function fire(game, gun, charge = 0) {
   const { camera, map, player, monsters, fx } = game;
   const base = player.lookDir();
   const skip = camera.position.distanceTo(player.pos.clone().setY(player.pos.y + 1.6));
@@ -41,6 +43,9 @@ export function fire(game, gun) {
   const muzzle = player.hero.hand.getWorldPosition(new THREE.Vector3()).addScaledVector(base, 0.6);
   const spread = gun.spread * (1 - player.aim * 0.6) * (player.moving ? 1.4 : 1);
   const coop = game.coop, mates = gun.prank && coop?.on() && coop.grief && !coop.lobby ? [...coop.mates.values()].filter(x => !x.down) : [];
+  const wound = gun.windup ? charge : 0;   // wind-up guns: damage, pierce and knockback all grow with the wind
+  const dmg = gun.windup ? gun.dmg + (gun.maxDmg - gun.dmg) * charge : gun.dmg;
+  const reach = gun.windup ? 1 + Math.round((gun.maxPierce - 1) * charge) : gun.pierce || 1;
   const pranked = new Set();
   const prank = (m, dir) => { if (!pranked.has(m)) { pranked.add(m); coop.prank(m.id, gun.prank, dir); } };
 
@@ -61,12 +66,12 @@ export function fire(game, gun) {
       if (t < wall) hits.push({ m, t, mate: true });
     }
     hits.sort((a, b) => a.t - b.t);
-    const taken = hits.slice(0, gun.pierce || 1);
-    const end = origin.clone().addScaledVector(d, taken.length === (gun.pierce || 1) ? taken.at(-1).t : wall);
+    const taken = hits.slice(0, reach);
+    const end = origin.clone().addScaledVector(d, taken.length === reach ? taken.at(-1).t : wall);
     fx.tracer(muzzle, end, gun.color);
     // monster shots that can be shot (homing planes and the like): anything the ray passes within 0.5 of
-    const reach = origin.distanceTo(end);
-    for (const s of monsters.shootables()) if (raySphere(origin, d, s.mesh.position, 0.5) <= reach) game.shotHit(s);
+    const range = origin.distanceTo(end);
+    for (const s of monsters.shootables()) if (raySphere(origin, d, s.mesh.position, 0.5) <= range) game.shotHit(s);
     if (gun.splash) {
       fx.burst(end, [0x8fe4ff, 0xffffff, 0xc8a0ff], 26, 6, 0.3);
       for (const m of mates) {
@@ -80,7 +85,15 @@ export function fire(game, gun) {
         game.hitMonster(m, gun.dmg * (1 - Math.max(0, dist) / gun.splash * 0.5), false, false, gun);
       }
     } else {
-      for (const h of taken) { if (h.mate) prank(h.m, base); else game.hitMonster(h.m, gun.dmg * (h.cap ? 1.6 : 1), h.cap, false, gun, false, true); }
+      // the teammate is shoved as far as a monster would be: the direction is flat and as long as the wind
+      const flat = new THREE.Vector3(d.x, 0, d.z).normalize().multiplyScalar(charge);
+      for (const h of taken) {
+        if (h.mate) prank(h.m, gun.windup ? flat : base);
+        else {
+          if (wound > 0.05) game.pushMonster(h.m, d.x * gun.push * wound, d.z * gun.push * wound, 0.4 * wound);
+          game.hitMonster(h.m, dmg * (h.cap ? 1.6 : 1), h.cap, false, gun, false, true);
+        }
+      }
       // lightning jumps on to the nearest neighbours
       if (gun.chain && taken.length && !taken[0].mate) {
         const zapped = new Set([taken[0].m]);
@@ -99,5 +112,5 @@ export function fire(game, gun) {
   }
   fx.flash(muzzle, gun.color);
   player.kick(Math.min(1, 0.3 + gun.kick * 14));
-  sfx.shot(gun.sound);
+  if (gun.windup) sfx.cork(charge); else sfx.shot(gun.sound);
 }

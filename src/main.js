@@ -135,7 +135,7 @@ function newGame() {
   game.player = createPlayer(scene, camera, ui.hero);
   game.monsters = createMonsters(scene, game.map, fx);
   game.waves = createWaves(game);
-  Object.assign(game, { coins: 500, guns: [], slot: 0, reloading: 0, cooldown: 0, power: { double: 0, instant: 0 }, drops: [], poofs: 0, devRun: false, prompt: '', flowTimer: 0, area: game.map.firstArea || 'square' });
+  Object.assign(game, { coins: 500, guns: [], slot: 0, reloading: 0, cooldown: 0, wind: 0, windLock: false, windClick: 0, power: { double: 0, instant: 0 }, drops: [], poofs: 0, devRun: false, prompt: '', flowTimer: 0, area: game.map.firstArea || 'square' });
   game.ability?.clear();
   coop?.mates.forEach(x => x.model = (x.model && (x.model.anim.stop(), scene.remove(x.model.hero.root)), null));
   game.ability = createAbility(game, ui.hero);
@@ -163,6 +163,7 @@ function setState(state) {
   document.getElementById('sound').classList.add('hidden');
   for (const k in keys) keys[k] = false;
   mouse.fire = mouse.aim = mouse.clicked = false;
+  game.wind = 0;
   if (state !== 'playing') {
     if (document.pointerLockElement) document.exitPointerLock();
     if (state === 'paused' || state === 'menu') suspendAudio();
@@ -204,7 +205,8 @@ game.hitMonster = (m, dmg, cap, quiet, gun, claimed, bullet) => {
   const pay = !m.fake && scale > 0;   // hit coins: not for clones or for a glare that did nothing
   if (coop.guest()) {
     if (!quiet) { ui.hit(cap); sfx.hit(); if (pay) earn(10); fx.number(m.headPos(), Math.round(dmg), cap); }
-    coop.claim(m, game.power.instant > 0 && !m.boss ? 1e9 : dmg, cap, gun);
+    coop.claim(m, game.power.instant > 0 && !m.boss ? 1e9 : dmg, cap, gun, m.netPush);
+    m.netPush = null;
     return;
   }
   m.by = game.credit || null;
@@ -279,18 +281,21 @@ function give(id) {
   if (game.guns.length < 2) { game.guns.push(gun); game.slot = game.guns.length - 1; }
   else game.guns[game.slot] = gun;
   game.reloading = 0;
+  game.wind = 0;
   game.player.equip(id);
 }
 function swap(slot) {
   if (slot === game.slot || !game.guns[slot]) return;
   game.slot = slot;
   game.reloading = 0;
+  game.wind = 0;
   game.cooldown = 0.3;
   game.player.equip(game.guns[slot].id);
 }
 function reload() {
   const g = game.guns[game.slot];
   if (game.reloading > 0 || g.clip >= g.mag || g.ammo <= 0) return;
+  game.wind = 0;
   game.reloading = game.reloadTotal = g.reload * (game.player.info.reload || 1) * (game.player.perks.quick ? 0.6 : 1);
   sfx.reload();
 }
@@ -384,15 +389,37 @@ function step(dt) {
       gun.ammo -= n;
     }
   }
+  const shoot = charge => {
+    gun.clip--;
+    game.cooldown += gun.rate;
+    player.hero.root.updateMatrixWorld(true);
+    fire(game, gun, charge);
+    player.pitch = Math.min(1, player.pitch + gun.kick * (1 - player.aim * 0.5));
+  };
+  if (gun.windup) {
+    // wind-up guns: hold to wind, release to fire, or it fires itself at full wind (then let go before winding again)
+    if (!mouse.fire) game.windLock = false;
+    const ready = active && game.reloading <= 0 && !player.sprint;
+    if (!ready) game.wind = 0;   // sprinting, reloading or going down lets the spring go
+    else if (mouse.fire && !game.windLock && game.cooldown <= 0) {
+      if (gun.clip > 0) {
+        game.wind = Math.min(gun.windup, game.wind + dt);
+        game.windClick -= dt;
+        if (game.windClick <= 0) { sfx.ratchet(game.wind / gun.windup); game.windClick = 0.13 - 0.08 * game.wind / gun.windup; }
+        if (game.wind >= gun.windup) { shoot(1); game.wind = 0; game.windLock = true; }
+      } else if (gun.ammo > 0) reload();
+      else if (mouse.clicked) { sfx.no(); game.cooldown = 0.3; ui.message('Out of ammo', 1); }
+    } else if (game.wind > 0 && !mouse.fire) { shoot(game.wind / gun.windup); game.wind = 0; }
+    mouse.clicked = false;
+  } else game.wind = 0;
+  // the brass key turns while you wind
+  const key = player.gunMesh?.userData.key;
+  if (key) key.rotation.z += dt * (game.wind > 0 ? 6 + 10 * game.wind / (gun.windup || 1) : 0);
   const trigger = gun.auto ? mouse.fire : mouse.clicked;
-  if (trigger && active && game.cooldown <= 0 && game.reloading <= 0 && !player.sprint) {
+  if (!gun.windup && trigger && active && game.cooldown <= 0 && game.reloading <= 0 && !player.sprint) {
     mouse.clicked = false;
     if (gun.clip > 0) {
-      gun.clip--;
-      game.cooldown += gun.rate;
-      player.hero.root.updateMatrixWorld(true);
-      fire(game, gun);
-      player.pitch = Math.min(1, player.pitch + gun.kick * (1 - player.aim * 0.5));
+      shoot(0);
     } else if (gun.ammo > 0) reload();
     else { sfx.no(); game.cooldown = 0.3; ui.message('Out of ammo', 1); }
   }
@@ -407,7 +434,7 @@ function step(dt) {
       player.cheer();
       if (player.down) revive();
       coop.mates.forEach(x => coop.wake(x.id));
-      if (waves.wave >= 10 && map.reveal()) { ui.message('The trees past the Old Mill are parting…', 5); coop.event({ t: 'reveal' }); }
+      if (waves.wave >= 10 && map.reveal()) { ui.message(map.revealText || 'The trees past the Old Mill are parting…', 5); coop.event({ t: 'reveal' }); }
     }
     monsters.update(dt, players, (who, dmg, chill, push, steal, fx) => {
       if (who === player) return hurt(dmg, chill, push, steal, fx);
@@ -438,6 +465,14 @@ function step(dt) {
 }
 
 // shootable monster shots (homing planes and the like): the host applies it, a guest asks the host to
+// shove a monster along the ground (a wind-up shot); bosses and flyers stand firm. A guest only sends it: the host moves the monster.
+game.pushMonster = (m, dx, dz, stun = 0) => {
+  if (m.boss || m.airborne || m.fly) return;
+  if (stun) m.stun = Math.max(m.stun || 0, stun);
+  if (coop.guest()) { const q = m.netPush || (m.netPush = [0, 0]); q[0] += dx; q[1] += dz; return; }
+  const n = Math.ceil(Math.hypot(dx, dz) / 0.5);   // small steps so a shove can't skip through a wall
+  for (let i = 0; i < n; i++) { m.pos.x += dx / n; m.pos.z += dz / n; game.map.collide(m.pos, Math.min(m.r, 0.9)); }
+};
 game.shotHit = shot => { if (coop.guest()) coop.claimShot(shot.id); else game.monsters.onShotHit(shot); };
 
 game.hurt = (...args) => hurt(...args);   // for tests (window.game is only exposed with ?debug)
@@ -480,10 +515,10 @@ function prank(kind, from, dir) {
   player.immune = IMMUNE;
   player.prank = { fx: kind, t: P.dur, dur: P.dur };
   if (P.knock && dir) {
-    const n = Math.hypot(dir[0], dir[1]) || 1;
-    player.knock = { x: dir[0] / n * P.knock, z: dir[1] / n * P.knock, glide: !!P.glide };
+    const n = Math.hypot(dir[0], dir[1]) || 1, k = P.scaled ? Math.min(1, n) : 1;   // scaled: a short direction is a weak shot
+    player.knock = { x: dir[0] / n * P.knock * k, z: dir[1] / n * P.knock * k, glide: !!P.glide };
   }
-  if (P.hop) player.vy = P.hop;
+  if (P.hop) player.vy = P.hop * (P.scaled ? Math.min(1, Math.hypot(dir?.[0] || 0, dir?.[1] || 0)) : 1);
   if (kind === 'chill') player.chill = Math.max(player.chill || 0, P.dur);
   player.shake = Math.max(player.shake || 0, P.shake);
   sfx[P.sound]();

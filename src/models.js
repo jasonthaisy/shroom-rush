@@ -62,6 +62,17 @@ export function makeGun(id) {
   if (id === 'honey') { box(0x8a5a20, 0.2, 0.22, 0.4, 0, 0.02); part(g, 'ball', 0xffc030, 0.34, 0.34, 0.34, 0, 0.22, 0, { emissive: 0x885500 }); tube(wood, 0.22, 0.34, 0.03, 0.36); box(dark, 0.1, 0.2, 0.1, -0.15, -0.05); }
   if (id === 'spark') { box(dark, 0.14, 0.18, 0.4, 0, 0.06); for (let k = 0; k < 4; k++) tube(0x80d0ff, 0.18 - k * 0.02, 0.05, 0.05, 0.32 + k * 0.1); tube(iron, 0.05, 0.5, 0.05, 0.5); box(wood, 0.1, 0.2, 0.1, -0.14, -0.04); }
   if (id === 'drill') { box(0xc85a30, 0.18, 0.2, 0.44, 0, 0.06); part(g, 'cone', 0xc8ccd4, 0.22, 0.42, 0.22, 0, 0.03, 0.5).rotation.x = Math.PI / 2; box(dark, 0.09, 0.24, 0.12, -0.16, 0); }
+  if (id === 'popper') {
+    box(wood, 0.1, 0.2, 0.12, -0.1, -0.04);                       // grip
+    tube(0xc8964a, 0.16, 0.5, 0.05, 0.28);                        // brass barrel
+    tube(0xe8c070, 0.2, 0.05, 0.05, 0.5);                         // rim
+    part(g, 'ball', 0xd04030, 0.15, 0.15, 0.15, 0, 0.05, 0.54);   // red cork
+    box(0x8a6030, 0.16, 0.16, 0.2, 0.05, 0.02);                   // spring box
+    const key = group(g, 0, 0.05, -0.1);                          // wind-up key: spins while winding
+    part(key, 'box', 0xf0c850, 0.22, 0.05, 0.03);
+    for (const x of [-0.11, 0.11]) part(key, 'ball', 0xf0c850, 0.07, 0.07, 0.04, x, 0, 0);
+    g.userData.key = key;
+  }
   if (id === 'comet') { tube(0x5a3a80, 0.3, 0.9, 0.08, 0.2); tube(0xff70d0, 0.34, 0.08, 0.08, 0.64); tube(0xffd83d, 0.34, 0.08, 0.08, -0.2); box(dark, 0.1, 0.22, 0.12, -0.14, 0.06); }
   return g;
 }

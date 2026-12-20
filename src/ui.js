@@ -67,6 +67,9 @@ export function createUI() {
       text('perks', Object.keys(p.perks).map(k => ({ hearty: 'Hearty', quick: 'Nimble', swift: 'Breeze' })[k]).join(' · '));
       text('gunname', gun.name);
       text('ammo', g.reloading > 0 ? 'reloading…' : `${gun.clip} / ${gun.ammo}`);
+      const meter = $('windmeter'), wound = gun.windup && g.wind > 0;   // wind-up guns: a brass ring fills while winding
+      meter.classList.toggle('hidden', !wound);
+      if (wound) { meter.style.setProperty('--w', `${g.wind / gun.windup * 360}deg`); meter.classList.toggle('full', g.wind >= gun.windup * 0.98); }
       text('slot2', other ? `[${2 - g.slot}] ${other.name}` : '');
       text('prompt', g.prompt || (p.chill > 0 ? 'Slowed!' : ''));
       const ab = g.ability;
