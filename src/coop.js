@@ -5,11 +5,13 @@ import { makeHero, createHeroAnimator } from './characters.js';
 import { heroInfo } from './classes.js';
 import { makeGun, label, part } from './models.js';
 import { snowWallMesh } from './grumpy.js';
+import { lookMesh } from './funhouse.js';
 import { TYPES } from './monsters.js';
 import { sfx } from './audio.js';
 
 const MAX_PLAYERS = 4, RATE = 1 / 15;
 const round = v => Math.round(v * 100) / 100;
+const heading = v => { const n = v.length() || 1; return [round(v.x / n), round(v.y / n), round(v.z / n)]; };
 
 export function createCoop(game, hooks) {
   const c = { role: null, code: '', mates: new Map(), lobby: false, grief: false };
@@ -145,7 +147,8 @@ export function createCoop(game, hooks) {
       wave: w.wave, active: w.active, rest: round(w.rest), left: w.left(),
       players: [['host', me()], ...[...c.mates].map(([id, m]) => [id, { hero: m.hero, x: m.want.x, y: m.want.y, z: m.want.z, yaw: m.yaw, pitch: m.pitch, down: m.down, gun: m.gun, lure: null, item: m.item || null, fx: m.fx }])],
       boards: game.map.spawns.map(s => s.boards),
-      shots: game.monsters.shots.map(s => [round(s.mesh.position.x), round(s.mesh.position.y), round(s.mesh.position.z), s.grav ? 1 : 0, s.id, s.shootable ? 1 : 0]),
+      // [x, y, z, look, id, shootable, heading]: heading (unit vector) only for shots that point somewhere (planes, pecks)
+      shots: game.monsters.shots.map(s => [round(s.mesh.position.x), round(s.mesh.position.y), round(s.mesh.position.z), s.look, s.id, s.shootable ? 1 : 0, s.look === 'plane' || s.look === 'peck' ? heading(s.v) : 0]),
       rings: game.monsters.rings.filter(r => r.parent).map(r => [round(r.position.x), round(r.position.z), r.userData.radius, round(r.position.y)]),
       walls: game.monsters.walls.map(w => [w.mesh.position.x, w.mesh.position.z, w.mesh.rotation.y, w.mesh.position.y]),
       drops: game.drops.map(d => [d.type, round(d.mesh.position.x), round(d.mesh.position.z), round(d.mesh.position.y)]),
@@ -218,8 +221,13 @@ export function createCoop(game, hooks) {
     };
     // shootable shots are also kept as targets, so this guest's bullets can claim them
     game.monsters.ghostShots.length = 0;
-    for (const [x, y, z, snow, id, shootable] of shots) {
-      add(shootable ? 0xfff2d0 : snow ? 0xf4fbff : 0x3a7a30, x, y, z, 0.45, 0.45, 0.45);
+    for (const [x, y, z, look, id, shootable, dir] of shots) {
+      const mesh = lookMesh(look);
+      mesh.position.set(x, y, z);
+      if (dir) mesh.lookAt(x + dir[0], y + dir[1], z + dir[2]);
+      mesh.traverse(o => { o.castShadow = false; });
+      game.scene.add(mesh);
+      ghosts.push(mesh);
       if (shootable) game.monsters.ghostShots.push({ id, shootable: true, mesh: { position: new THREE.Vector3(x, y, z) } });
     }
     // everything on the ground sits at the floor height the host sent (y), not at 0

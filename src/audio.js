@@ -121,6 +121,11 @@ export const sfx = {
       gap = Math.max(0.045, gap * 0.82);
     }
   },
+  whirr: () => {       // 0.8 s: a clockwork spring winding up, clicks speeding up under a rising whine
+    tone(200, 0.8, 'sawtooth', 0.14, 900);
+    let t = 0, gap = 0.12;
+    while (t < 0.78) { tone(1800, 0.02, 'square', 0.14, 0, t); t += gap; gap = Math.max(0.025, gap * 0.8); }
+  },
   swapCue: () => {     // about 1.5 s: glassy shimmer climbing upward
     [[900, 1700], [1350, 2100], [1800, 2400]].forEach(([f, s], i) => tone(f, 1.5, 'sine', 0.1, s, i * 0.12));
     for (let i = 0; i < 9; i++) tone(1100 + i * 260, 0.22, 'triangle', 0.13, 0, i * 0.16);

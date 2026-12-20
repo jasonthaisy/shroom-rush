@@ -4,7 +4,7 @@ import { N, toCell, cellMid } from './map.js';
 import { sfx } from './audio.js';
 import { animateMonster, farewell } from './animate.js';
 import { addGrumpTypes, grumpyTrick, snowWallMesh } from './grumpy.js';
-import { FUNHOUSE_KINDS, funhouseTrick, funhouseScale, funhouseHurt, crackOpen } from './funhouse.js';
+import { FUNHOUSE_KINDS, funhouseTrick, funhouseScale, funhouseHurt, crackOpen, funhouseWorld, hideArena, lookMesh } from './funhouse.js';
 
 export const TYPES = {
   puffcap: { hp: 70, speed: 2.4, dmg: 14, r: 0.6, head: [1.0, 0.55], body: [0.4, 0.45], color: 0xa98ad8, coins: 60 },
@@ -31,6 +31,7 @@ export const TYPES = {
   piejester: { hp: 110, speed: 2.4, dmg: 12, r: 0.5, head: [1.05, 0.4], body: [0.48, 0.48], color: 0xfff0e0, coins: 80 },
   jackbox: { hp: 150, speed: 2.2, dmg: 20, r: 0.55, head: [0.95, 0.4], body: [0.45, 0.5], color: 0x8a4fd0, coins: 90 },
   tintock: { hp: 260, speed: 1.6, dmg: 28, r: 0.65, head: [1.0, 0.45], body: [0.45, 0.45], color: 0x2f5fc0, coins: 100 },
+  ticktock: { hp: 1900, speed: 2.0, dmg: 35, r: 1.5, head: [2.4, 1.15], body: [0.95, 1.0], color: 0x8a5230, coins: 500, boss: true },
   king: { hp: 1800, speed: 2.0, dmg: 35, r: 1.7, head: [3.1, 1.6], body: [1.2, 1.4], color: 0xd9a62e, coins: 500, boss: true },
   kingslime: { hp: 2900, speed: 2.1, dmg: 40, r: 1.8, head: [2.8, 1.55], body: [1.35, 1.75], color: 0x5fd8a0, coins: 900, boss: true },
 };
@@ -52,6 +53,7 @@ export function damageScale(m, shooterPos) {
 const MAX_SUMMONED = 4;   // King Slime's summoned slimes alive at once
 
 export function createMonsters(scene, map, fx) {
+  funhouseWorld(map);
   const list = [];
   const rings = [];
   let nextId = 0;
@@ -60,11 +62,9 @@ export function createMonsters(scene, map, fx) {
   const puddles = [];   // sticky slime left by the king
   const ghostShots = [];   // a guest's copies of the host's shootable shots: { id, mesh: { position } }
   let nextShotId = 0;
-  const snowGeo = new THREE.IcosahedronGeometry(0.26, 1), puddleGeo = new THREE.CircleGeometry(1, 20);
-  const thornMat = new THREE.MeshLambertMaterial({ color: 0x3a7a30, emissive: 0x224411 });
+  const puddleGeo = new THREE.CircleGeometry(1, 20);
   const sporeMat = new THREE.MeshLambertMaterial({ color: 0x9a5ac8, emissive: 0x331155, transparent: true, opacity: 0.6, depthWrite: false });
   const bombMat = new THREE.MeshLambertMaterial({ color: 0xff7030, emissive: 0x882200, transparent: true, opacity: 0.7, depthWrite: false });
-  const snowMat = new THREE.MeshLambertMaterial({ color: 0xf4fbff, emissive: 0x335566 });
   const puddleMat = new THREE.MeshLambertMaterial({ color: 0x4fc488, emissive: 0x114422, transparent: true, opacity: 0.75, depthWrite: false });
 
   // Every monster shot goes through here so it gets a stable id. A shot may also carry:
@@ -74,6 +74,7 @@ export function createMonsters(scene, map, fx) {
   //   push              Vector3 shove on hit
   function addShot(shot) {
     shot.id = ++nextShotId;
+    shot.look ||= shot.grav ? 'snow' : 'thorn';   // how a guest draws it: see lookMesh in funhouse.js
     shots.push(shot);
     return shot;
   }
@@ -141,14 +142,14 @@ export function createMonsters(scene, map, fx) {
   }
 
   function throwSnow(m, player) {
-    const mesh = new THREE.Mesh(snowGeo, snowMat);
+    const mesh = lookMesh('snow');
     const startY = map.heightAt(m.pos.x, m.pos.z) + 1.1;
     mesh.position.set(m.pos.x, startY, m.pos.z);
     scene.add(mesh);
     const time = Math.max(0.55, Math.hypot(player.pos.x - m.pos.x, player.pos.z - m.pos.z) / 11);
     const v = new THREE.Vector3((player.pos.x - m.pos.x) / time, 0, (player.pos.z - m.pos.z) / time);
     v.y = (player.pos.y + 1 - startY) / time + 6 * time;
-    addShot({ mesh, v, dmg: m.dmg, life: 3, grav: 12, chill: 1.8 });
+    addShot({ mesh, v, dmg: m.dmg, life: 3, grav: 12, chill: 1.8, look: 'snow' });
   }
 
   // King Slime's Royal Splash: crouch, leap to where you stood, leave sticky puddles
@@ -247,11 +248,10 @@ export function createMonsters(scene, map, fx) {
   const tools = {
     list, fx, clearLine, map, scene, addShot,
     thorn(at, angle, dmg) {
-      const mesh = new THREE.Mesh(snowGeo, thornMat);
+      const mesh = lookMesh('thorn');
       mesh.position.set(at.x, map.heightAt(at.x, at.z) + 0.8, at.z);
-      mesh.scale.setScalar(0.7);
       scene.add(mesh);
-      addShot({ mesh, v: new THREE.Vector3(Math.sin(angle) * 9, 0, Math.cos(angle) * 9), dmg, life: 1.4, grav: 0, chill: 0 });
+      addShot({ mesh, v: new THREE.Vector3(Math.sin(angle) * 9, 0, Math.cos(angle) * 9), dmg, life: 1.4, grav: 0, chill: 0, look: 'thorn' });
     },
     snowWall(at, dir) {
       const wall = snowWallMesh(at, dir);
@@ -464,6 +464,7 @@ export function createMonsters(scene, map, fx) {
     // defeated mid-leap: settle on the landing spot so nothing ends up out of reach
     if (m.airborne) m.pos.copy(m.to);
     const at = m.bodyPos();
+    hideArena(m);
     if (!crackOpen(fx, m, at)) sfx.poof();
     if (m.ring) scene.remove(m.ring);
     list.splice(list.indexOf(m), 1);
@@ -488,6 +489,7 @@ export function createMonsters(scene, map, fx) {
   // a guest's copy is removed with the same goodbye, without splitting
   function vanish(m) {
     list.splice(list.indexOf(m), 1);
+    hideArena(m);
     if (!crackOpen(fx, m, m.bodyPos())) sfx.poof();
     farewell(fx, m, m.bodyPos(), 0.6);
   }

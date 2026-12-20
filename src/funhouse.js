@@ -10,6 +10,9 @@
 //   flutterbook   walk <-> throw (0.25 s after each paper plane); hovers 6-10 away (negative speed backs off)
 //   piejester     walk; stands off and lobs pies (shot carries fx 'splat'); state stays 'walk', throw squash only
 //   jackbox       shut (x0.5 damage) -> rattle 0.4 s -> lunge 5 units in 0.3 s -> open 3 s (full damage) -> shut
+//   ticktock      boss: walk -> sweep (2.4 s) | chime (3.6 s) | cuckoo (1.5 s) -> walk, one move per ~5 s; grumpy adds
+//                 a second hand and 'rewindcue' (1.6 s) every 14 s. stateT counts down; guests rebuild hands and rings
+//                 from state + stateT alone (see tickHands / tickRings) and play every sound from the state change
 //   matryoshka*   plain walkers; the splitting lives in monsters.js (SPLITS / SPLIT_COUNT) and crackOpen below
 import * as THREE from '../vendor/three.module.js';
 import { sfx } from './audio.js';
@@ -17,7 +20,46 @@ import { DOLL_PAINT } from './funhouse-models.js';
 import { part } from './models.js';
 
 // kinds that need funhouseTrick each frame
-export const FUNHOUSE_KINDS = new Set(['clockmouse', 'clownsnuffle', 'gumball', 'flutterbook', 'piejester', 'jackbox']);
+export const FUNHOUSE_KINDS = new Set(['clockmouse', 'clownsnuffle', 'gumball', 'flutterbook', 'piejester', 'jackbox', 'ticktock']);
+
+// the funhouse needs the map for wall checks on guests too (monsters.js hands it over)
+let world = null;
+export const funhouseWorld = map => { world = map; };
+
+// ---------- shot looks ----------
+// Every monster shot has a `look` string; hosts build the mesh from it and guests draw the same one from the snapshot.
+const snowGeo = new THREE.IcosahedronGeometry(0.26, 1);
+const snowMat = new THREE.MeshLambertMaterial({ color: 0xf4fbff, emissive: 0x335566 });
+const thornMat = new THREE.MeshLambertMaterial({ color: 0x3a7a30, emissive: 0x224411 });
+const pieMats = { crust: 0xe0a860, cream: 0xfffaf0, cherry: 0xe83a48 };
+const beakGeo = new THREE.ConeGeometry(0.07, 0.3, 5);
+beakGeo.rotateX(Math.PI / 2);
+const peckGeo = new THREE.IcosahedronGeometry(0.17, 1);
+const peckMat = new THREE.MeshLambertMaterial({ color: 0xffd23c, emissive: 0x6a5000 });
+const beakMat = new THREE.MeshLambertMaterial({ color: 0xff8a3c, emissive: 0x552200 });
+
+// 'snow' | 'thorn' | 'gumball0'..'gumball5' | 'plane' | 'pie' | 'peck'. Planes and pecks point along +z: lookAt them.
+export function lookMesh(look = 'snow') {
+  if (look === 'thorn') { const t = new THREE.Mesh(snowGeo, thornMat); t.scale.setScalar(0.7); return t; }
+  if (look.startsWith('gumball')) return new THREE.Mesh(gumGeo, gumMats[(+look.slice(7) || 0) % gumMats.length]);
+  if (look === 'plane') return new THREE.Mesh(planeGeo, planeMat);
+  if (look === 'pie') {
+    const mesh = new THREE.Group();
+    part(mesh, 'cyl', pieMats.crust, 0.44, 0.14, 0.44, 0, 0, 0);
+    part(mesh, 'round', pieMats.cream, 0.4, 0.2, 0.4, 0, 0.12, 0, { flatShading: false });
+    part(mesh, 'round', pieMats.cherry, 0.1, 0.1, 0.1, 0, 0.24, 0, { flatShading: false });
+    return mesh;
+  }
+  if (look === 'peck') {
+    const mesh = new THREE.Group();
+    mesh.add(new THREE.Mesh(peckGeo, peckMat));
+    const beak = new THREE.Mesh(beakGeo, beakMat);
+    beak.position.z = 0.2;
+    mesh.add(beak);
+    return mesh;
+  }
+  return new THREE.Mesh(snowGeo, snowMat);
+}
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -91,6 +133,7 @@ export function funhouseTrick(m, dt, player, dist, onHit, w) {
   }
 
   if (m.kind === 'jackbox') return jackbox(m, dt, player, dist, w);
+  if (m.kind === 'ticktock') return ticktock(m, dt, player, dist, w);
   return 1;
 }
 
@@ -113,10 +156,10 @@ function spillGumballs(m, w) {
   const floor = w.map.heightAt(m.pos.x, m.pos.z), phase = Math.random() * Math.PI / 3;
   for (let i = 0; i < 6; i++) {
     const a = phase + i * Math.PI / 3, dx = Math.sin(a), dz = Math.cos(a);
-    const mesh = new THREE.Mesh(gumGeo, gumMats[i % gumMats.length]);
+    const mesh = lookMesh('gumball' + i % gumMats.length);
     mesh.position.set(m.pos.x + dx * (m.r + 0.2), floor + 0.3, m.pos.z + dz * (m.r + 0.2));
     w.scene.add(mesh);
-    w.addShot({ mesh, v: new THREE.Vector3(dx * 6, 0, dz * 6), dmg: 10, life: 2.5, grav: 0, chill: 0 });
+    w.addShot({ mesh, v: new THREE.Vector3(dx * 6, 0, dz * 6), dmg: 10, life: 2.5, grav: 0, chill: 0, look: 'gumball' + i % gumMats.length });
   }
 }
 
@@ -130,12 +173,12 @@ const planeMat = new THREE.MeshLambertMaterial({ color: 0xfff6e0, emissive: 0x44
 // One straight paper plane from `m` along the unit vector `dir`. Phase 5 passes extra shot fields
 // (homing, shootable, onShot, dmg, speed, life) through `extra`.
 export function paperPlane(w, m, dir, extra = {}) {
-  const mesh = new THREE.Mesh(planeGeo, planeMat);
+  const mesh = lookMesh('plane');
   mesh.position.set(m.pos.x + dir.x * 0.5, m.pos.y + 0.8 + dir.y * 0.5, m.pos.z + dir.z * 0.5);
   mesh.lookAt(mesh.position.clone().add(dir));
   w.scene.add(mesh);
   const { speed = PLANE.speed, ...rest } = extra;
-  return w.addShot({ mesh, v: dir.clone().multiplyScalar(speed), dmg: PLANE.dmg, life: 3, grav: 0, chill: 0, ...rest });
+  return w.addShot({ mesh, v: dir.clone().multiplyScalar(speed), dmg: PLANE.dmg, life: 3, grav: 0, chill: 0, look: 'plane', ...rest });
 }
 
 // Fires the flutterbook's volley at the player's chest. Phase 5: branch on m.grumpy here for the homing spread of 3
@@ -149,19 +192,257 @@ export function fireFlutter(m, player, w) {
 }
 
 // ---------- piejester ----------
-const pieMats = { crust: 0xe0a860, cream: 0xfffaf0, cherry: 0xe83a48 };
 function throwPie(m, player, w) {
-  const mesh = new THREE.Group();
-  part(mesh, 'cyl', pieMats.crust, 0.44, 0.14, 0.44, 0, 0, 0);
-  part(mesh, 'round', pieMats.cream, 0.4, 0.2, 0.4, 0, 0.12, 0, { flatShading: false });
-  part(mesh, 'round', pieMats.cherry, 0.1, 0.1, 0.1, 0, 0.24, 0, { flatShading: false });
+  const mesh = lookMesh('pie');
   const startY = w.map.heightAt(m.pos.x, m.pos.z) + 1.1;
   mesh.position.set(m.pos.x, startY, m.pos.z);
   w.scene.add(mesh);
   const time = Math.max(0.55, Math.hypot(player.pos.x - m.pos.x, player.pos.z - m.pos.z) / 11);
   const v = new THREE.Vector3((player.pos.x - m.pos.x) / time, 0, (player.pos.z - m.pos.z) / time);
   v.y = (player.pos.y + 1 - startY) / time + 6 * time;
-  w.addShot({ mesh, v, dmg: m.dmg, life: 3, grav: 12, chill: 0, fx: 'splat' });
+  w.addShot({ mesh, v, dmg: m.dmg, life: 3, grav: 12, chill: 0, fx: 'splat', look: 'pie' });
+}
+
+
+// ---------- Grandpa Tick-Tock ----------
+const TICK = {
+  every: 5, range: 18, minRest: 1.5,
+  wind: 0.8, turn: 1.6, grow: 0.15, reach: 7, shin: 0.35, handHit: 0.6, handWide: 0.25, feet: 0.6,
+  bong: 0.6, rings: 3, ringSpeed: 6, ringMax: 14, band: 0.5, ringDmg: 0.6,
+  cuckoo: 1.5, peckAt: 0.8, peckSpeed: 16, peckDmg: 0.6,
+  rewindEvery: 14, rewind: 1.6, rewindRange: 30,
+};
+// how long each state lasts (stateT counts down from this; guests work out elapsed time as total - stateT)
+const TICK_LEN = { sweep: TICK.wind + TICK.turn, chime: (TICK.rings - 1) * TICK.bong + TICK.ringMax / TICK.ringSpeed + 0.07, cuckoo: TICK.cuckoo, rewindcue: TICK.rewind };
+const TICK_MOVES = ['sweep', 'chime', 'cuckoo'];
+const tickStart = m => (m.id * 2.4) % (Math.PI * 2);   // where the sweep starts: fixed per boss so guests agree
+
+// How far a hand reaches along angle `a` before a wall (the bar is 0.5 wide, so three parallel lines are checked).
+export function handReach(map, pos, a) {
+  const sx = Math.sin(a), sz = Math.cos(a);
+  let best = TICK.reach;
+  for (const o of [-TICK.handWide - 0.05, 0, TICK.handWide + 0.05]) {   // a little wider than the bar
+    for (let d = 0.125; d <= TICK.reach + 0.125; d += 0.125) {
+      if (d - 0.325 >= best) break;
+      if (map.solidAt(pos.x + sx * d + sz * o, pos.z + sz * d - sx * o)) { best = Math.max(0, d - 0.325); break; }
+    }
+  }
+  return best;
+}
+
+// the hands at elapsed time `e` of a sweep: [{ a: world angle (0 = +z), len }]. Grumpy has a second hand turning the other way.
+export function tickHands(m, e) {
+  if (e < TICK.wind) return [];
+  const k = Math.min(1, (e - TICK.wind) / TICK.turn), grow = Math.min(1, (e - TICK.wind) / TICK.grow);
+  const a0 = tickStart(m), turn = k * Math.PI * 2;
+  const hands = [{ a: a0 + turn }];
+  if (m.grumpy) hands.push({ a: a0 + Math.PI - turn });
+  for (const h of hands) h.len = Math.min(TICK.reach * grow, world ? handReach(world, m.pos, h.a) : TICK.reach);
+  return hands;
+}
+
+// rings at elapsed time `e` of a chime: radii of the rings that are out (0 < r <= 14)
+export function tickRings(e) {
+  const out = [];
+  for (let i = 0; i < TICK.rings; i++) {
+    const r = (e - i * TICK.bong) * TICK.ringSpeed;
+    out.push(r > 0 && r <= TICK.ringMax ? r : 0);
+  }
+  return out;
+}
+
+// is there a wall between a and b? (a point ray, unlike clearLine's wide one)
+function seen(map, a, b) {
+  const d = Math.hypot(b.x - a.x, b.z - a.z);
+  for (let t = 0.5; t < d; t += 0.5) if (map.solidAt(a.x + (b.x - a.x) * t / d, a.z + (b.z - a.z) * t / d)) return false;
+  return true;
+}
+
+function ticktock(m, dt, player, dist, w) {
+  const t = m.tt ||= { last: '', rewind: TICK.rewindEvery, hit: new Map(), marks: [] };
+  const awake = w.awake || [player];
+  if (m.state === 'walk') {
+    m.special -= dt;
+    if (m.grumpy) t.rewind -= dt;
+    if (!m.stun) {
+      if (m.grumpy && t.rewind <= 0) {
+        const near = awake.filter(p => Math.hypot(p.pos.x - m.pos.x, p.pos.z - m.pos.z) < TICK.rewindRange);
+        if (near.length) {          // the cue sound is the only warning; remember where everyone stands
+          t.marks = near.map(p => [p, [Math.round(p.pos.x * 100) / 100, Math.round(p.pos.y * 100) / 100, Math.round(p.pos.z * 100) / 100]]);
+          m.state = 'rewindcue'; m.stateT = TICK_LEN.rewindcue;
+          return 0;
+        }
+      }
+      if (m.special <= 0 && dist < TICK.range) {
+        const options = TICK_MOVES.filter(s => s !== t.last);
+        t.last = m.state = options[Math.floor(Math.random() * options.length)];
+        m.stateT = TICK_LEN[m.state];
+        t.hit = new Map();
+        t.fired = false;
+        return 0;
+      }
+    }
+    return 1;
+  }
+  const total = TICK_LEN[m.state], before = total - m.stateT;
+  m.stateT -= dt;
+  const e = Math.min(total, total - m.stateT);
+  const floorY = w.map.heightAt(m.pos.x, m.pos.z);
+  if (m.state === 'sweep') sweepHits(m, t, before, e, awake, w, floorY);
+  else if (m.state === 'chime') chimeHits(m, t, e, awake, w, floorY);
+  else if (m.state === 'cuckoo' && !t.fired && e >= TICK.peckAt) {
+    t.fired = true;
+    const target = awake.length ? awake.reduce((a, b) => dist2(m, b) < dist2(m, a) ? b : a) : null;
+    if (target) peck(m, target, w);
+  }
+  if (m.stateT <= 0) {
+    if (m.state === 'rewindcue') {
+      for (const [p, at] of t.marks) if (!p.down && awake.includes(p)) w.hit(p, 0, 0, null, 0, { rewind: at });
+      t.marks = [];
+      t.rewind = TICK.rewindEvery;
+    }
+    m.state = 'walk';
+    m.special = Math.max(TICK.minRest, TICK.every - total);
+  }
+  return 0;
+}
+const dist2 = (m, p) => Math.hypot(p.pos.x - m.pos.x, p.pos.z - m.pos.z);
+
+// a player is on this boss's floor and standing, not mid-air
+const onFloor = (p, w, floorY) => Math.abs(w.map.heightAt(p.pos.x, p.pos.z) - floorY) < 1;
+
+// Each player is hit at most once per sweep, by whichever hand gets them first; the turn is sampled finely so a fast hand never skips someone.
+function sweepHits(m, t, e0, e1, awake, w, floorY) {
+  const lo = Math.max(TICK.wind, e0);
+  if (e1 <= lo) return;
+  const n = Math.max(1, Math.min(40, Math.ceil((e1 - lo) / TICK.turn * Math.PI * 2 * TICK.reach / 0.35)));
+  for (let k = 1; k <= n; k++) {
+    tickHands(m, lo + (e1 - lo) * k / n).forEach(h => {
+      const sx = Math.sin(h.a), sz = Math.cos(h.a);
+      for (const p of awake) {
+        if (t.hit.has(p)) continue;
+        if (!onFloor(p, w, floorY) || p.pos.y - w.map.heightAt(p.pos.x, p.pos.z) >= TICK.feet) continue;
+        const dx = p.pos.x - m.pos.x, dz = p.pos.z - m.pos.z;
+        const u = Math.max(0, Math.min(h.len, dx * sx + dz * sz));
+        if (Math.hypot(dx - sx * u, dz - sz * u) >= TICK.handHit) continue;
+        t.hit.set(p, 1);
+        w.hit(p, m.dmg);
+      }
+    });
+  }
+}
+
+// Each of the three rings hurts a grounded player on its edge once.
+function chimeHits(m, t, e, awake, w, floorY) {
+  tickRings(e).forEach((r, i) => {
+    if (!r) return;
+    for (const p of awake) {
+      const key = p, got = t.hit.get(key) || 0;
+      if (got & 1 << i || !onFloor(p, w, floorY)) continue;
+      if (Math.abs(dist2(m, p) - r) >= TICK.band || p.pos.y - w.map.heightAt(p.pos.x, p.pos.z) > 0.3 || !seen(w.map, m.pos, p.pos)) continue;
+      t.hit.set(key, got | 1 << i);
+      w.hit(p, m.dmg * TICK.ringDmg);
+    }
+  });
+}
+
+// the cuckoo bird's beak shot, straight at the chest
+function peck(m, target, w) {
+  const g = target.lure || target.pos;
+  const from = new THREE.Vector3(m.pos.x, w.map.heightAt(m.pos.x, m.pos.z) + 4.0, m.pos.z);
+  const dir = new THREE.Vector3(g.x - from.x, g.y + 1.2 - from.y, g.z - from.z).normalize();
+  from.addScaledVector(dir, 0.5);
+  const mesh = lookMesh('peck');
+  mesh.position.copy(from);
+  mesh.lookAt(from.clone().add(dir));
+  w.scene.add(mesh);
+  w.addShot({ mesh, v: dir.multiplyScalar(TICK.peckSpeed), dmg: m.dmg * TICK.peckDmg, life: 2.2, grav: 0, chill: 0, look: 'peck' });
+}
+
+// ----- looks (host and guest): the hands, the rings, the dial -----
+function tickArena(rig) {
+  if (rig.arena) return rig.arena;
+  const group = new THREE.Group();
+  rig.root.add(group);
+  const barGeo = new THREE.BoxGeometry(0.5, 0.5, 1);
+  barGeo.translate(0, 0, 0.5);
+  const handMat = new THREE.MeshLambertMaterial({ color: 0xf0c040, emissive: 0x7a5200 });
+  const hands = [0, 1].map(() => {
+    const pivot = new THREE.Group(), bar = new THREE.Mesh(barGeo, handMat);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.7, 6).rotateX(Math.PI / 2), handMat);
+    pivot.add(bar, tip);
+    pivot.position.y = TICK.shin;
+    pivot.visible = false;
+    group.add(pivot);
+    return { pivot, bar, tip };
+  });
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd860, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+  const rings = [0, 1, 2].map(() => {
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.2, 8), ringMat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = 0.1;
+    mesh.visible = false;
+    mesh.userData.r = -1;
+    group.add(mesh);
+    return mesh;
+  });
+  return rig.arena = { group, hands, rings };
+}
+
+// gone for good (the boss died): hide the hands and rings so they do not hang about during the goodbye
+export function hideArena(m) { if (m.model?.arena) m.model.arena.group.visible = false; }
+
+function tickAnimate(m, dt, look, rig, fun, body) {
+  // elapsed time in the state; a guest only learns stateT 15 times a second, so count on locally in between
+  if (m.fnLast !== m.stateT) { m.fnLast = m.stateT; m.fnAge = 0; } else m.fnAge = Math.min(0.12, (m.fnAge || 0) + dt);
+  const total = TICK_LEN[m.state] || 0, e = total ? Math.min(total, total - m.stateT + m.fnAge) : 0, st = m.state;
+  const near = Math.hypot(look.x - m.pos.x, look.z - m.pos.z) < 20;
+  const A = tickArena(rig);
+  const s = rig.root.scale.x;
+  A.group.visible = s > 0.2;
+  A.group.scale.setScalar(1 / Math.max(0.2, s));
+  A.group.rotation.y = -rig.root.rotation.y;
+  // the clock hands: ticking, whirring up for a sweep, running backwards for the rewind
+  const k = st === 'sweep' ? Math.min(1, e / TICK.wind) : 0;
+  fun.min.rotation.z += (st === 'rewindcue' ? 14 : st === 'sweep' ? 8 + 55 * k * k : st === 'walk' ? -0.7 : -2) * dt * (st === 'sweep' ? -1 : 1);
+  fun.hour.rotation.z += (st === 'rewindcue' ? 1.2 : -0.06) * dt;
+  fun.pend.rotation.z = Math.sin(m.age * (st === 'rewindcue' ? -9 : 3)) * (st === 'rewindcue' ? 0.8 : 0.5);
+  if (st === 'sweep' && e < TICK.wind) { body.position.x = Math.sin(m.age * 70) * 0.04 * k; body.scale.multiplyScalar(1 + 0.06 * k); }
+  // sweep hands
+  const hands = st === 'sweep' ? tickHands(m, e) : [];
+  A.hands.forEach((h, i) => {
+    const d = hands[i];
+    h.pivot.visible = !!d;
+    if (!d) return;
+    h.pivot.rotation.y = d.a;
+    h.bar.scale.z = Math.max(0.01, d.len - 0.3);
+    h.tip.position.z = d.len;
+  });
+  // chime rings
+  const radii = st === 'chime' ? tickRings(e) : [0, 0, 0];
+  A.rings.forEach((mesh, i) => {
+    const r = radii[i];
+    mesh.visible = r > 0;
+    if (r > 0 && Math.abs(mesh.userData.r - r) > 0.03) {
+      mesh.geometry.dispose();
+      mesh.geometry = new THREE.RingGeometry(Math.max(0.01, r - TICK.band), r + TICK.band * 0.6, Math.min(64, 16 + Math.ceil(r * 4)));
+      mesh.userData.r = r;
+    }
+  });
+  if (st === 'chime') {
+    const due = Math.min(TICK.rings, Math.floor(e / TICK.bong) + 1);
+    while (m.bongs < due) { if (near) sfx.chime(); m.bongs++; }
+    const pulse = Math.max(0, 1 - (e % TICK.bong) / 0.25) * (e < TICK.rings * TICK.bong ? 1 : 0);
+    body.scale.x *= 1 + 0.1 * pulse; body.scale.y *= 1 - 0.06 * pulse;
+  }
+  // cuckoo door and bird
+  const open = st === 'cuckoo' ? Math.min(1, e / 0.2) * (1 - Math.min(1, Math.max(0, (e - 1.2) / 0.25))) : 0;
+  const pop = st === 'cuckoo' ? Math.min(1, Math.max(0, (e - 0.15) / 0.25)) * (1 - Math.min(1, Math.max(0, (e - 1.0) / 0.2))) : 0;
+  fun.door.rotation.y += (-1.9 * open - fun.door.rotation.y) * Math.min(1, dt * 20);
+  fun.bird.visible = pop > 0.02;
+  fun.bird.position.set(0, 1.9 + 0.2 * pop, 0.1 + 0.2 * pop);
+  fun.bird.rotation.x = e > TICK.peckAt && e < TICK.peckAt + 0.25 ? 0.7 : 0;
+  if (st === 'rewindcue') body.rotation.z += Math.sin(m.age * 30) * 0.03;
 }
 
 // ---------- jackbox ----------
@@ -222,7 +503,8 @@ const SHUT = { unwound: 1, puff: 1, honk: 1, rattle: 1 };
 export function funhouseAnimate(m, dt, look) {
   const rig = m.model, fun = rig.fun || {}, body = rig.body;
   if (m.lastState !== m.state) {
-    if (m.lastState && Math.hypot(look.x - m.pos.x, look.z - m.pos.z) < 20) stateSound(m);
+    if (m.lastState && Math.hypot(look.x - m.pos.x, look.z - m.pos.z) < (m.state === 'rewindcue' ? 32 : 20)) stateSound(m);
+    m.bongs = m.lastState ? 0 : 3;   // a boss met mid-chime does not replay the bongs it missed
     m.lastState = m.state;
   }
   if (m.kind === 'clockmouse') {
@@ -266,6 +548,8 @@ export function funhouseAnimate(m, dt, look) {
     body.position.x = st === 'rattle' ? Math.sin(m.age * 95) * 0.06 : 0;
     if (st === 'rattle') body.rotation.z += Math.sin(m.age * 80) * 0.14;
     if (st === 'lunge') { body.rotation.x = 0.35; body.scale.z *= 1.25; body.scale.x *= 0.85; }
+  } else if (m.kind === 'ticktock') {
+    tickAnimate(m, dt, look, rig, fun, body);
   } else if (m.kind.startsWith('matryoshka')) {
     body.rotation.z += Math.sin(m.age * 6.5) * 0.12;                         // waddle
   } else if (m.kind === 'tintock') {
@@ -284,6 +568,7 @@ function stateSound(m) {
   if (m.kind === 'clownsnuffle') { if (m.state === 'puff') sfx.inflate(); else if (m.state === 'honk') sfx.honk(); }
   if (m.kind === 'gumball' && m.state === 'spill') sfx.clink();
   if (m.kind === 'flutterbook' && m.state === 'throw') sfx.paper();
+  if (m.kind === 'ticktock') { if (m.state === 'sweep') sfx.whirr(); else if (m.state === 'cuckoo') sfx.cuckoo(); else if (m.state === 'rewindcue') sfx.rewindCue(); }
   if (m.kind === 'jackbox') { if (m.state === 'rattle') sfx.rattle(); else if (m.state === 'open') sfx.spring(); }
 }
 

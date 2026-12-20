@@ -3,13 +3,13 @@
 // pieces funhouse.js animates (wind-up key, ruff, honk cone, ...) into `rig.fun`.
 // Every model stands on y = 0 and faces +z; the game places the root at map.heightAt.
 
-export const FUNHOUSE_MODELS = new Set(['clockmouse', 'clownsnuffle', 'matryoshka', 'matryoshkamid', 'matryoshkakid', 'tintock', 'gumball', 'flutterbook', 'piejester', 'jackbox']);
+export const FUNHOUSE_MODELS = new Set(['clockmouse', 'clownsnuffle', 'matryoshka', 'matryoshkamid', 'matryoshkakid', 'tintock', 'gumball', 'flutterbook', 'piejester', 'jackbox', 'ticktock']);
 
 // painted shells of the three nesting dolls: [scarf, dress]
 export const DOLL_PAINT = { matryoshka: [0xe0463c, 0x2f6fd0], matryoshkamid: [0xf0b030, 0xd8483c], matryoshkakid: [0x3fae7a, 0xf0b030] };
 
 export function buildFunhouse(type, k) {
-  ({ clockmouse, clownsnuffle, matryoshka: doll, matryoshkamid: doll, matryoshkakid: doll, tintock, gumball, flutterbook, piejester, jackbox })[type](type, k);
+  ({ clockmouse, clownsnuffle, matryoshka: doll, matryoshkamid: doll, matryoshkakid: doll, tintock, gumball, flutterbook, piejester, jackbox, ticktock: clockBoss })[type](type, k);
 }
 
 function clockmouse(_, { body, rig, group, part, foot, face, soft }) {
@@ -226,4 +226,53 @@ function jackbox(_, { body, rig, group, part, foot, face, soft }) {
   spring.visible = head.visible = false;
   for (const s of [-1, 1]) foot(0x4a2a80, s * 0.28, 0.2, 0.26, 0.16, 0.3);
   rig.fun = { lid, crank, spring, head };
+}
+
+// Grandpa Tick-Tock: a chibi grandfather clock. Big dial-face head with a cuckoo house on top, a pendulum
+// swinging in the belly window, stubby arms and feet. Model height is about 2.2 (x1.75 scale; hops and wind-up stretch it to about 2.9 before scaling), under the
+// basement's 6-tall ceiling.
+function clockBoss(_, { body, rig, group, part, foot, face, soft }) {
+  const wood = 0x8a5230, wood2 = 0xa8683c, cream = 0xfff3d8, gold = 0xf0c040, glow = { emissive: 0x4a3600 }, ink = 0x3a2a4a;
+  part(body, 'round', wood, 1.0, 0.92, 0.8, 0, 0.5, 0, soft);                                 // belly case
+  part(body, 'round', 0x2a2038, 0.62, 0.58, 0.1, 0, 0.5, 0.35, soft);                         // dark window back
+  part(body, 'round', 0xcfeeff, 0.68, 0.64, 0.12, 0, 0.5, 0.4, { transparent: true, opacity: 0.28, emissive: 0x203040, flatShading: false, depthWrite: false });   // glass
+  part(body, 'ring', gold, 0.68, 0.64, 0.68, 0, 0.5, 0.42, glow);
+  const pend = group(body, 0, 0.74, 0.37);                                                   // the pendulum
+  part(pend, 'cyl', gold, 0.03, 0.3, 0.03, 0, -0.15, 0, glow);
+  part(pend, 'round', gold, 0.18, 0.18, 0.08, 0, -0.32, 0, glow);
+  part(body, 'round', wood2, 1.22, 1.02, 0.92, 0, 1.3, 0, soft);                              // the big head case
+  part(body, 'cyl', cream, 0.86, 0.06, 0.86, 0, 1.3, 0.4, soft).rotation.x = Math.PI / 2;     // dial
+  part(body, 'ring', gold, 0.9, 0.9, 0.9, 0, 1.3, 0.43, glow);
+  for (let i = 0; i < 12; i++) {                                                             // hour marks
+    const a = i / 12 * Math.PI * 2;
+    part(body, 'box', ink, i % 3 ? 0.03 : 0.05, i % 3 ? 0.06 : 0.09, 0.02, Math.sin(a) * 0.37, 1.3 + Math.cos(a) * 0.37, 0.435).rotation.z = -a;
+  }
+  const hour = group(body, 0, 1.3, 0.445), min = group(body, 0, 1.3, 0.45);                  // hands sit under the face features
+  part(hour, 'box', ink, 0.055, 0.2, 0.02, 0, 0.09, 0);
+  part(min, 'box', ink, 0.035, 0.32, 0.02, 0, 0.14, 0);
+  part(body, 'round', gold, 0.07, 0.07, 0.04, 0, 1.3, 0.455, glow);
+  hour.rotation.z = -2.1;
+  rig.eyes = face(body, 1.43, 0.48, 0.14, 0.15, { mouth: 'smile', drop: 0.9 });
+  // cuckoo house on top: dark doorway, a hinged door, a bird that pops out
+  part(body, 'box', wood, 0.44, 0.34, 0.32, 0, 1.97, 0, soft);
+  part(body, 'box', ink, 0.26, 0.24, 0.02, 0, 1.97, 0.165);
+  part(body, 'dome', 0xd8383c, 0.6, 0.34, 0.46, 0, 2.1, 0, soft);
+  const door = group(body, -0.13, 1.97, 0.18);
+  part(door, 'box', wood2, 0.26, 0.24, 0.03, 0.13, 0, 0, soft);
+  part(door, 'round', gold, 0.05, 0.05, 0.05, 0.2, 0, 0.03, glow);
+  const bird = group(body, 0, 1.9, 0.12);
+  part(bird, 'round', 0xffd23c, 0.2, 0.2, 0.2, 0, 0.06, 0, soft);
+  part(bird, 'cone', 0xff8a3c, 0.07, 0.12, 0.07, 0, 0.07, 0.13, soft).rotation.x = Math.PI / 2;
+  for (const s of [-1, 1]) part(bird, 'round', ink, 0.035, 0.035, 0.03, s * 0.05, 0.1, 0.08);
+  bird.visible = false;
+  // a little crown of gold spikes around the case's top edge
+  const crown = rig.cap = group(body, 0, 1.76, 0);
+  for (const [x, z, h] of [[-0.46, 0, 0.26], [-0.3, 0.2, 0.2], [0.3, 0.2, 0.2], [0.46, 0, 0.26], [-0.3, -0.2, 0.2], [0.3, -0.2, 0.2], [0, -0.3, 0.22]]) part(crown, 'cone', gold, 0.13, h, 0.13, x, h / 2 - 0.04, z, glow);
+  for (const s of [-1, 1]) {
+    const arm = group(body, s * 0.58, 0.85, 0.05);
+    part(arm, 'round', cream, 0.22, 0.22, 0.22, s * 0.05, -0.1, 0, soft);
+    rig.arms.push(arm);
+    foot(wood2, s * 0.28, 0.08, 0.34, 0.2, 0.44, 0.09);
+  }
+  rig.fun = { min, hour, pend, door, bird };
 }
