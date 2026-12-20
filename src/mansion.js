@@ -14,9 +14,10 @@ export const MANSION_AREAS = {
   foyer: [-28, 28, 0, 50],
   courtyard: [-56, -2, -56, -4],
   library: [2, 56, -56, -4],
+  shaft: [32, 54, -4, 104],
   basement: [-32, 38, 50, 122],
 };
-export const MANSION_NAMES = [['foyer', 'Grand Foyer'], ['courtyard', 'Courtyard'], ['library', 'Library'], ['basement', 'Basement']];
+export const MANSION_NAMES = [['foyer', 'Grand Foyer'], ['courtyard', 'Courtyard'], ['library', 'Library'], ['shaft', 'Pendulum Shaft'], ['basement', 'Basement']];
 // who turns up when (see TOWN_ROSTER in waves.js). Types that don't exist yet are skipped by the wave logic.
 const MANSION_ROSTER = {
   pool: [
@@ -39,6 +40,7 @@ const MANSION_ROSTER = {
 const UPPER = 5, CELLAR = -4;       // floor heights
 const STEP = 0.5;                   // height of one stair step
 const FOYER_CEIL = 12, LIBRARY_CEIL = UPPER + 7, CELLAR_CEIL = CELLAR + 6;   // ceiling heights; walls rise to meet them
+const SHAFT_CEIL = 15;              // the Pendulum Shaft is a tall hall
 const WALLH = 7;                    // walls rise this far above the highest floor beside them
 
 // the basement is a small maze: 8 x 8 rooms, each 6 units wide (3 cells) with a 2 unit wall between
@@ -98,7 +100,7 @@ export function buildMansion(scene) {
   const H = new Float32Array(size);             // floor height
   const top = new Float32Array(size).fill(99);  // how high a wall, prop or gate reaches (bullets stop below it)
   const base = new Float32Array(size);          // where a wall starts
-  const zone = new Int8Array(size).fill(-1);    // 0 foyer, 1 basement, 2 courtyard, 3 library
+  const zone = new Int8Array(size).fill(-1);    // 0 foyer, 1 basement, 2 courtyard, 3 library, 4 shaft
   const hasFloor = new Uint8Array(size);
   const rampId = new Uint8Array(size);
   const shelf = new Uint8Array(size);
@@ -149,6 +151,16 @@ export function buildMansion(scene) {
   floor(-2, 2, -36, -30, UPPER, 3, pickLibrary);               // the doorway between courtyard and library
   floor(-28, -20, -4, 0, UPPER, 2, pickCourt);                 // top of the west stairs
   floor(20, 28, -4, 0, UPPER, 3, pickLibrary);                 // top of the east stairs
+  // Pendulum Shaft: library doorway -> gallery -> two flights -> bottom hall -> side door into the maze
+  const pickShaft = (i, j) => [(i + j) % 2 ? 0xb88a52 : 0xa87c46, 'planks'];
+  const shaftStairs = [0xb8864c, 0xd8a868];
+  floor(40, 48, -4, 0, UPPER, 4, pickShaft);
+  floor(32, 54, 0, 40, UPPER, 4, pickShaft);
+  ramp(38, 54, 40, 54, 'z', 40, 54, UPPER, 0, 4, shaftStairs);
+  floor(38, 54, 54, 68, 0, 4, pickShaft);
+  ramp(38, 54, 68, 80, 'z', 68, 80, 0, CELLAR, 4, shaftStairs);
+  floor(38, 54, 80, 104, CELLAR, 4, pickShaft);
+  floor(34, 38, 96, 102, CELLAR, 1, pickCellar);               // side door into maze room (7,5); sits under the maze ceiling
   // basement maze
   const maze = makeMaze(MAZE);
   const fx = fi => MAZE.x + 2 * fi, fz = fj => MAZE.z + 2 * fj;
@@ -192,8 +204,12 @@ export function buildMansion(scene) {
     let ceil = -1e9, z = -1;
     around(i, j, n => { if (!isFloor(n)) return; ceil = Math.max(ceil, hi(n)); if (z < 0) z = zone[n]; });
     if (z < 0) continue;
-    grid[k] = WALL; zone[k] = z; top[k] = z === 0 ? FOYER_CEIL : ceil + WALLH;   // foyer walls reach its tall ceiling
+    let shaft = false;
+    around(i, j, n => { if (isFloor(n) && zone[n] === 4) shaft = true; });
+    grid[k] = WALL; zone[k] = shaft ? 4 : z; top[k] = shaft ? SHAFT_CEIL : z === 0 ? FOYER_CEIL : ceil + WALLH;   // foyer walls reach its tall ceiling; shaft walls reach the shaft's
   }
+  // the window: from the gallery you look down over a rail into the foyer
+  cells(28, 32, 8, 22, (i, j, k) => { grid[k] = WALL; zone[k] = 4; rail[k] = 1; top[k] = UPPER + 1.2; hasFloor[k] = 0; });
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const k = K(i, j);
     if (grid[k] !== WALL) continue;
@@ -210,7 +226,24 @@ export function buildMansion(scene) {
     { x0: 20, x1: 28, z0: 14, z1: 16, cost: 1000, name: 'Library', group: 'library' },
     { x0: -2, x1: 0, z0: -36, z1: -30, cost: 1000, name: 'Library', group: 'library' },     // courtyard side of the doorway
     { x0: 0, x1: 2, z0: -36, z1: -30, cost: 750, name: 'Courtyard', group: 'courtyard' },   // library side of the doorway
+    // sealed until wave 10 is done (map.reveal); co-op syncs gates by index, so these stay last
+    { x0: 40, x1: 48, z0: -4, z1: -2, cost: 2500, name: 'Pendulum Shaft', group: 'shaft', sealed: true },   // library side
+    { x0: 36, x1: 38, z0: 96, z1: 102, cost: 2500, name: 'Pendulum Shaft', group: 'shaft', sealed: true },  // basement side
   ];
+  // a stopped clock face, local +z is the face; used on sealed gates and on the walls
+  const clockFace = (parent, r, x, y, z, rotY = 0, hands = [0.9, 4.1]) => {
+    const c = new THREE.Group();
+    c.position.set(x, y, z); c.rotation.y = rotY;
+    part(c, 'cyl', 0xfff0d0, r * 2, 0.2, r * 2, 0, 0, 0.1).rotation.x = Math.PI / 2;
+    part(c, 'ring', 0xb08030, r * 2.1, r * 2.1, r * 2.1, 0, 0, 0.2);
+    for (let h = 0; h < 12; h++) part(c, 'box', 0x3a2a40, 0.08 * r, r * 0.16, 0.06, Math.sin(h * Math.PI / 6) * r * 0.82, Math.cos(h * Math.PI / 6) * r * 0.82, 0.22).rotation.z = -h * Math.PI / 6;
+    for (const [len, a] of [[r * 0.55, hands[0]], [r * 0.8, hands[1]]]) {
+      const hand = part(c, 'box', 0x3a2a40, 0.09 * r, len, 0.06, Math.sin(a) * len / 2, Math.cos(a) * len / 2, 0.24);
+      hand.rotation.z = -a;
+    }
+    parent.add(c);
+    return c;
+  };
   for (const g of gates) {
     cells(g.x0, g.x1, g.z0, g.z1, (i, j, k) => { grid[k] = GATE; top[k] = H[k] + 3; });
     g.open = false;
@@ -224,9 +257,10 @@ export function buildMansion(scene) {
       part(g.mesh, 'cyl', k % 2 ? 0xffffff : 0xff5f8f, 0.34, 2.8, 0.34, along ? o : 0, 1.4, along ? 0 : o);
     }
     for (const y of [0.6, 1.5, 2.6]) part(g.mesh, 'box', 0xffd24a, along ? len : 0.3, 0.2, along ? 0.3 : len, 0, y, 0);
-    const sign = label(`${g.name} · ${g.cost}`);
-    sign.position.y = 4.2;
-    g.mesh.add(sign);
+    g.sign = label(`${g.name} · ${g.sealed ? 'sealed' : g.cost}`);
+    g.sign.position.y = 4.2;
+    g.mesh.add(g.sign);
+    if (g.sealed) g.clock = clockFace(g.mesh, 1.5, 0, 1.6, 0, along ? 0 : Math.PI / 2);
     scene.add(g.mesh);
   }
 
@@ -276,12 +310,12 @@ export function buildMansion(scene) {
       scene.add(tagBlock(m, block));
     }
   };
-  const palettes = [[0xff9fc6, 0xfff0b0, 0x9fdcff, 0xbdf0c0], [0x8a84b4, 0x767099], [0xffd9a8, 0xffe9c6, 0xffc9d8], [0x8a5530, 0x7a4a28]];
-  const wallTex = ['noise', 'stone', 'noise', 'planks'];
+  const palettes = [[0xff9fc6, 0xfff0b0, 0x9fdcff, 0xbdf0c0], [0x8a84b4, 0x767099], [0xffd9a8, 0xffe9c6, 0xffc9d8], [0x8a5530, 0x7a4a28], [0xc8955a, 0xb07e48, 0xd8a868]];
+  const wallTex = ['noise', 'stone', 'noise', 'planks', 'planks'];
   const walls = [];
   for (let k = 0; k < size; k++) if (grid[k] === WALL) walls.push(k);
   const wallBox = new THREE.BoxGeometry(CELL, 1, CELL), capBox = new THREE.BoxGeometry(CELL * 1.06, 0.36, CELL * 1.06);
-  for (let zn = 0; zn < 4; zn++) {
+  for (let zn = 0; zn < 5; zn++) {
     const list = walls.filter(k => zone[k] === zn);
     if (!list.length) continue;
     const pal = palettes[zn], col = new THREE.Color();
@@ -291,7 +325,7 @@ export function buildMansion(scene) {
       d.scale.set(1, top[k] - base[k], 1);
       m.setColorAt(n, col.setHex(pal[(i + j) % pal.length]));
     });
-    inst(list, capBox, mat([0xfff6e8, 0xb8b2d8, 0xfff6e8, 0xd8b078][zn], { tex: 'noise' }), (d, k) => d.position.set(cellMid(k % N), top[k] - 0.16 + 0.01 * (k % 2 + 2 * (((k / N) | 0) % 2)), cellMid((k / N) | 0)));   // the four cells of a 2x2 block sit at different heights, so overlapping trims never share a plane
+    inst(list, capBox, mat([0xfff6e8, 0xb8b2d8, 0xfff6e8, 0xd8b078, 0xe8c88a][zn], { tex: 'noise' }), (d, k) => d.position.set(cellMid(k % N), top[k] - 0.16 + 0.01 * (k % 2 + 2 * (((k / N) | 0) % 2)), cellMid((k / N) | 0)));   // the four cells of a 2x2 block sit at different heights, so overlapping trims never share a plane
   }
   // books on the shelf faces
   const books = [];
@@ -341,10 +375,13 @@ export function buildMansion(scene) {
   ceiling(-28, 28, 0, 50, FOYER_CEIL, new THREE.MeshBasicMaterial({ map: candy, color: 0xf0f0f0 }), 10);
   ceiling(2, 56, -56, -4, LIBRARY_CEIL, new THREE.MeshBasicMaterial({ map: tex('planks'), color: 0xa8744a }), 8);
   ceiling(MAZE.x, MAZE.x + MAZE_CELLS * 2, MAZE.z, MAZE.z + MAZE_CELLS * 2, CELLAR_CEIL, new THREE.MeshBasicMaterial({ map: tex('stone'), color: 0x9690c0 }), 6);
+  const shaftCeil = new THREE.MeshBasicMaterial({ map: tex('planks'), color: 0x7a5634 });
+  ceiling(32, 38, 0, 40, SHAFT_CEIL, shaftCeil, 8);
+  ceiling(38, 54, -4, 104, SHAFT_CEIL, shaftCeil, 8);
   const ceilingAt = (x, z) => {
     const i = toCell(x), j = toCell(z);
     if (i < 0 || j < 0 || i >= N || j >= N) return Infinity;
-    return [FOYER_CEIL, CELLAR_CEIL, Infinity, LIBRARY_CEIL][zone[K(i, j)]] ?? Infinity;
+    return [FOYER_CEIL, CELLAR_CEIL, Infinity, LIBRARY_CEIL, SHAFT_CEIL][zone[K(i, j)]] ?? Infinity;
   };
 
   // ---------- stair steps ----------
@@ -426,6 +463,40 @@ export function buildMansion(scene) {
     const x = cellMid(toCell(fx(4 * c2))), z = cellMid(toCell(fz(4 * r)));
     part(g, 'ball', [0x9af0c0, 0xffb0e0, 0xa8d0ff][(c2 + r) % 3], 1.3, 1.3, 1.3, x, CELLAR + 3.0, z, glow(0x446655));
   }
+  // Pendulum Shaft: lintel over the foyer window, brass lamps, clock faces and wall gears
+  part(g, 'box', 0xc8955a, 4, 3, 14, 30, 13.5, 15, { tex: 'planks' });
+  const gear = (parent, r, x, y, z, rotY, color, teeth = 10) => {
+    const c = new THREE.Group();
+    c.position.set(x, y, z); c.rotation.y = rotY;
+    const spin = new THREE.Group();
+    c.add(spin);
+    part(spin, 'cyl', color, r * 1.8, 0.5, r * 1.8, 0, 0, 0).rotation.x = Math.PI / 2;
+    part(spin, 'cyl', 0x6a4a20, r * 0.7, 0.62, r * 0.7, 0, 0, 0).rotation.x = Math.PI / 2;
+    for (let t = 0; t < teeth; t++) {
+      const a = t * Math.PI * 2 / teeth;
+      part(spin, 'box', color, r * 0.42, r * 0.34, 0.5, Math.sin(a) * r * 0.97, Math.cos(a) * r * 0.97, 0).rotation.z = -a;
+    }
+    parent.add(c);
+    return spin;
+  };
+  const brass = [0xd0a040, 0xb88830, 0xe0b850];
+  // big wall gears stay out of the baked group so they can turn; the rest are still
+  const shaftGears = new THREE.Group();
+  scene.add(shaftGears);
+  const spinners = [];
+  for (const [x, y, z, face, r, rate] of [[53.6, 9, 12, -1, 3, 0.35], [53.6, 8, 48, -1, 2.6, -0.4], [53.6, 9, 78, -1, 3.2, 0.3], [32.4, 9, 30, 1, 2.8, -0.35]]) {
+    const spin = gear(shaftGears, r, x, y, z, face * Math.PI / 2, brass[spinners.length % 3], 10);
+    tagBlock(spin.parent, blockOf(x, z));
+    spinners.push({ spin, rate });
+  }
+  for (const [x, y, z, face, r, color] of [[53.6, 11, 31, -1, 1.6, 0xb88830], [53.6, 5, 64, -1, 1.8, 0xd0a040], [53.6, 4, 96, -1, 2.2, 0xe0b850], [38.4, 4, 66, 1, 1.5, 0xd0a040], [38.4, 10, 50, 1, 2, 0xb88830], [38.4, 3, 92, 1, 1.8, 0xd0a040], [32.4, 9, 12, 1, 1.5, 0xb88830]]) gear(g, r, x, y, z, face * Math.PI / 2, color, 8);
+  // clock faces on the walls (stopped at different times)
+  for (const [x, y, z, face, r] of [[53.6, 7, 36, -1, 1.8], [53.6, 8, 70, -1, 1.8], [38.4, 8, 76, 1, 1.8], [32.4, 11, 6, 1, 1.4], [32.4, 9, 3, 1, 1.5]]) clockFace(g, r, x, y, z, face * Math.PI / 2, [z % 5, z % 7 + 1]);
+  // brass lamps along both walls of the hall
+  for (const [x, z, h] of [[33, 8, UPPER], [33, 32, UPPER], [53, 6, UPPER], [53, 34, UPPER], [53, 62, 0], [38.8, 62, 0], [53, 92, CELLAR], [38.8, 100, CELLAR], [38.8, 86, CELLAR]]) {
+    part(g, 'cyl', 0x6a4a20, 0.22, 2.6, 0.22, x, h + 1.3, z);
+    part(g, 'ball', 0xffd890, 0.9, 1.0, 0.9, x, h + 3.0, z, glow(0xaa7722));
+  }
   // grass and carpets are in the floor colours; everything above is still, so merge it
   bake(g);
 
@@ -478,6 +549,8 @@ export function buildMansion(scene) {
   // basement: burrows in the maze
   const room = (c2, r) => [fx(4 * c2 + 1) + 3, fz(4 * r + 1) + 3];
   for (const [c2, r] of [[3, 1], [6, 3], [1, 4], [4, 5], [7, 6], [2, 7], [5, 7], [0, 2]]) floorSpawn(...room(c2, r), CELLAR);
+  // Pendulum Shaft: boarded holes in the east wall (added last, co-op syncs spawns by index)
+  wallSpawn(51.5, 20, UPPER, -Math.PI / 2, 2.5); wallSpawn(51.5, 60, 0, -Math.PI / 2, 2.5); wallSpawn(51.5, 92, CELLAR, -Math.PI / 2, 2.5);
   const setBoards = (s, count) => { s.boards = count; s.meshes.forEach((m, k) => m.visible = k < count); };
 
   // ---------- shops ----------
@@ -490,6 +563,7 @@ export function buildMansion(scene) {
     { type: 'gun', gun: 'bramble', cost: 1000, x: 34, z: -43, h: UPPER },
     { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, x: 10, z: -23, h: UPPER },
     { type: 'chest', cost: 950, x: 31, z: -33, h: UPPER },
+    { type: 'gun', gun: 'popper', cost: 4000, x: 40, z: 66, h: 0 },   // the Pendulum Shaft landing
   ];
   function pos([x, z]) { return { x, z }; }
   for (const s of stations) {
@@ -512,10 +586,24 @@ export function buildMansion(scene) {
     preview: { at: new THREE.Vector3(0, 2, 22), radius: 38, height: 22 },
     look: { fog: 0xe9d2f2, near: 36, far: 100, sky: false, hemi: 1.9, sun: 1.5, dusk: false, hemiSky: 0xfff0f8, hemiGround: 0x9a78b0 },
     // the courtyard is open to a daytime sky like the town's; everywhere else is indoors
-    areaLooks: { courtyard: { fog: 0xc3d6cf, near: 32, far: 85, sky: true, hemi: 1.75, sun: 2.3, dusk: false, hemiSky: 0xcfe0ff, hemiGround: 0x6a5232 } },
-    animate: (t, dt, focus) => { water.offset.set(Math.sin(t * 0.5) * 0.15, t * 0.08 % 1); },
+    areaLooks: { shaft: { fog: 0xcfb48a, near: 30, far: 90, sky: false, hemi: 1.6, sun: 1.2, dusk: false, hemiSky: 0xffe2b0, hemiGround: 0x6a4a30 }, courtyard: { fog: 0xc3d6cf, near: 32, far: 85, sky: true, hemi: 1.75, sun: 2.3, dusk: false, hemiSky: 0xcfe0ff, hemiGround: 0x6a5232 } },
+    animate: (t, dt, focus) => { for (const s of spinners) s.spin.rotation.z = t * s.rate; water.offset.set(Math.sin(t * 0.5) * 0.15, t * 0.08 % 1); },
     cull: (focus, range) => cullBlocks(blocks, focus, range),
-    reveal: () => false,
+    revealText: 'The clocks in the mansion have started ticking…',
+    // Phase 3 spins these: map.shaft.gears = [{ spin, rate }], and hangs pendulums from (46, pivotY, z) for z in pendulumZ
+    shaft: { gears: spinners, group: shaftGears, ceil: SHAFT_CEIL, pendulumZ: [22, 47, 60, 74], hallX: 46 },
+    reveal() {
+      let any = false;
+      for (const g of gates) if (g.sealed) {
+        g.sealed = false; any = true;
+        if (g.clock) { g.mesh.remove(g.clock); g.clock = null; }
+        g.mesh.remove(g.sign);
+        g.sign = label(`${g.name} · ${g.cost}`);
+        g.sign.position.y = 4.2;
+        g.mesh.add(g.sign);
+      }
+      return any;
+    },
     blocked(i, j) { return !inGrid(i, j) || grid[K(i, j)] !== FLOOR; },
     solidAt(x, z) { return this.blocked(toCell(x), toCell(z)); },
     // stops bullets and the camera: floors from below, walls and props up to their height

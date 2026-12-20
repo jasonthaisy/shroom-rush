@@ -132,7 +132,7 @@ export function createCoop(game, hooks) {
     c.role = 'host';
     c.lobby = true;
   };
-  const welcome = () => ({ t: 'start', map: game.mapId, grief: c.grief, gates: game.map.gates.map(g => g.open), sealed: game.map.gates[0].sealed });
+  const welcome = () => ({ t: 'start', map: game.mapId, grief: c.grief, gates: game.map.gates.map(g => g.open), sealed: game.map.gates.some(g => g.sealed) });
   c.start = () => { c.lobby = false; link.all(welcome()); };
   c.players = () => [game.player, ...c.mates.values()];
   c.tellKill = (m, coins) => link.send(m.by, { t: 'kill', coins, at: [m.pos.x, m.pos.z] });
