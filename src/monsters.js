@@ -57,11 +57,12 @@ const MAX_SUMMONED = 4;   // King Slime's summoned slimes alive at once
 export function createMonsters(scene, map, fx) {
   const rules = { scrub: false };   // scrub mode: every monster goes home on its second damaging hit
   funhouseWorld(map);
-  // Rubber Band Fizz: the shove (host only) is 3 units over 0.2 s with a hop; the slingshot look (0.4 s) runs everywhere
+  // Rubber Band Fizz: the shove (host only) is 2.1 units over 0.2 s with a hop; the slingshot look (0.4 s) runs everywhere
   const bands = [];
   const bandMat = new THREE.MeshBasicMaterial({ color: 0xff3fa4, transparent: true });
   const bandGeo = new THREE.BoxGeometry(1, 1, 1);
-  const FIZZ_PUSH = 3, FIZZ_TIME = 0.2, BAND_LIFE = 0.35, BAND_HOLD = 0.2;
+  const FIZZ_SIZE = 0.7;   // overall strength of the jolt: shove, hop and stretch
+  const FIZZ_PUSH = 3 * FIZZ_SIZE, FIZZ_TIME = 0.2, BAND_LIFE = 0.35, BAND_HOLD = 0.2;
   function fizzShow(m, px, py, pz) {
     m.fizzT = 0;
     const mesh = new THREE.Mesh(bandGeo, bandMat.clone());
@@ -85,21 +86,22 @@ export function createMonsters(scene, map, fx) {
     for (let i = 0; i < n; i++) { m.pos.x += f.dx * dist / n; m.pos.z += f.dz * dist / n; map.collide(m.pos, Math.min(m.r, 0.9)); }
     if (f.left <= 0) m.fizzMove = null;
   }
-  // wind-up 0.08 s (1.8x along, 0.65x across), snap to 0.6x / 1.3x, then a damped settle; runs after animateMonster and overrides its squash and bonk
+  // wind-up 0.08 s (1.56x along, 0.755x across at FIZZ_SIZE 0.7), snap to 0.72x / 1.21x, then a damped settle; runs after animateMonster and overrides its squash and bonk
   function fizzLook(m, dt) {
     if (m.fizzT == null) return;
     m.fizzT += dt;
     const t = m.fizzT;
     if (t > 0.4) { m.fizzT = null; return; }
     let along, across, wob = 0;
-    if (t < 0.08) { const k = t / 0.08; along = 1 + 0.8 * k; across = 1 - 0.35 * k; }
-    else if (t < 0.14) { const k = (t - 0.08) / 0.06; along = 1.8 + (0.6 - 1.8) * k; across = 0.65 + (1.3 - 0.65) * k; wob = Math.sin(t * 60) * 0.4; }
-    else { const k = (t - 0.14) / 0.26, e = Math.exp(-4 * k) * Math.cos(k * Math.PI * 3); along = 1 - 0.4 * e; across = 1 + 0.3 * e; wob = Math.sin(t * 60) * 0.4 * Math.exp(-8 * k); }
+    const S = FIZZ_SIZE, A1 = 1 + 0.8 * S, C1 = 1 - 0.35 * S, A2 = 1 - 0.4 * S, C2 = 1 + 0.3 * S, W = 0.4 * S;
+    if (t < 0.08) { const k = t / 0.08; along = 1 + (A1 - 1) * k; across = 1 + (C1 - 1) * k; }
+    else if (t < 0.14) { const k = (t - 0.08) / 0.06; along = A1 + (A2 - A1) * k; across = C1 + (C2 - C1) * k; wob = Math.sin(t * 60) * W; }
+    else { const k = (t - 0.14) / 0.26, e = Math.exp(-4 * k) * Math.cos(k * Math.PI * 3); along = 1 - 0.4 * S * e; across = 1 + 0.3 * S * e; wob = Math.sin(t * 60) * W * Math.exp(-8 * k); }
     const b = m.model.body;   // root.rotation.y faces the player, so the body's local z points at them
     b.scale.set(across, 1 + (across - 1) * 0.6, along);
     b.rotation.x = 0;
     b.rotation.z = wob;
-    if (t < FIZZ_TIME) b.position.y += Math.sin(t / FIZZ_TIME * Math.PI) * 0.6;
+    if (t < FIZZ_TIME) b.position.y += Math.sin(t / FIZZ_TIME * Math.PI) * 0.6 * FIZZ_SIZE;
   }
   function updateBands(dt) {
     for (let i = bands.length - 1; i >= 0; i--) {
