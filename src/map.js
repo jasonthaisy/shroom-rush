@@ -4,6 +4,7 @@ import { tex } from './textures.js';
 import { blockOf, tagBlock, groupByBlock, cullBlocks } from './optimize.js';
 import { decorate, bake, house } from './scenery.js';
 import { HOLLOW_AREAS, HOLLOW_PATHS, HOLLOW_ROCK, HOLLOW_NAMES, HOLLOW_GATE, HOLLOW_GATES, HOLLOW_SPAWNS, HOLLOW_STATIONS, buildHollow, makeCover } from './hollow.js';
+import { CREEK_AREAS, CREEK_PARTS, CREEK_NAMES, CREEK_GATES, CREEK_SPAWNS, buildCreek } from './creek.js';
 
 export const CELL = 2, N = 160, HALF = 160;
 export const FLOOR = 0, SOLID = 1, WALL = 2, GATE = 3, PROP = 4;
@@ -20,9 +21,13 @@ export const AREAS = {
   patch: [20, 64, -64, -20, 0x8a6638],
   pond: [-64, -20, 20, 64, 0xdce8ee],
   ...HOLLOW_AREAS,
+  ...CREEK_AREAS,
 };
-export const AREA_NAMES = [['square', 'Village Square'], ['mill', 'Old Mill'], ['grove', 'Mushroom Grove'], ['garden', 'Lantern Graveyard'], ['mine', 'Crystal Mine'], ['patch', 'Pumpkin Patch'], ['pond', 'Frosty Pond'], ...HOLLOW_NAMES];
-export const areaAt = (x, z) => Object.keys(AREAS).find(k => { const [x0, x1, z0, z1] = AREAS[k]; return x >= x0 && x <= x1 && z >= z0 && z <= z1; });
+export const AREA_NAMES = [['square', 'Village Square'], ['mill', 'Old Mill'], ['grove', 'Mushroom Grove'], ['garden', 'Lantern Graveyard'], ['mine', 'Crystal Mine'], ['patch', 'Pumpkin Patch'], ['pond', 'Frosty Pond'], ...HOLLOW_NAMES, ...CREEK_NAMES];
+export const areaAt = (x, z) => {
+  const k = Object.keys(AREAS).find(k => { const [x0, x1, z0, z1] = AREAS[k]; return x >= x0 && x <= x1 && z >= z0 && z <= z1; });
+  return CREEK_PARTS[k] || k;
+};
 
 export function buildMap(scene) {
   const grid = new Uint8Array(N * N).fill(SOLID);
@@ -55,6 +60,7 @@ export function buildMap(scene) {
     { x0: -48, x1: -40, z0: 18, z1: 20, cost: 1500, name: 'Frosty Pond' },
     { x0: -20, x1: -18, z0: 40, z1: 48, cost: 1500, name: 'Frosty Pond' },
     ...HOLLOW_GATES.map(g => ({ ...g })),
+    ...CREEK_GATES.map(g => ({ ...g })),
   ];
   for (const g of gates) {
     set(g.x0, g.x1, g.z0, g.z1, GATE, 0x6a5a40);
@@ -233,8 +239,10 @@ export function buildMap(scene) {
   }
 
   buildHollow(g, house, block);
+  const creekAnimate = buildCreek(scene, g, block);
 
-  const animate = decorate(scene, g, { grid, colors, blades });
+  const townAnimate = decorate(scene, g, { grid, colors, blades });
+  const animate = (t, dt, focus) => { townAnimate(t, dt, focus); creekAnimate(t, dt, focus); };
   g.remove(blades);
   scene.add(blades);
   bake(g);
@@ -322,6 +330,7 @@ export function buildMap(scene) {
     [60, -60], [60, -24], [24, -60],
     [-60, 60], [-24, 60], [-60, 24],
     ...HOLLOW_SPAWNS,
+    ...CREEK_SPAWNS,
   ].map(([x, z]) => {
     const s = { x, z, boards: 4, timer: 0, meshes: [] };
     const hole = new THREE.Group();
