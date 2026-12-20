@@ -5,10 +5,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#1b1a12;font-family:
 .panel{position:absolute;background:repeating-linear-gradient(0deg,#0000 0 3px,#0002 3px 4px),repeating-linear-gradient(90deg,#fff1 0 2px,#0000 2px 7px),linear-gradient(#57492f,#3d3322);border:4px solid #a08c60;border-color:#c0aa76 #6e5e3e #5c4e32 #b09a68;border-radius:6px;box-shadow:inset 0 0 0 2px #241e14,0 0 0 2px #1a150e,0 4px 10px #000a;padding:8px 12px;text-shadow:1px 1px 0 #000}
 #wavebox{top:12px;left:12px;font-size:22px}#left{display:block;font-size:12px;color:#d8d0b8}
 #mapbox{top:12px;right:12px;padding:4px}#minimap{display:block}
-#stats{left:12px;bottom:12px;width:260px}
+#leftstack{position:absolute;left:12px;bottom:12px;width:260px}#stats{position:static;width:100%}
 .bar{position:relative;height:20px;background:#3a1710;border:2px solid #222}#hpfill{height:100%;background:#4fae3a}
 #hptext{position:absolute;inset:0;text-align:center;font-size:12px;line-height:16px;color:#fff}
-.coins{font-size:22px;margin-top:6px;color:#ffd83d}#perks{font-size:11px;color:#9fe0ff}
+.coins{font-size:22px;margin-top:6px;color:#ffd83d}
 #gunbox{right:12px;bottom:12px;text-align:right;min-width:220px}#gunname{font-size:14px}#ammo{font-size:30px}#slot2{font-size:11px;color:#bdb49c}
 #cross{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border:2px solid #fff;border-radius:50%;opacity:.85}
 #cross::after{content:"";position:absolute;left:5px;top:5px;width:4px;height:4px;background:#fff}
@@ -77,3 +77,8 @@ h1{font-size:52px}
 #itemicon{font-size:26px}#itembox i{font-style:normal;font-size:11px;color:#bdb49c}
 #itembox.flash{animation:itemflash .6s}
 @keyframes itemflash{0%,50%{transform:scale(1.25);filter:brightness(1.8)}100%{transform:none;filter:none}}
+/* owned perks sit right on top of the stats panel */
+#perks{bottom:calc(100% + 8px);left:0;right:0;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:#ffe9a8;padding:6px 12px}
+#perks span{display:inline-flex;align-items:center;gap:5px}#perks i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1px #000}
+#perks.flash{animation:perkflash .6s;transform-origin:left bottom}
+@keyframes perkflash{0%,50%{transform:scale(1.25);filter:brightness(1.8)}100%{transform:none;filter:none}}

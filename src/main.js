@@ -14,7 +14,7 @@ import { createFx } from './fx.js';
 import { PRANKS, IMMUNE, createPrankLooks } from './pranks.js';
 import { makeSky } from './scenery.js';
 import { ITEMS, createItems } from './items.js';
-import { createUI } from './ui.js';
+import { createUI, PERKS } from './ui.js';
 import { part, makeGun, label } from './models.js';
 import { initAudio, suspendAudio, toggleMute, sfx, volumes, setVolume, setTrack } from './audio.js';
 
@@ -101,7 +101,7 @@ function buildStations(map) {
       for (const x of [-0.8, 0.8]) part(g, 'box', 0xe0b840, 0.2, 1.75, 1.4, x, 0.8, 0);
       s.title = `Mystery Chest · ${s.cost}`;
     } else {
-      const c = { hearty: 0xd85040, quick: 0x50b0e0, swift: 0x70c850, fizz: 0xff7ab8 }[s.perk];
+      const c = PERKS[s.perk].color;
       part(g, 'box', 0x8d877a, 1.8, 0.6, 1.8, 0, 0.3, 0);
       part(g, 'cyl', 0x8d877a, 0.8, 1.0, 0.8, 0, 1.0, 0);
       part(g, 'ball', c, 1.0, 1.0, 1.0, 0, 2.0, 0, { emissive: 0x222222 });

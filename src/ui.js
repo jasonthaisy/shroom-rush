@@ -7,8 +7,16 @@ import { ITEMS } from './items.js';
 
 const $ = id => document.getElementById(id);
 
+// perk names and station colours: the shops (main.js) and the perks panel share this
+export const PERKS = {
+  hearty: { name: 'Hearty', color: 0xd85040 },
+  quick: { name: 'Nimble', color: 0x50b0e0 },
+  swift: { name: 'Breeze', color: 0x70c850 },
+  fizz: { name: 'Fizz', color: 0xff7ab8 },
+};
+
 export function createUI() {
-  let msgTime = 0, hitTime = 0, shownItem = null;
+  let msgTime = 0, hitTime = 0, shownItem = null, shownPerks = null;
   const mini = $('minimap').getContext('2d');
   const text = (id, v) => { const el = $(id); if (el.textContent !== String(v)) el.textContent = v; };
 
@@ -64,7 +72,20 @@ export function createUI() {
       $('hpfill').style.width = `${p.hp / p.maxHp * 100}%`;
       text('hptext', `${Math.ceil(p.hp)} / ${p.maxHp}`);
       text('coins', g.coins);
-      text('perks', Object.keys(p.perks).map(k => ({ hearty: 'Hearty', quick: 'Nimble', swift: 'Breeze', fizz: 'Fizz' })[k]).join(' · '));
+    const owned = Object.keys(p.perks).filter(k => PERKS[k]), key = owned.join();
+      if (key !== shownPerks) {   // rebuild the chips only when the set changes; a new perk pops
+        const box = $('perks'), grew = owned.length > (shownPerks || '').split(',').filter(Boolean).length;
+        box.textContent = '';
+        for (const k of owned) {
+          const chip = document.createElement('span'), dot = document.createElement('i');
+          dot.style.background = '#' + PERKS[k].color.toString(16).padStart(6, '0');
+          chip.append(dot, PERKS[k].name);
+          box.append(chip);
+        }
+        box.classList.toggle('hidden', !owned.length);
+        if (grew && shownPerks !== null) { box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash'); }
+        shownPerks = key;
+      }
       text('gunname', gun.name);
       text('ammo', g.reloading > 0 ? 'reloading…' : `${gun.clip} / ${gun.ammo}`);
       const meter = $('windmeter'), wound = gun.windup && g.wind > 0;   // wind-up guns: a brass ring fills while winding
