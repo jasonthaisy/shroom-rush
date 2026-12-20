@@ -17,6 +17,9 @@ Object.assign(GUNS, {
 });
 // Funhouse only (no chest has it): hold to wind, release to fire. charge 0..1 sets damage, pierce and knockback.
 GUNS.popper = { name: 'Wind-Up Popper', prank: 'cork', dmg: 150, rate: 0.35, mag: 6, reserve: 48, reload: 2.4, spread: 0.004, kick: 0.04, auto: false, windup: 1.2, maxDmg: 900, maxPierce: 6, push: 4, color: 0xe0a060, sound: 200 };
+// Mansion mystery chest only: one pull launches a volley of small homing firework rockets. One "ammo" is one volley.
+GUNS.pinwheel = { name: 'Pinwheel Barrage', prank: 'shove', dmg: 75, rate: 0.8, mag: 4, reserve: 24, reload: 2.4, spread: 0, kick: 0.03, auto: false, splash: 2.0,
+  volley: 5, fan: 0.12, rocketSpeed: 26, turn: 4, seekRange: 30, seekCone: 35, fuse: 1.6, color: 0xff70d0, sound: 260 };
 export const newGun = id => ({ id, ...GUNS[id], clip: GUNS[id].mag, ammo: GUNS[id].reserve });
 
 // distance along a ray to a sphere, or Infinity
@@ -34,6 +37,90 @@ function wallDistance(map, o, d, max) {
   return max;
 }
 
+const TRAIL = [0xff70d0, 0x9affd0, 0xffe040, 0xffffff];
+const ROCKET_COLORS = [0xff70d0, 0x7affc0, 0xffe040, 0xff70d0, 0x7affc0];
+const rocketBox = new THREE.BoxGeometry(1, 1, 1);
+
+// The fan of start directions: a small pinwheel of offsets around the aim.
+export function volleyDirs(gun, base) {
+  const right = new THREE.Vector3().crossVectors(base, new THREE.Vector3(0, 1, 0));
+  if (right.lengthSq() < 1e-4) right.set(1, 0, 0);
+  right.normalize();
+  const up = new THREE.Vector3().crossVectors(right, base).normalize();
+  const turn = Math.random() * 6.283;
+  return Array.from({ length: gun.volley }, (_, i) => {
+    const a = turn + i / gun.volley * 6.283;
+    return base.clone().addScaledVector(right, Math.cos(a) * gun.fan).addScaledVector(up, Math.sin(a) * gun.fan).normalize();
+  });
+}
+
+// Pick a monster for each rocket: the nearest awake, visible ones inside the forward cone, shared out one each,
+// then wrapping round (so a lone monster gets all of them).
+function pickTargets(game, gun, from, base) {
+  const cos = Math.cos(gun.seekCone * Math.PI / 180);
+  const seen = game.monsters.list.filter(m => {
+    if (m.hidden || m.fake) return false;
+    const to = m.bodyPos().sub(from), dist = to.length();
+    if (dist > gun.seekRange || dist < 0.01 || to.dot(base) / dist < cos) return false;
+    return wallDistance(game.map, from, to.divideScalar(dist), dist) >= dist - m.bodyR - 0.3;
+  }).sort((a, b) => a.pos.distanceTo(from) - b.pos.distanceTo(from));
+  return Array.from({ length: gun.volley }, (_, i) => seen.length ? seen[i % seen.length] : null);
+}
+
+// Flies the rockets. `live` rockets hurt things; the copies drawn for teammates only look the part.
+// aims: [{ dir, target }] where target is a monster (or null).
+export function launchVolley(game, gun, from, aims, live, mates = []) {
+  const { map, monsters, fx } = game;
+  const hit = new Set();
+  aims.forEach(({ dir, target }, i) => {
+    const mesh = new THREE.Group();
+    const col = ROCKET_COLORS[i % ROCKET_COLORS.length];
+    const body = new THREE.Mesh(rocketBox, new THREE.MeshBasicMaterial({ color: col }));
+    body.scale.set(0.14, 0.14, 0.4);
+    const tip = new THREE.Mesh(rocketBox, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    tip.scale.set(0.2, 0.2, 0.12); tip.position.z = 0.24;
+    mesh.add(body, tip);
+    mesh.position.copy(from);
+    const v = dir.clone();
+    let trail = 0;
+    const explode = () => {
+      const at = mesh.position.clone();
+      fx.burst(at, [0xff70d0, 0x7affc0, 0xffe040, 0xffffff], 22, 5, 0.16);
+      fx.flash(at, 0xffffff);
+      if (!live) return;
+      sfx.pop();
+      for (const m of mates) {
+        const away = new THREE.Vector3(m.pos.x - at.x, 0, m.pos.z - at.z);
+        if (!hit.has(m) && new THREE.Vector3(m.pos.x, m.pos.y + 0.9, m.pos.z).distanceTo(at) - 0.7 < gun.splash) { hit.add(m); game.coop.prank(m.id, gun.prank, away.lengthSq() > 0.25 ? away.normalize() : v); }
+      }
+      for (const m of [...monsters.list]) {
+        const dist = m.bodyPos().distanceTo(at) - m.bodyR;
+        if (dist >= gun.splash) continue;
+        game.hitMonster(m, gun.dmg * (1 - Math.max(0, dist) / gun.splash * 0.5), false, false, gun);
+      }
+    };
+    fx.play(mesh, gun.fuse, (it, dt) => {
+      if (target && monsters.list.includes(target) && !target.hidden) {
+        const want = target.bodyPos().sub(mesh.position);
+        const angle = v.angleTo(want);
+        if (angle > 1e-4) v.lerp(want.normalize(), Math.min(1, gun.turn * dt / angle)).normalize();
+      }
+      const steps = Math.ceil(gun.rocketSpeed * dt / 0.3), len = gun.rocketSpeed * dt / steps;
+      for (let k = 0; k < steps; k++) {
+        mesh.position.addScaledVector(v, len);
+        const p = mesh.position;
+        let stop = map.stopsShot(p.x, p.y, p.z);
+        if (!stop && live) stop = monsters.list.some(m => !m.hidden && (m.bodyPos().distanceTo(p) < m.bodyR + 0.15 || m.headPos().distanceTo(p) < m.headR + 0.15));
+        if (!stop && !live && target && monsters.list.includes(target)) stop = target.bodyPos().distanceTo(p) < target.bodyR + 0.15;
+        if (stop) { it.life = 0; break; }
+      }
+      mesh.lookAt(mesh.position.clone().add(v));
+      trail -= dt;
+      if (trail <= 0) { trail = 0.03; fx.burst(mesh.position, TRAIL, 2, 0.6, 0.09); }
+    }, explode);
+  });
+}
+
 // Shots follow the crosshair, starting level with the player so nothing behind them is hit.
 export function fire(game, gun, charge = 0) {
   const { camera, map, player, monsters, fx } = game;
@@ -46,6 +133,16 @@ export function fire(game, gun, charge = 0) {
   const wound = gun.windup ? charge : 0;   // wind-up guns: damage, pierce and knockback all grow with the wind
   const dmg = gun.windup ? gun.dmg + (gun.maxDmg - gun.dmg) * charge : gun.dmg;
   const reach = gun.windup ? 1 + Math.round((gun.maxPierce - 1) * charge) : gun.pierce || 1;
+  if (gun.volley) {
+    const dirs = volleyDirs(gun, base), targets = pickTargets(game, gun, muzzle, base);
+    launchVolley(game, gun, muzzle, dirs.map((dir, i) => ({ dir, target: targets[i] })), true, mates);
+    if (coop?.on()) coop.volley(muzzle, dirs, targets.map(t => t?.id ?? null), gun.id);
+    fx.flash(muzzle, gun.color);
+    fx.burst(muzzle, TRAIL, 8, 3, 0.12);
+    player.kick(Math.min(1, 0.3 + gun.kick * 14));
+    sfx.shot(gun.sound);
+    return;
+  }
   const pranked = new Set();
   const prank = (m, dir) => { if (!pranked.has(m)) { pranked.add(m); coop.prank(m.id, gun.prank, dir); } };
 

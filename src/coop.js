@@ -8,6 +8,7 @@ import { snowWallMesh } from './grumpy.js';
 import { lookMesh } from './funhouse.js';
 import { TYPES } from './monsters.js';
 import { sfx } from './audio.js';
+import { GUNS, launchVolley } from './weapons.js';
 
 const MAX_PLAYERS = 4, RATE = 1 / 15;
 const round = v => Math.round(v * 100) / 100;
@@ -121,6 +122,7 @@ export function createCoop(game, hooks) {
         }
         if (d.t === 'stun' && mon) mon.stun = d.stun;
         if (d.t === 'shothit') { const s = game.monsters.shots.find(x => x.id === d.id && x.shootable); if (s) game.monsters.onShotHit(s); }
+        if (d.t === 'volley') { drawVolley(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
         if (d.t === 'shot') { drawShot(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
         if (d.t === 'itemfx') { hooks.itemFx(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
         if (d.t === 'wake') c.wake(d.who);
@@ -198,6 +200,7 @@ export function createCoop(game, hooks) {
       drawHazards(d);
     }
     if (d.t === 'shot') drawShot(d);
+    if (d.t === 'volley') drawVolley(d);
     if (d.t === 'prank') hooks.prank(d.fx, d.from, d.dir);
     if (d.t === 'fizz') {
       const m = game.monsters.list.find(x => x.id === d.id);
@@ -256,6 +259,19 @@ export function createCoop(game, hooks) {
   c.shot = (a, b, color) => {
     if (!c.on() || c.lobby || !link) return;
     const d = { t: 'shot', a: [round(a.x), round(a.y), round(a.z)], b: [round(b.x), round(b.y), round(b.z)], c: color };
+    if (c.host()) link.all(d); else link.send(d);
+  };
+
+  // a Pinwheel Barrage volley: others only see the rockets fly (the shooter's own game does the damage)
+  const drawVolley = d => {
+    const gun = GUNS[d.g];
+    if (!gun || !game.map) return;
+    const aims = d.d.map((v, i) => ({ dir: new THREE.Vector3(...v), target: game.monsters.list.find(m => m.id === d.t2[i]) || null }));
+    launchVolley(game, gun, new THREE.Vector3(...d.a), aims, false);
+  };
+  c.volley = (from, dirs, ids, gunId) => {
+    if (!c.on() || c.lobby || !link) return;
+    const d = { t: 'volley', g: gunId, a: [round(from.x), round(from.y), round(from.z)], d: dirs.map(v => [round(v.x), round(v.y), round(v.z)]), t2: ids };
     if (c.host()) link.all(d); else link.send(d);
   };
 

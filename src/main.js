@@ -329,7 +329,7 @@ function nearby() {
       text: `[E] Open the Mystery Chest (${s.cost})`,
       act: () => {
         if (!pay(s.cost)) return;
-        const pool = ['bramble', 'ironbark', 'thunder', 'longreach', 'longreach', 'bubble', 'bubble'].filter(id => !game.guns.some(g => g.id === id));
+        const pool = ['bramble', 'ironbark', 'thunder', 'longreach', 'longreach', 'bubble', 'bubble', ...(game.mapId === 'mansion' ? ['pinwheel'] : [])].filter(id => !game.guns.some(g => g.id === id));
         const id = pool[Math.random() * pool.length | 0];
         give(id);
         ui.message(`You found the ${GUNS[id].name}!`);

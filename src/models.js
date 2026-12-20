@@ -74,6 +74,18 @@ export function makeGun(id) {
     g.userData.key = key;
   }
   if (id === 'comet') { tube(0x5a3a80, 0.3, 0.9, 0.08, 0.2); tube(0xff70d0, 0.34, 0.08, 0.08, 0.64); tube(0xffd83d, 0.34, 0.08, 0.08, -0.2); box(dark, 0.1, 0.22, 0.12, -0.14, 0.06); }
+  if (id === 'pinwheel') {
+    box(0x5a3a80, 0.2, 0.22, 0.4, 0.0, 0.0);                      // purple body
+    box(0x5a3a80, 0.1, 0.2, 0.12, -0.14, -0.04);                  // grip
+    part(g, 'cyl', 0xffe040, 0.34, 0.06, 0.34, 0, 0.02, 0.3).rotation.x = Math.PI / 2;   // rear plate of the drum
+    const cols = [0xff70d0, 0x7affc0, 0xffe040, 0xff70d0, 0x7affc0];
+    cols.forEach((c, k) => {
+      const a = k / 5 * Math.PI * 2;
+      tube(c, 0.1, 0.34, 0.02 + Math.cos(a) * 0.1, 0.46, Math.sin(a) * 0.1);   // five stubby tubes round a ring
+      part(g, 'ball', 0xffffff, 0.07, 0.07, 0.07, Math.sin(a) * 0.1, 0.02 + Math.cos(a) * 0.1, 0.64);   // rocket tips
+    });
+    tube(0xffe040, 0.34, 0.05, 0.02, 0.62);                       // front ring
+  }
   return g;
 }
 
