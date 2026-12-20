@@ -19,6 +19,7 @@ export function createUI() {
       $('pause').classList.toggle('hidden', state !== 'paused');
       $('over').classList.toggle('hidden', state !== 'over');
       $('hud').classList.toggle('hidden', state === 'menu');
+      if (state === 'menu') { $('splat').classList.remove('go'); $('splat').textContent = ''; }
     },
     message(t, time = 2.5) { $('msg').textContent = t; msgTime = time; },
     // cream blobs cover the screen and fade over 2.5 s
@@ -33,6 +34,8 @@ export function createUI() {
       }
       void box.offsetWidth;
       box.classList.add('go');
+      // clear it once faded, or re-showing the HUD replays the animation and the cream comes back
+      box.onanimationend = () => { box.classList.remove('go'); box.textContent = ''; };
     },
     hit(cap) { hitTime = 0.12; $('hitmark').style.color = cap ? '#ffd83d' : '#fff'; },
     result(wave, poofs, best) {
