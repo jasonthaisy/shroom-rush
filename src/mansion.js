@@ -819,6 +819,12 @@ export function buildMansion(scene) {
     },
     tunnels,
     // in the Big Top a monster follows the flow field instead of walking straight at you across a pit or a ledge
+    // flyers in the Big Top cruise at the player's level (capped at the landings), so they sail over the pits and springs
+    airFloor(m, p) {
+      const i = toCell(m.x), j = toCell(m.z);
+      if (!inGrid(i, j) || zone[K(i, j)] !== 5) return undefined;
+      return Math.max(heightAt(m.x, m.z), Math.min(p.y, UPPER));
+    },
     flowOnly(m, p) {
       const i = toCell(m.x), j = toCell(m.z);
       if (!inGrid(i, j) || zone[K(i, j)] !== 5) return false;

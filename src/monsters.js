@@ -517,7 +517,9 @@ export function createMonsters(scene, map, fx) {
       m.slow = Math.max(0, (m.slow || 0) - dt);
       if (m.kind === 'jelly' && !m.airborne && !m.hidden) hopJelly(m, dt);
       // flyers head straight there, over walls and props
-      let [dx, dz] = m.fly && m.kind !== 'flutterbook' ? [goal.x - m.pos.x, goal.z - m.pos.z] : steer(m, goal);
+      // in the Big Top a Flutterbook flies straight over the pits and springs whenever no wall is in the way
+      const air = m.fly ? map.airFloor?.(m.pos, player.pos) : undefined;
+      let [dx, dz] = m.fly && (m.kind !== 'flutterbook' || (air !== undefined && clearLine(m.pos, goal))) ? [goal.x - m.pos.x, goal.z - m.pos.z] : steer(m, goal);
       const len = Math.hypot(dx, dz) || 1;
       dx /= len; dz /= len;
       let speed = m.speed;
@@ -559,9 +561,10 @@ export function createMonsters(scene, map, fx) {
       else if (FUNHOUSE_KINDS.has(m.kind)) speed *= funhouseTrick(m, dt, player, dist, onHit, tools);
       if (m.fly) {
         // cruise high, swoop down when close
-        let height = floorY + (dist < 5 ? 0.15 : 2.2);
+        const base = air ?? floorY;   // Big Top: the player's level, not the pit below
+        let height = base + (dist < 5 ? 0.15 : 2.2);
         // a Flutterbook never swoops and stays under the ceiling (basement is only 6 tall)
-        if (m.kind === 'flutterbook') height = Math.min(floorY + 2.0, map.ceilingAt(m.pos.x, m.pos.z) - 0.6);
+        if (m.kind === 'flutterbook') height = Math.min(base + 2.0, map.ceilingAt(m.pos.x, m.pos.z) - 0.6);
         m.pos.y += (height - m.pos.y) * Math.min(1, dt * 3);
       }
 
