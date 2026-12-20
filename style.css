@@ -61,6 +61,7 @@ h1{font-size:52px}
 .map{min-width:250px;padding:14px 30px}
 .map b{font-size:18px;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}.map span{font-size:12px;font-weight:normal;color:#d8d0b8}
 .map i{font-style:normal;font-size:11px;background:#ff7aa8;color:#3a1020;border-radius:8px;padding:1px 6px;margin-left:4px;vertical-align:middle}
+.map i.easy{background:#8fd8ff;color:#0e2a3a}.map i.mid{background:#7ad870;color:#123a10}
 .map.sel{border-color:#ffd83d;background:#8a7540}
 
 #actions{display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap}
