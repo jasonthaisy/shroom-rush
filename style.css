@@ -50,7 +50,8 @@ button:hover{background:#84734f}
 #dev{z-index:5;background:#14130cf2}#dev input,#dev select{font:bold 16px Verdana;padding:4px 8px;width:170px;margin-left:10px}
 #coop{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center}
 #code{font:bold 20px Verdana;width:120px;text-align:center;text-transform:uppercase;padding:8px;margin-right:6px;border:4px solid #a8966f;border-radius:4px}
-#netnote{font-size:18px;color:#8ff0ff;min-height:22px}
+/* connection messages sit at the top of the menu, above the title, without moving anything else */
+#netnote{position:absolute;top:14px;left:0;right:0;margin:0;font-size:18px;color:#8ff0ff;text-align:center;pointer-events:none}
 h1{font-size:52px}
 #sound{z-index:4;background:#14130cf2}
 #sound label{display:flex;align-items:center;gap:12px;font-size:18px;width:min(460px,90vw)}
