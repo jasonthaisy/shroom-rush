@@ -64,6 +64,9 @@ export function fire(game, gun) {
     const taken = hits.slice(0, gun.pierce || 1);
     const end = origin.clone().addScaledVector(d, taken.length === (gun.pierce || 1) ? taken.at(-1).t : wall);
     fx.tracer(muzzle, end, gun.color);
+    // monster shots that can be shot (homing planes and the like): anything the ray passes within 0.5 of
+    const reach = origin.distanceTo(end);
+    for (const s of monsters.shootables()) if (raySphere(origin, d, s.mesh.position, 0.5) <= reach) game.shotHit(s);
     if (gun.splash) {
       fx.burst(end, [0x8fe4ff, 0xffffff, 0xc8a0ff], 26, 6, 0.3);
       for (const m of mates) {

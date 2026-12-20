@@ -28,6 +28,14 @@ addGrumpTypes(TYPES);
 // what each monster breaks into
 const SPLITS = { slime: 'slimemid', slimemid: 'slimekid', kingslime: 'slime' };
 
+// How much of a hit a monster takes. Every bullet and ability hit goes through here (see game.hitMonster
+// in main.js), on the host and on a guest who claims the hit. Default 1; new monsters add cases by m.kind
+// (Clockmouse unwound, Tin Tock front armour, Jack-in-the-Box shut, Mirage glare). `shooterPos` is the
+// position of whoever fired. Must only read state a guest also sees (m.state, m.pos, m.stateT, ...).
+export function damageScale(m, shooterPos) {
+  return 1;
+}
+
 const MAX_SUMMONED = 4;   // King Slime's summoned slimes alive at once
 
 export function createMonsters(scene, map, fx) {
@@ -37,12 +45,30 @@ export function createMonsters(scene, map, fx) {
   const walls = [];     // snow walls that stop bullets
   const shots = [];     // snowballs in the air
   const puddles = [];   // sticky slime left by the king
+  const ghostShots = [];   // a guest's copies of the host's shootable shots: { id, mesh: { position } }
+  let nextShotId = 0;
   const snowGeo = new THREE.IcosahedronGeometry(0.26, 1), puddleGeo = new THREE.CircleGeometry(1, 20);
   const thornMat = new THREE.MeshLambertMaterial({ color: 0x3a7a30, emissive: 0x224411 });
   const sporeMat = new THREE.MeshLambertMaterial({ color: 0x9a5ac8, emissive: 0x331155, transparent: true, opacity: 0.6, depthWrite: false });
   const bombMat = new THREE.MeshLambertMaterial({ color: 0xff7030, emissive: 0x882200, transparent: true, opacity: 0.7, depthWrite: false });
   const snowMat = new THREE.MeshLambertMaterial({ color: 0xf4fbff, emissive: 0x335566 });
   const puddleMat = new THREE.MeshLambertMaterial({ color: 0x4fc488, emissive: 0x114422, transparent: true, opacity: 0.75, depthWrite: false });
+
+  // Every monster shot goes through here so it gets a stable id. A shot may also carry:
+  //   shootable: true   player bullets passing within ~0.5 call onShotHit(shot)
+  //   onShot(shot)      what being shot does (the spawner sets it; the shot is not removed unless it says so)
+  //   fx                a player effect applied on hit ('splat', 'flip', 'launch'), see hurt() in main.js
+  //   push              Vector3 shove on hit
+  function addShot(shot) {
+    shot.id = ++nextShotId;
+    shots.push(shot);
+    return shot;
+  }
+  const shootables = () => [...shots.filter(s => s.shootable), ...ghostShots];
+  function onShotHit(shot) {
+    fx.burst(shot.mesh.position.clone(), [0xffffff, 0xfff0a0], 5, 3, 0.1);
+    shot.onShot?.(shot);
+  }
 
   function spawn(type, x, z, hpScale, speedScale, entry) {
     const t = TYPES[type];
@@ -93,7 +119,7 @@ export function createMonsters(scene, map, fx) {
   // a red warning circle on the ground
   function stompRing(at, radius = 7) {
     const ring = new THREE.Group();
-    ring.position.set(at.x, 0.06, at.z);
+    ring.position.set(at.x, map.heightAt(at.x, at.z) + 0.06, at.z);
     for (let k = 0; k < 28; k++) part(ring, 'box', 0xff5030, radius * 0.11, 0.08, 0.3, Math.cos(k / 28 * 6.283) * radius, 0, Math.sin(k / 28 * 6.283) * radius).rotation.y = -k / 28 * 6.283 + Math.PI / 2;
     ring.userData.radius = radius;
     scene.add(ring);
@@ -103,12 +129,13 @@ export function createMonsters(scene, map, fx) {
 
   function throwSnow(m, player) {
     const mesh = new THREE.Mesh(snowGeo, snowMat);
-    mesh.position.set(m.pos.x, 1.1, m.pos.z);
+    const startY = map.heightAt(m.pos.x, m.pos.z) + 1.1;
+    mesh.position.set(m.pos.x, startY, m.pos.z);
     scene.add(mesh);
     const time = Math.max(0.55, Math.hypot(player.pos.x - m.pos.x, player.pos.z - m.pos.z) / 11);
     const v = new THREE.Vector3((player.pos.x - m.pos.x) / time, 0, (player.pos.z - m.pos.z) / time);
-    v.y = (player.pos.y + 1 - 1.1) / time + 6 * time;
-    shots.push({ mesh, v, dmg: m.dmg, life: 3, grav: 12, chill: 1.8 });
+    v.y = (player.pos.y + 1 - startY) / time + 6 * time;
+    addShot({ mesh, v, dmg: m.dmg, life: 3, grav: 12, chill: 1.8 });
   }
 
   // King Slime's Royal Splash: crouch, leap to where you stood, leave sticky puddles
@@ -121,9 +148,11 @@ export function createMonsters(scene, map, fx) {
     m.stateT -= dt;
     if (m.state === 'crouch') {
       if (m.stateT <= 0) {
-        m.from = m.pos.clone().setY(0);
-        m.to = player.pos.clone().setY(0);
+        m.from = m.pos.clone();
+        m.from.y = map.heightAt(m.from.x, m.from.z);
+        m.to = player.pos.clone();
         map.collide(m.to, 0.9);
+        m.to.y = map.heightAt(m.to.x, m.to.z);
         m.ring = stompRing(m.to, 5);
         m.state = 'leap';
         m.stateT = 1.3;
@@ -133,9 +162,9 @@ export function createMonsters(scene, map, fx) {
     }
     const k = Math.min(1, 1 - m.stateT / 1.3);
     m.pos.lerpVectors(m.from, m.to, k);
-    m.pos.y = Math.sin(k * Math.PI) * 9;
+    m.pos.y += Math.sin(k * Math.PI) * 9;
     if (k >= 1) {
-      m.pos.y = 0;
+      m.pos.y = m.to.y;
       m.airborne = false;
       m.state = 'walk';
       m.special = 6;
@@ -143,16 +172,17 @@ export function createMonsters(scene, map, fx) {
       scene.remove(m.ring);
       m.ring = null;
       sfx.poof();
-      fx.burst(m.pos.clone().setY(0.3), [m.color, 0xffffff], 50, 11, 0.4);
-      if (Math.hypot(player.pos.x - m.pos.x, player.pos.z - m.pos.z) < 5 && player.pos.y < 0.5) onHit(m.dmg, 2);
+      fx.burst(m.pos.clone().setY(m.pos.y + 0.3), [m.color, 0xffffff], 50, 11, 0.4);
+      if (Math.hypot(player.pos.x - m.pos.x, player.pos.z - m.pos.z) < 5 && player.pos.y - m.pos.y < 0.5) onHit(m.dmg, 2);
       for (let i = 0; i < 3; i++) {
         const spot = new THREE.Vector3(m.pos.x + Math.cos(i * 2.1) * 3.4, 0, m.pos.z + Math.sin(i * 2.1) * 3.4);
         if (map.solidAt(spot.x, spot.z)) continue;
+        spot.y = map.heightAt(spot.x, spot.z);
         const mesh = new THREE.Mesh(puddleGeo, puddleMat);
         mesh.rotation.x = -Math.PI / 2;
-        mesh.position.set(spot.x, 0.05 + i * 0.004, spot.z);
+        mesh.position.set(spot.x, spot.y + 0.05 + i * 0.004, spot.z);
         scene.add(mesh);
-        puddles.push({ mesh, life: 8, r: 2.2 });
+        puddles.push({ mesh, life: 8, r: 2.2, floor: spot.y });
       }
       // the grumpy one brings two grumpy Big Slimes down with every leap, up to the limit.
       // A summoned slime counts until all of its pieces are gone.
@@ -183,7 +213,7 @@ export function createMonsters(scene, map, fx) {
       if (m.grumpy && (m.stateT <= 0 || dist < 6)) {
         zone(m.pos, bombMat, 3, 1.6, { bomb: m.dmg });
         const x = m.player.pos.x - Math.sin(m.player.yaw) * 3, z = m.player.pos.z - Math.cos(m.player.yaw) * 3;
-        if (!map.solidAt(x, z)) m.pos.set(x, 0, z);
+        if (!map.solidAt(x, z)) m.pos.set(x, map.heightAt(x, z), z);
         m.state = 'rise';
         m.stateT = 0.7;
         return 0;
@@ -191,7 +221,7 @@ export function createMonsters(scene, map, fx) {
       if (m.stateT <= 0 || dist < 3.5) {
         m.state = 'rise';
         m.stateT = 0.7;
-        fx.burst(m.pos.clone().setY(0.1), [0x8a5a30, 0x6a4426], 14, 4, 0.2);
+        fx.burst(m.pos.clone().setY(m.pos.y + 0.1), [0x8a5a30, 0x6a4426], 14, 4, 0.2);
       }
       return 1.9;
     }
@@ -205,10 +235,10 @@ export function createMonsters(scene, map, fx) {
     list, fx, clearLine,
     thorn(at, angle, dmg) {
       const mesh = new THREE.Mesh(snowGeo, thornMat);
-      mesh.position.set(at.x, 0.8, at.z);
+      mesh.position.set(at.x, map.heightAt(at.x, at.z) + 0.8, at.z);
       mesh.scale.setScalar(0.7);
       scene.add(mesh);
-      shots.push({ mesh, v: new THREE.Vector3(Math.sin(angle) * 9, 0, Math.cos(angle) * 9), dmg, life: 1.4, grav: 0, chill: 0 });
+      addShot({ mesh, v: new THREE.Vector3(Math.sin(angle) * 9, 0, Math.cos(angle) * 9), dmg, life: 1.4, grav: 0, chill: 0 });
     },
     snowWall(at, dir) {
       const wall = snowWallMesh(at, dir);
@@ -226,9 +256,10 @@ export function createMonsters(scene, map, fx) {
   function zone(at, material, radius, life, extra) {
     const mesh = new THREE.Mesh(puddleGeo, material);
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(at.x, 0.07, at.z);
+    const floor = map.heightAt(at.x, at.z);
+    mesh.position.set(at.x, floor + 0.07, at.z);
     scene.add(mesh);
-    puddles.push({ mesh, life, r: radius, ...extra });
+    puddles.push({ mesh, life, r: radius, floor, ...extra });
   }
 
   function updateHazards(dt, players, onHit) {
@@ -251,7 +282,7 @@ export function createMonsters(scene, map, fx) {
       each(player => {
         if (hit || Math.hypot(p.x - player.pos.x, p.z - player.pos.z) >= 0.8 || p.y <= player.pos.y || p.y >= player.pos.y + 2.2) return;
         hit = true;
-        onHit(player, s.dmg, s.chill);
+        onHit(player, s.dmg, s.chill, s.push, 0, s.fx);
       });
       if (hit || s.life <= 0 || map.stopsShot(p.x, p.y, p.z)) {
         fx.burst(p.clone(), [0xffffff, 0xbfe8ff], 8, 3, 0.14);
@@ -266,14 +297,14 @@ export function createMonsters(scene, map, fx) {
       if (u.bomb) {
         u.mesh.scale.setScalar(u.r * (0.85 + Math.sin(u.life * 25) * 0.15));
         if (u.life <= 0) {
-          fx.burst(u.mesh.position.clone().setY(0.3), [0xffa040, 0x8a5a30], 30, 9, 0.3);
-          each(player => { if (Math.hypot(u.mesh.position.x - player.pos.x, u.mesh.position.z - player.pos.z) < u.r) onHit(player, u.bomb); });
+          fx.burst(u.mesh.position.clone().setY(u.floor + 0.3), [0xffa040, 0x8a5a30], 30, 9, 0.3);
+          each(player => { if (Math.abs(player.pos.y - u.floor) < 3 && Math.hypot(u.mesh.position.x - player.pos.x, u.mesh.position.z - player.pos.z) < u.r) onHit(player, u.bomb); });
           scene.remove(u.mesh);
           puddles.splice(i, 1);
         }
         continue;
       }
-      each(player => { if (player.pos.y < 0.3 && Math.hypot(u.mesh.position.x - player.pos.x, u.mesh.position.z - player.pos.z) < u.r) onHit(player, 0, 0.25); });
+      each(player => { if (player.pos.y - u.floor < 0.3 && Math.hypot(u.mesh.position.x - player.pos.x, u.mesh.position.z - player.pos.z) < u.r) onHit(player, 0, 0.25); });
       if (u.life <= 0) { scene.remove(u.mesh); puddles.splice(i, 1); }
     }
   }
@@ -324,7 +355,7 @@ export function createMonsters(scene, map, fx) {
           m.stateT -= dt;
           if (m.stateT <= 0) {
             fx.burst(m.pos.clone(), [0xc8b080, 0xffffff], 40, 10, 0.35);
-            for (const p of awake) if (Math.hypot(p.pos.x - m.pos.x, p.pos.z - m.pos.z) < 7 && p.pos.y < 0.5) hit(p, m.dmg);
+            for (const p of awake) if (Math.hypot(p.pos.x - m.pos.x, p.pos.z - m.pos.z) < 7 && p.pos.y - floorY < 0.5) hit(p, m.dmg);
             scene.remove(m.ring);
             m.ring = null;
             m.state = 'walk';
@@ -457,9 +488,10 @@ export function createMonsters(scene, map, fx) {
     for (const m of [...list]) remove(m);
     for (const r of rings) scene.remove(r);
     for (const s of [...shots, ...puddles]) scene.remove(s.mesh);
+    ghostShots.length = 0;
     for (const w of walls) scene.remove(w.mesh);
     rings.length = shots.length = puddles.length = walls.length = pendingMerge.length = 0;
   }
 
-  return { list, rings, vanish, follow, tools, shots, walls, puddles, spawn, damage, update, clear };
+  return { list, rings, vanish, follow, tools, shots, ghostShots, shootables, onShotHit, addShot, walls, puddles, spawn, damage, update, clear };
 }

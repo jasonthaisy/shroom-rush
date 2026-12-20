@@ -6,7 +6,7 @@ import { loadCharacters } from './characters.js';
 import { createCoop } from './coop.js';
 import { heroInfo, HEROES } from './classes.js';
 import { createPlayer } from './player.js';
-import { createMonsters } from './monsters.js';
+import { createMonsters, damageScale } from './monsters.js';
 import { createWaves, POWERUPS } from './waves.js';
 import { GUNS, newGun, fire } from './weapons.js';
 import { createFx } from './fx.js';
@@ -185,9 +185,11 @@ function issue(id) {
 }
 
 // quiet hits come from lingering abilities: no hit coins, sounds or numbers
-game.hitMonster = (m, dmg, cap, quiet, gun) => {
+// `claimed` is a hit a guest already scaled with damageScale before sending it to the host
+game.hitMonster = (m, dmg, cap, quiet, gun, claimed) => {
   if (!game.monsters.list.includes(m) || (m.hidden && !gun?.drill)) return;
   m.hidden = false;
+  if (!claimed) dmg *= damageScale(m, game.player.pos);
   if (coop.guest()) {
     if (!quiet) { ui.hit(cap); sfx.hit(); earn(10); fx.number(m.headPos(), Math.round(dmg), cap); }
     coop.claim(m, game.power.instant > 0 && !m.boss ? 1e9 : dmg, cap, gun);
@@ -394,9 +396,9 @@ function step(dt) {
       coop.mates.forEach(x => coop.wake(x.id));
       if (waves.wave >= 10 && map.reveal()) { ui.message('The trees past the Old Mill are parting…', 5); coop.event({ t: 'reveal' }); }
     }
-    monsters.update(dt, players, (who, dmg, chill, push, steal) => {
-      if (who === player) return hurt(dmg, chill, push, steal);
-      coop.hurt(who, dmg, chill, push, steal);
+    monsters.update(dt, players, (who, dmg, chill, push, steal, fx) => {
+      if (who === player) return hurt(dmg, chill, push, steal, fx);
+      coop.hurt(who, dmg, chill, push, steal, fx);
       return steal || 0;
     });
   }
@@ -422,7 +424,12 @@ function step(dt) {
   if (coop.host() && coop.allDown()) { coop.event({ t: 'over', wave: waves.wave }); gameOver(waves.wave); }
 }
 
-function hurt(dmg, chill, push, steal) {
+// shootable monster shots (homing planes and the like): the host applies it, a guest asks the host to
+game.shotHit = shot => { if (coop.guest()) coop.claimShot(shot.id); else game.monsters.onShotHit(shot); };
+
+game.hurt = (...args) => hurt(...args);   // for tests (window.game is only exposed with ?debug)
+// fx: 'splat' | 'flip' | 'launch' | { rewind: [x, y, z] } | { swap: [x, y, z] }
+function hurt(dmg, chill, push, steal, fx) {
   const { player, map, ability } = game;
   if (ability.shield || player.down || player.prank?.fx === 'honey') return 0;   // stuck in honey: monsters can't touch you
   if (push) { player.pos.x += push.x; player.pos.z += push.z; map.collide(player.pos, 0.45); }
@@ -433,8 +440,24 @@ function hurt(dmg, chill, push, steal) {
     return taken;
   }
   if (dmg) { player.hurt(dmg); sfx.hurt(); }
+  if (fx) playerEffect(fx);
   if (chill) player.chill = Math.max(player.chill || 0, chill);
   return 0;
+}
+function playerEffect(fx) {
+  const { player, map } = game;
+  if (fx === 'splat') { ui.splat(); sfx.splat(); }
+  else if (fx === 'flip') player.flip = 2;
+  else if (fx === 'launch') { player.vy = 9; player.grounded = false; }
+  else if (fx.rewind || fx.swap) {
+    const [x, y, z] = fx.rewind || fx.swap;
+    player.pos.set(x, y, z);
+    map.collide(player.pos, 0.45);
+    player.vy = 0;
+    player.knock = player.dash = null;
+    player.eyeY = player.pos.y;
+    player.camK = undefined;
+  }
 }
 // a teammate's shot landed on me: it never hurts, it only changes how I move
 function prank(kind, from, dir) {

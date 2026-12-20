@@ -26,7 +26,8 @@ export function createPlayer(scene, camera, heroId) {
 
   p.update = (dt, keys, map, aiming, reload = 0) => {
     const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
-    const r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+    p.flip = Math.max(0, (p.flip || 0) - dt);   // 'flip' effect: left and right swapped
+    const r = ((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)) * (p.flip > 0 ? -1 : 1);
     p.sprint = !!(keys.ShiftLeft || keys.ShiftRight) && f > 0 && !aiming;
     p.chill = Math.max(0, (p.chill || 0) - dt);
     p.immune = Math.max(0, (p.immune || 0) - dt);

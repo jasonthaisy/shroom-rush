@@ -40,7 +40,7 @@ export function grumpyTrick(m, dt, player, dist, onHit, w) {
   if (m.kind === 'jelly' && ready && m.squash > 0.7) {
     m.trick = 2.2;
     const side = toward(), flip = Math.random() < 0.5 ? 3 : -3;
-    w.fx.burst(m.pos.clone().setY(0.3), [m.color, 0xffffff], 8, 3, 0.15);
+    w.fx.burst(m.pos.clone().setY(m.pos.y + 0.3), [m.color, 0xffffff], 8, 3, 0.15);
     m.pos.x += side.z * flip;
     m.pos.z -= side.x * flip;
   }
@@ -66,7 +66,7 @@ export function grumpyTrick(m, dt, player, dist, onHit, w) {
 
 export function snowWallMesh(at, dir) {
   const g = new THREE.Group();
-  g.position.set(at.x + dir.x * 1.4, 0, at.z + dir.z * 1.4);
+  g.position.set(at.x + dir.x * 1.4, at.y || 0, at.z + dir.z * 1.4);   // at.y is the floor it stands on
   g.rotation.y = Math.atan2(dir.x, dir.z);
   const spots = [];
   for (const x of [-1, 0, 1]) {

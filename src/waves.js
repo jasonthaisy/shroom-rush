@@ -5,6 +5,30 @@ import { DEBUT, NAMES } from './grumpy.js';
 
 const MAX_ALIVE = 40;
 
+// A map's roster says who turns up when. A map brings its own as `map.roster`; this is Shroom Town's.
+//   pool: [firstWave, [types]] steps, added up as the waves go on
+//   debut: wave -> type that always shows up four times on its first wave
+//   big / bigFrom / bigMax: a big monster that joins from wave bigFrom, one more each wave, up to bigMax
+//   bosses: [type on 5, 15, 25..., type on 10, 20, 30...] (grumpy after wave 10)
+//   grumpDebut / names: wave each grumpy variant debuts on, and how the wave message names it
+//   bossNames: how the wave message names each boss
+export const TOWN_ROSTER = {
+  pool: [
+    [1, ['puffcap', 'puffcap', 'puffcap']],
+    [2, ['bramble', 'bramble', 'piglet', 'piglet']],
+    [3, ['jelly']],
+    [4, ['stump']],
+    [7, ['puffbee', 'puffbee']],
+    [8, ['snowdrop']],
+    [9, ['peekamole', 'peekamole']],
+  ],
+  debut: { 7: 'puffbee', 8: 'snowdrop', 9: 'peekamole' },
+  big: 'slime', bigFrom: 6, bigMax: 4,
+  bosses: ['king', 'kingslime'],
+  grumpDebut: DEBUT, names: NAMES,
+  bossNames: { king: 'King Truffle', kingslime: 'King Slime' },
+};
+
 export function createWaves(game) {
   const w = { wave: 0, queue: [], timer: 0, rest: 3, active: false };
 
@@ -14,43 +38,34 @@ export function createWaves(game) {
   w.start = () => {
     w.wave++;
     const count = 5 + w.wave * 3;
-    // a map can run on a single monster (the Funhouse Mansion test map: cotton candy sheep)
-    if (game.map.onlyMonster) {
-      w.queue = w.empty ? [] : Array.from({ length: count }, () => game.map.onlyMonster);
-      w.active = true;
-      game.ui.message(`Wave ${w.wave}`);
-      sfx.wave();
-      return;
-    }
-    const pool = ['puffcap', 'puffcap', 'puffcap'];
-    if (w.wave >= 2) pool.push('bramble', 'bramble', 'piglet', 'piglet');
-    if (w.wave >= 3) pool.push('jelly');
-    if (w.wave >= 4) pool.push('stump');
-    if (w.wave >= 7) pool.push('puffbee', 'puffbee');
-    if (w.wave >= 8) pool.push('snowdrop');
-    if (w.wave >= 9) pool.push('peekamole', 'peekamole');
+    const R = game.map.roster || TOWN_ROSTER;
+    const known = t => !!TYPES[t];   // a roster may name monsters that don't exist yet: they are skipped
+    const pool = [];
+    for (const [from, types] of R.pool) if (w.wave >= from) pool.push(...types.filter(known));
     w.queue = Array.from({ length: count }, () => pool[Math.random() * pool.length | 0]);
     // a newcomer's first wave always features a few of them
-    const debut = { 7: 'puffbee', 8: 'snowdrop', 9: 'peekamole' }[w.wave];
-    if (debut) for (let i = 0; i < 4; i++) w.queue[(i * 5 + 1) % w.queue.length] = debut;
-    // big slimes join from wave 6, one more each wave up to four
-    for (let i = 0; i < Math.min(4, w.wave - 5); i++) w.queue[(i * 5 + 3) % w.queue.length] = 'slime';
+    const debut = R.debut[w.wave];
+    if (debut && known(debut)) for (let i = 0; i < 4; i++) w.queue[(i * 5 + 1) % w.queue.length] = debut;
+    // big ones join from a given wave, one more each wave up to a limit
+    if (known(R.big)) for (let i = 0; i < Math.min(R.bigMax, w.wave - R.bigFrom + 1); i++) w.queue[(i * 5 + 3) % w.queue.length] = R.big;
     // from wave 11 only grumpy variants appear (those that have debuted), newest ones guaranteed
     if (w.wave >= 11) {
-      const out = Object.keys(DEBUT).filter(k => DEBUT[k] <= w.wave && !TYPES[k].boss);
+      const out = Object.keys(R.grumpDebut).filter(k => R.grumpDebut[k] <= w.wave && known(k) && !TYPES[k].boss);
       w.queue = w.queue.map(() => out[Math.random() * out.length | 0]);
-      const fresh = Object.keys(DEBUT).filter(k => DEBUT[k] === w.wave && !TYPES[k].boss);
+      const fresh = Object.keys(R.grumpDebut).filter(k => R.grumpDebut[k] === w.wave && known(k) && !TYPES[k].boss);
       fresh.forEach((k, f) => { for (let i = 0; i < 4; i++) w.queue[(i * 5 + f * 2) % w.queue.length] = k; });
     }
-    // bosses take turns: Truffle on 5, 15, 25 and Slime on 10, 20, 30, grumpy after wave 10
-    let boss = w.wave % 10 === 0 ? 'kingslime' : w.wave % 5 === 0 ? 'king' : null;
+    // bosses take turns: R.bosses[0] on 5, 15, 25 and R.bosses[1] on 10, 20, 30, grumpy after wave 10
+    const base = w.wave % 10 === 0 ? R.bosses[1] : w.wave % 5 === 0 ? R.bosses[0] : null;
+    let boss = base;
     if (boss && w.wave > 10) boss = `g-${boss}`;
+    if (boss && !known(boss)) boss = null;
     if (boss) w.queue.unshift(boss);
     if (w.bossOnly) w.queue = boss ? [boss] : [];   // dev mode: just the boss
     if (w.empty) w.queue = [];                      // dev mode: no monsters at all
     w.active = true;
-    const news = Object.keys(DEBUT).find(k => DEBUT[k] === w.wave);
-    game.ui.message(news ? `Wave ${w.wave}: Grumpy ${NAMES[news]}! >:3` : boss ? `Wave ${w.wave}: ${boss.includes('slime') ? 'King Slime' : 'King Truffle'}!` : `Wave ${w.wave}`);
+    const news = Object.keys(R.grumpDebut).find(k => R.grumpDebut[k] === w.wave && known(k));
+    game.ui.message(news ? `Wave ${w.wave}: Grumpy ${R.names[news]}! >:3` : boss ? `Wave ${w.wave}: ${R.bossNames[base]}!` : `Wave ${w.wave}`);
     sfx.wave();
   };
 

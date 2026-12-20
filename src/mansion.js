@@ -17,6 +17,25 @@ export const MANSION_AREAS = {
   basement: [-32, 38, 50, 122],
 };
 export const MANSION_NAMES = [['foyer', 'Grand Foyer'], ['courtyard', 'Courtyard'], ['library', 'Library'], ['basement', 'Basement']];
+// who turns up when (see TOWN_ROSTER in waves.js). Types that don't exist yet are skipped by the wave logic.
+const MANSION_ROSTER = {
+  pool: [
+    [1, ['cottonsheep', 'cottonsheep', 'cottonsheep']],
+    [2, ['clockmouse', 'clockmouse', 'clownsnuffle', 'clownsnuffle']],
+    [3, ['matryoshka']],
+    [4, ['tintock']],
+    [7, ['flutterbook', 'flutterbook']],
+    [8, ['piejester']],
+    [9, ['jackbox', 'jackbox']],
+  ],
+  debut: { 7: 'flutterbook', 8: 'piejester', 9: 'jackbox' },
+  big: 'gumball', bigFrom: 6, bigMax: 4,
+  bosses: ['ticktock', 'mirage'],
+  grumpDebut: { 'g-cottonsheep': 11, 'g-clockmouse': 12, 'g-clownsnuffle': 12, 'g-matryoshka': 13, 'g-tintock': 14, 'g-ticktock': 15, 'g-gumball': 16, 'g-flutterbook': 17, 'g-piejester': 18, 'g-jackbox': 19, 'g-mirage': 20 },
+  names: { 'g-cottonsheep': 'Cotton Candy Sheep', 'g-clockmouse': 'Clockmice and Clown Snuffles', 'g-clownsnuffle': 'Clockmice and Clown Snuffles', 'g-matryoshka': 'Matryoshkas', 'g-tintock': 'Tin Tocks', 'g-ticktock': 'Grandpa Tick-Tock', 'g-gumball': 'Gumball Machines', 'g-flutterbook': 'Flutterbooks', 'g-piejester': 'Pie Jesters', 'g-jackbox': 'Jack-in-the-Boxes', 'g-mirage': 'Madame Mirage' },
+  bossNames: { ticktock: 'Grandpa Tick-Tock', mirage: 'Madame Mirage' },
+};
+
 const UPPER = 5, CELLAR = -4;       // floor heights
 const STEP = 0.5;                   // height of one stair step
 const FOYER_CEIL = 12, LIBRARY_CEIL = UPPER + 7, CELLAR_CEIL = CELLAR + 6;   // ceiling heights; walls rise to meet them
@@ -490,7 +509,7 @@ export function buildMansion(scene) {
   const inGrid = (i, j) => i >= 0 && j >= 0 && i < N && j < N;
   const map = {
     id: 'mansion', grid, gates, spawns, stations, setBoards, heightAt, ceilingAt, ceilings,
-    onlyMonster: 'cottonsheep',
+    roster: MANSION_ROSTER,
     areas: MANSION_AREAS, areaNames: MANSION_NAMES, firstArea: 'foyer',
     areaAt: (x, z) => Object.keys(MANSION_AREAS).find(k => { const [x0, x1, z0, z1] = MANSION_AREAS[k]; return x >= x0 && x <= x1 && z >= z0 && z <= z1; }),
     start: { x: 0, z: 36, yaw: Math.PI },

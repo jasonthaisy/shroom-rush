@@ -104,5 +104,28 @@ export const sfx = {
   thump: () => tone(130, 0.15, 'sine', 0.6, -70),
   beep: () => tone(1800, 0.06, 'square', 0.16),
   squeak: () => { tone(1400, 0.07, 'triangle', 0.25, 400); tone(1500, 0.08, 'triangle', 0.25, 500, 0.09); },
+  // Funhouse sounds
+  honk: () => { tone(230, 0.4, 'sawtooth', 0.38, -40); tone(245, 0.4, 'square', 0.22, -40); },
+  crack: () => { tone(1300, 0.05, 'square', 0.3, -1000); tone(320, 0.1, 'triangle', 0.4, -160, 0.02); },
+  splat: () => { tone(260, 0.16, 'sawtooth', 0.4, -190); tone(120, 0.22, 'sine', 0.55, -60, 0.03); tone(800, 0.06, 'square', 0.15, -600, 0.01); },
+  chime: () => [[110, 1.6, 0.5], [165, 1.4, 0.25], [277, 1.1, 0.18], [452, 0.7, 0.1]].forEach(([f, d, v]) => tone(f, d, 'sine', v)),
+  cuckoo: () => { tone(784, 0.2, 'sine', 0.4); tone(622, 0.28, 'sine', 0.4, 0, 0.24); },
+  // warning cues: no text goes with them, so they must stand out from every other sound
+  rewindCue: () => {   // about 1.6 s: ticks played backwards (swell into a click) that speed up under a falling sweep
+    tone(1500, 1.6, 'sawtooth', 0.12, -1350);
+    let t = 0, gap = 0.3;
+    while (t < 1.55) {
+      tone(700, 0.07, 'triangle', 0.28, 1500, t);
+      tone(2400, 0.02, 'square', 0.18, 0, t + 0.07);
+      t += gap;
+      gap = Math.max(0.045, gap * 0.82);
+    }
+  },
+  swapCue: () => {     // about 1.5 s: glassy shimmer climbing upward
+    [[900, 1700], [1350, 2100], [1800, 2400]].forEach(([f, s], i) => tone(f, 1.5, 'sine', 0.1, s, i * 0.12));
+    for (let i = 0; i < 9; i++) tone(1100 + i * 260, 0.22, 'triangle', 0.13, 0, i * 0.16);
+  },
+  shatter: () => { tone(900, 0.25, 'square', 0.18, -650); for (let i = 0; i < 9; i++) tone(2200 + Math.random() * 3000, 0.09, 'triangle', 0.17, -1200, Math.random() * 0.14); },
+  paper: () => { tone(1500, 0.24, 'triangle', 0.14, -1100); tone(900, 0.2, 'sine', 0.1, -500, 0.04); },
   boom: () => { tone(90, 0.4, 'sawtooth', 0.5, -50); tone(60, 0.5, 'sine', 0.6, -20); },
 };

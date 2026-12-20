@@ -21,6 +21,19 @@ export function createUI() {
       $('hud').classList.toggle('hidden', state === 'menu');
     },
     message(t, time = 2.5) { $('msg').textContent = t; msgTime = time; },
+    // cream blobs cover the screen and fade over 2.5 s
+    splat() {
+      const box = $('splat');
+      box.classList.remove('go');
+      box.textContent = '';
+      for (let i = 0; i < 9; i++) {
+        const b = document.createElement('i'), size = 18 + Math.random() * 22;
+        b.style.cssText = `left:${8 + Math.random() * 84}%;top:${8 + Math.random() * 84}%;width:${size}vmin;height:${size * 0.9}vmin;background:${['#fff3d6', '#ffe6f0', '#fff9e8'][i % 3]}`;
+        box.appendChild(b);
+      }
+      void box.offsetWidth;
+      box.classList.add('go');
+    },
     hit(cap) { hitTime = 0.12; $('hitmark').style.color = cap ? '#ffd83d' : '#fff'; },
     result(wave, poofs, best) {
       $('result').textContent = `You reached wave ${wave} and sent ${poofs} monsters home. Best wave: ${best}.`;

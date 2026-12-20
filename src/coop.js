@@ -113,10 +113,11 @@ export function createCoop(game, hooks) {
         if (d.t === 'hit' && mon) {
           if (d.stun) mon.stun = d.stun;
           game.credit = id;
-          game.hitMonster(mon, d.dmg, d.cap, true, d.drill ? { drill: true } : d.gun ? {} : undefined);
+          game.hitMonster(mon, d.dmg, d.cap, true, d.drill ? { drill: true } : d.gun ? {} : undefined, true);
           game.credit = null;
         }
         if (d.t === 'stun' && mon) mon.stun = d.stun;
+        if (d.t === 'shothit') { const s = game.monsters.shots.find(x => x.id === d.id && x.shootable); if (s) game.monsters.onShotHit(s); }
         if (d.t === 'shot') { drawShot(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
         if (d.t === 'itemfx') { hooks.itemFx(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
         if (d.t === 'wake') c.wake(d.who);
@@ -132,7 +133,7 @@ export function createCoop(game, hooks) {
   c.start = () => { c.lobby = false; link.all(welcome()); };
   c.players = () => [game.player, ...c.mates.values()];
   c.tellKill = (m, coins) => link.send(m.by, { t: 'kill', coins, at: [m.pos.x, m.pos.z] });
-  c.hurt = (player, dmg, chill, push, steal) => link.send(player.id, { t: 'hurt', dmg, chill, push: push && [push.x, push.z], steal });
+  c.hurt = (player, dmg, chill, push, steal, fx) => link.send(player.id, { t: 'hurt', dmg, chill, push: push && [push.x, push.z], steal, fx });
   c.event = data => link?.all(data);
   c.allDown = () => c.players().every(p => p.down);
 
@@ -144,11 +145,11 @@ export function createCoop(game, hooks) {
       wave: w.wave, active: w.active, rest: round(w.rest), left: w.left(),
       players: [['host', me()], ...[...c.mates].map(([id, m]) => [id, { hero: m.hero, x: m.want.x, y: m.want.y, z: m.want.z, yaw: m.yaw, pitch: m.pitch, down: m.down, gun: m.gun, lure: null, item: m.item || null, fx: m.fx }])],
       boards: game.map.spawns.map(s => s.boards),
-      shots: game.monsters.shots.map(s => [round(s.mesh.position.x), round(s.mesh.position.y), round(s.mesh.position.z), s.grav ? 1 : 0]),
-      rings: game.monsters.rings.filter(r => r.parent).map(r => [round(r.position.x), round(r.position.z), r.userData.radius]),
-      walls: game.monsters.walls.map(w => [w.mesh.position.x, w.mesh.position.z, w.mesh.rotation.y]),
-      drops: game.drops.map(d => [d.type, round(d.mesh.position.x), round(d.mesh.position.z)]),
-      pools: game.monsters.puddles.map(u => [round(u.mesh.position.x), round(u.mesh.position.z), u.r, u.mesh.material.color.getHex()]),
+      shots: game.monsters.shots.map(s => [round(s.mesh.position.x), round(s.mesh.position.y), round(s.mesh.position.z), s.grav ? 1 : 0, s.id, s.shootable ? 1 : 0]),
+      rings: game.monsters.rings.filter(r => r.parent).map(r => [round(r.position.x), round(r.position.z), r.userData.radius, round(r.position.y)]),
+      walls: game.monsters.walls.map(w => [w.mesh.position.x, w.mesh.position.z, w.mesh.rotation.y, w.mesh.position.y]),
+      drops: game.drops.map(d => [d.type, round(d.mesh.position.x), round(d.mesh.position.z), round(d.mesh.position.y)]),
+      pools: game.monsters.puddles.map(u => [round(u.mesh.position.x), round(u.mesh.position.z), u.r, u.mesh.material.color.getHex(), round(u.mesh.position.y)]),
     };
   }
 
@@ -196,7 +197,7 @@ export function createCoop(game, hooks) {
     if (d.t === 'prank') hooks.prank(d.fx, d.from, d.dir);
     if (d.t === 'gate') { const g = game.map.gates[d.i]; if (!g.open) game.map.openGate(g); }
     if (d.t === 'reveal' && game.map.reveal()) game.ui.message('The trees past the Old Mill are parting…', 5);
-    if (d.t === 'hurt') hooks.hurt(d.dmg, d.chill, d.push && new THREE.Vector3(d.push[0], 0, d.push[1]), d.steal);
+    if (d.t === 'hurt') hooks.hurt(d.dmg, d.chill, d.push && new THREE.Vector3(d.push[0], 0, d.push[1]), d.steal, d.fx);
     if (d.t === 'kill') hooks.killReward(d.coins, d.at);
     if (d.t === 'revive') hooks.revive();
     if (d.t === 'over') hooks.over(d.wave);
@@ -215,15 +216,21 @@ export function createCoop(game, hooks) {
       game.scene.add(holder);
       ghosts.push(holder);
     };
-    for (const [x, y, z, snow] of shots) add(snow ? 0xf4fbff : 0x3a7a30, x, y, z, 0.45, 0.45, 0.45);
-    for (const [x, z, r, color] of pools) add(color, x, 0.06, z, r * 2, 0.1, r * 2);
-    for (const [x, z, radius] of rings) for (let k = 0; k < 28; k++) add(0xff5030, x + Math.cos(k / 28 * 6.283) * radius, 0.1, z + Math.sin(k / 28 * 6.283) * radius, 0.45, 0.12, 0.45);
-    for (const [type, x, z] of drops) add(hooks.powerColor(type), x, 1, z, 0.8, 0.8, 0.8);
+    // shootable shots are also kept as targets, so this guest's bullets can claim them
+    game.monsters.ghostShots.length = 0;
+    for (const [x, y, z, snow, id, shootable] of shots) {
+      add(shootable ? 0xfff2d0 : snow ? 0xf4fbff : 0x3a7a30, x, y, z, 0.45, 0.45, 0.45);
+      if (shootable) game.monsters.ghostShots.push({ id, shootable: true, mesh: { position: new THREE.Vector3(x, y, z) } });
+    }
+    // everything on the ground sits at the floor height the host sent (y), not at 0
+    for (const [x, z, r, color, y = 0.06] of pools) add(color, x, y - 0.01, z, r * 2, 0.1, r * 2);
+    for (const [x, z, radius, y = 0.06] of rings) for (let k = 0; k < 28; k++) add(0xff5030, x + Math.cos(k / 28 * 6.283) * radius, y + 0.04, z + Math.sin(k / 28 * 6.283) * radius, 0.45, 0.12, 0.45);
+    for (const [type, x, z, y = 1] of drops) add(hooks.powerColor(type), x, y, z, 0.8, 0.8, 0.8);
     // snow walls also stop a guest's own shots
     game.monsters.walls.length = 0;
-    for (const [x, z, turn] of walls) {
+    for (const [x, z, turn, y = 0] of walls) {
       const dir = new THREE.Vector3(Math.sin(turn), 0, Math.cos(turn));
-      const wall = snowWallMesh(new THREE.Vector3(x - dir.x * 1.4, 0, z - dir.z * 1.4), dir);
+      const wall = snowWallMesh(new THREE.Vector3(x - dir.x * 1.4, y, z - dir.z * 1.4), dir);
       game.scene.add(wall.mesh);
       ghosts.push(wall.mesh);
       game.monsters.walls.push(wall);
@@ -239,6 +246,8 @@ export function createCoop(game, hooks) {
   };
 
   // hit claims from a guest's own shots and abilities
+  // a guest shot one of the host's shootable shots (not the tracer message, which is t:'shot')
+  c.claimShot = id => link.send({ t: 'shothit', id });
   c.claim = (m, dmg, cap, gun) => link.send({ t: 'hit', id: m.id, dmg: round(dmg), cap, stun: m.stun > (m.netStun || 0) ? m.stun : 0, gun: !!gun, drill: !!gun?.drill });
   // held items: the host hands a pickup to a guest; effects are shown on every screen
   c.giveItem = (id, kind) => link.send(id, { t: 'item', kind });
