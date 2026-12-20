@@ -397,6 +397,13 @@ export function buildMansion(scene) {
       if (R.axis === 'z') part(g, 'box', color, across, height, len, mid, bottom + height / 2, at, { tex: 'noise' });
       else part(g, 'box', color, len, height, across, at, bottom + height / 2, mid, { tex: 'noise' });
     }
+    // a stair that starts at its high end drops one step below the floor it leaves: fill that riser,
+    // tucked just under the floor's edge so nothing shows through
+    if (R.hA > R.hB) {
+      const h0 = R.hA + (R.hB - R.hA) / R.n, rh = R.hA - h0 - 0.01, at = R.s - Math.sign(R.e - R.s) * 0.05;
+      if (R.axis === 'z') part(g, 'box', R.colors[0], across, rh, 0.1, mid, h0 + rh / 2, at, { tex: 'noise' });
+      else part(g, 'box', R.colors[0], 0.1, rh, across, at, h0 + rh / 2, mid, { tex: 'noise' });
+    }
   }
 
   // ---------- props ----------
