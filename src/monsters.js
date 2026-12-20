@@ -190,7 +190,7 @@ export function createMonsters(scene, map, fx) {
   // where to head next: straight at the player if visible, else down the flow field
   function steer(m, player) {
     const dx = player.x - m.pos.x, dz = player.z - m.pos.z;
-    if (Math.hypot(dx, dz) < 14 && clearLine(m.pos, player)) return [dx, dz];
+    if (Math.hypot(dx, dz) < 14 && clearLine(m.pos, player) && !map.flowOnly?.(m.pos, player)) return [dx, dz];
     const i = toCell(m.pos.x), j = toCell(m.pos.z), f = map.flow;
     let best = f[j * N + i] < 0 ? 1e9 : f[j * N + i], to = null;
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
@@ -199,7 +199,54 @@ export function createMonsters(scene, map, fx) {
       const v = f[(j + b) * N + i + a];
       if (v >= 0 && v < best) { best = v; to = [cellMid(i + a) - m.pos.x, cellMid(j + b) - m.pos.z]; }
     }
+    if (!to && f[j * N + i] > 0) { const t = mouthAt(i, j); if (t) return [t.x - m.pos.x, t.z - m.pos.z]; }   // the flow ends at a tunnel mouth: head into it
     return to || [dx, dz];
+  }
+
+  // Big Top tunnels: monsters (never players) slip into a mouth and pop out of the other one
+  const TUN_IN = 0.25, TUN_HIDE = 1, TUN_OUT = 0.3, TUN_RANGE = 1.2;
+  const tunnels = map.tunnels || [];
+  const mouthAt = (i, j) => { for (const t of tunnels) for (const o of [t.a, t.b]) if (o.cell === j * N + i) return o; return null; };
+  const canTunnel = m => !m.boss && !m.fake && m.kind !== 'gumball' && !m.fly && !m.airborne && !m.hidden && !m.stun && m.state === 'walk' && m.fallV === undefined && !(m.tunCool > 0);
+  // hidden walkers (inside a tunnel) vanish entirely, and the host's shrink into the hole shows on the model
+  function tunnelLook(m) {
+    const rig = m.model;
+    if (!rig.mound) rig.root.visible = !m.hidden;
+    if (m.sink !== undefined && m.sink !== 1) rig.root.scale.multiplyScalar(m.sink);
+    else if (m.sink === 1) m.sink = undefined;
+  }
+  // true while the monster is busy in a tunnel (the rest of its turn is skipped)
+  function tunnelTurn(m, dt, near) {
+    const t = m.tun;
+    if (t) {
+      t.t += dt;
+      if (t.phase === 'in') {
+        const k = Math.min(1, t.t / TUN_IN);
+        m.pos.set(t.from.x - t.from.nx * 0.9 * k, map.heightAt(t.from.x, t.from.z), t.from.z - t.from.nz * 0.9 * k);
+        m.sink = 1 - 0.85 * k;
+        if (t.t >= TUN_IN) { t.phase = 'hide'; t.t = 0; m.hidden = true; m.sink = 1; m.pos.set(t.to.x - t.to.nx * 0.9, map.heightAt(t.to.x, t.to.z), t.to.z - t.to.nz * 0.9); }
+      } else if (t.phase === 'hide') {
+        if (t.t >= TUN_HIDE) { t.phase = 'out'; t.t = 0; m.hidden = false; m.squash = 1; if (near) sfx.pop(); }
+      } else {
+        const k = Math.min(1, t.t / TUN_OUT);
+        m.pos.set(t.to.x - t.to.nx * 0.9 * (1 - k), map.heightAt(t.to.x, t.to.z) + Math.sin(k * Math.PI) * 0.7, t.to.z - t.to.nz * 0.9 * (1 - k));
+        m.sink = 0.3 + 0.7 * k;
+        if (k >= 1) { m.tun = null; m.sink = 1; m.tunCool = 3; m.pos.y = map.heightAt(m.pos.x, m.pos.z); m.gy = m.pos.y; }
+      }
+      return true;
+    }
+    m.tunCool = Math.max(0, (m.tunCool || 0) - dt);
+    if (!tunnels.length || !canTunnel(m)) return false;
+    const f = map.flow, cell = toCell(m.pos.z) * N + toCell(m.pos.x), mine = f[cell];
+    for (const tn of tunnels) for (const [from, to] of [[tn.a, tn.b], [tn.b, tn.a]]) {
+      if (Math.hypot(m.pos.x - from.x, m.pos.z - from.z) > TUN_RANGE && cell !== from.cell) continue;
+      if (f[to.cell] < 0 || (mine >= 0 && f[to.cell] >= mine)) continue;
+      m.tun = m.tunLast = { phase: 'in', t: 0, from, to };
+      m.fizzMove = null;
+      if (near) sfx.thump();
+      return true;
+    }
+    return false;
   }
 
   // a red warning circle on the ground
@@ -454,6 +501,12 @@ export function createMonsters(scene, map, fx) {
       m.entry = null;
 
       const dist = Math.hypot(player.pos.x - m.pos.x, player.pos.z - m.pos.z);
+      if (tunnelTurn(m, dt, dist < 22)) {
+        const tl = m.tunLast;   // m.tun is cleared on the last frame of the pop-out
+        animateMonster(m, dt, tl.phase === 'out' ? { x: tl.to.x + tl.to.nx * 5, z: tl.to.z + tl.to.nz * 5 } : goal);
+        tunnelLook(m);
+        continue;
+      }
       const floorY = map.heightAt(m.pos.x, m.pos.z);
       const toGoal = Math.hypot(goal.x - m.pos.x, goal.z - m.pos.z);
       m.stun = Math.max(0, (m.stun || 0) - dt);
@@ -526,6 +579,7 @@ export function createMonsters(scene, map, fx) {
       fizzStep(m, dt);
       animateMonster(m, dt, goal);
       fizzLook(m, dt);
+      tunnelLook(m);
       if (m.stun) s.body.rotation.z = Math.sin(m.age * 16) * 0.22;
     }
 
@@ -540,7 +594,7 @@ export function createMonsters(scene, map, fx) {
       p.pos.x -= ox; p.pos.z -= oz; q.pos.x += ox; q.pos.z += oz;
     }
     for (const m of list) if (m.kind === 'flutterbook') map.collide(m.pos, m.r);   // flies at hover height but not through walls
-    for (const m of list) if (!m.fly && !m.airborne) {
+    for (const m of list) if (!m.fly && !m.airborne && !m.tun) {
       map.collide(m.pos, Math.min(m.r, 0.9));
       const gy = map.heightAt(m.pos.x, m.pos.z), want = gy + (m.hopY || 0);
       if (m.fallV === undefined && m.gy !== undefined && m.gy - gy > 1.0) m.fallV = 0;   // walked off a ledge (stairs drop 0.5 and still snap)
@@ -636,11 +690,12 @@ export function createMonsters(scene, map, fx) {
       m.age += dt;
       m.cool -= dt;
       m.squash = Math.max(0, m.squash - dt * 6);
-      if (m.kind === 'mirage' && m.pos.distanceToSquared(m.want) > 36) m.pos.copy(m.want);   // a swap or a lunge: snap instead of gliding across the room
+      if (m.pos.distanceToSquared(m.want) > 36) m.pos.copy(m.want);   // a swap, a lunge or a tunnel trip: snap instead of gliding across the room
       else m.pos.lerp(m.want, Math.min(1, dt * 12));
       if (m.kind === 'jelly') m.hopY = Math.max(0, m.pos.y - map.heightAt(m.pos.x, m.pos.z));
       animateMonster(m, dt, look);
       fizzLook(m, dt);
+      tunnelLook(m);
     }
   }
 

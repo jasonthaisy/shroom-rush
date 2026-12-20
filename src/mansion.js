@@ -43,6 +43,7 @@ const UPPER = 5, CELLAR = -4;       // floor heights
 const STEP = 0.5;                   // height of one stair step
 const FOYER_CEIL = 12, LIBRARY_CEIL = UPPER + 7, CELLAR_CEIL = CELLAR + 6;   // ceiling heights; walls rise to meet them
 const SHAFT_CEIL = 15;              // the Pendulum Shaft is a tall hall
+const TUNNEL_COST = 4;              // Big Top tunnels: one step plus a little for the trip
 const BIGTOP_CEIL = 20;             // the circus tent
 const WALLH = 7;                    // walls rise this far above the highest floor beside them
 
@@ -613,6 +614,27 @@ export function buildMansion(scene) {
         cellMid(i) + a * (CELL / 2 - 0.06), (topY + low) / 2, cellMid(j) + b * (CELL / 2 - 0.06), { tex: 'noise' });
     }
   }
+  // Big Top tunnels (monsters only): a dark arched hole set in the wall face, framed like a circus drum. Purely visual, the wall behind stays solid.
+  // Each mouth: [x, z] of the floor cell in front, [nx, nz] pointing out of the wall into the room, and the wall plane's position.
+  const mouth = ([x, z, nx, nz, wx, wz]) => ({ x, z, nx, nz, wx, wz, cell: toCell(z) * N + toCell(x) });
+  const tunnels = [
+    { a: mouth([-67, -1, 0, -1, -67, 0]), b: mouth([-67, 15, 0, 1, -67, 14]) },       // pit 1 south wall <-> pit 2 north wall, under Landing B
+    { a: mouth([-73, 55, 0, -1, -73, 56]), b: mouth([-81, 97, 1, 0, -82, 97]) },      // pit 2 south wall <-> the bottom room's west wall
+  ];
+  for (const t of tunnels) for (const mo of [t.a, t.b]) {
+    const grp = new THREE.Group();
+    grp.position.set(mo.wx + mo.nx * 0.14, heightAt(mo.x, mo.z), mo.wz + mo.nz * 0.14);
+    grp.rotation.y = Math.atan2(mo.nx, mo.nz);   // local +z points out into the room
+    part(grp, 'box', 0x0a0610, 2, 1.2, 0.1, 0, 0.6, 0);                            // the hole: a dark doorway with a round top
+    part(grp, 'cyl', 0x0a0610, 2, 0.1, 2, 0, 1.2, 0).rotation.x = Math.PI / 2;
+    for (let n = 0; n < 7; n++) {                                                     // striped arch of drum staves
+      const a = n / 6 * Math.PI, c = n % 2 ? 0xfff0d8 : 0xd8283c;
+      part(grp, 'box', c, 0.34, 0.5, 0.3, Math.cos(a) * 1.18, 1.2 + Math.sin(a) * 1.18, 0.05).rotation.z = a - Math.PI / 2;
+    }
+    for (let n = 0; n < 3; n++) for (const sx of [-1, 1]) part(grp, 'box', n % 2 ? 0xfff0d8 : 0xd8283c, 0.34, 0.4, 0.3, sx * 1.18, 0.2 + n * 0.4, 0.05);
+    part(grp, 'box', 0x3a2a40, 2.9, 0.12, 0.4, 0, 0.02, 0.05);                       // a low dark sill
+    g.add(grp);
+  }
   // spring pads: coil in the pillar gap and a drum on top; map.animate squashes them when someone bounces
   const bigFx = new THREE.Group();
   scene.add(bigFx);
@@ -785,6 +807,15 @@ export function buildMansion(scene) {
       }
       return any;
     },
+    tunnels,
+    // in the Big Top a monster follows the flow field instead of walking straight at you across a pit or a ledge
+    flowOnly(m, p) {
+      const i = toCell(m.x), j = toCell(m.z);
+      if (!inGrid(i, j) || zone[K(i, j)] !== 5) return false;
+      if (this.springAt(p.x, p.z)) return true;
+      const floor = heightAt(p.x, p.z);
+      return Math.abs(heightAt(m.x, m.z) - floor) > 1.2 || (typeof p.y === 'number' && p.y - floor > 1.5);
+    },
     springAt(x, z) { const i = toCell(x), j = toCell(z); return inGrid(i, j) && springId[K(i, j)] ? bigPads[springId[K(i, j)] - 1] : null; },
     blocked(i, j) { return !inGrid(i, j) || grid[K(i, j)] !== FLOOR; },
     solidAt(x, z) { return this.blocked(toCell(x), toCell(z)); },
@@ -844,15 +875,27 @@ export function buildMansion(scene) {
         }
       }
       const hm = k => heightAt(cellMid(k % N), cellMid((k / N) | 0));
-      for (let h = 0; h < q.length; h++) {
-        const k = q[h], i = k % N, j = (k / N) | 0;
-        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const a = i + di, b = j + dj, n = b * N + a;
-          if (this.blocked(a, b) || f[n] >= 0 || noFlow[n]) continue;
-          if ((zone[k] === 5 || zone[n] === 5) && Math.abs(hm(k) - hm(n)) > 1.2) continue;   // no walking up a ledge
-          f[n] = f[k] + 1;
-          q.push(n);
+      // label-correcting breadth-first search: a tunnel is an extra edge that costs a little more than a step, so a second pass can lower values
+      const spread = from => {
+        for (let h = from; h < q.length; h++) {
+          const k = q[h], i = k % N, j = (k / N) | 0;
+          for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const a = i + di, b = j + dj, n = b * N + a;
+            if (this.blocked(a, b) || noFlow[n] || (f[n] >= 0 && f[n] <= f[k] + 1)) continue;
+            if ((zone[k] === 5 || zone[n] === 5) && Math.abs(hm(k) - hm(n)) > 1.2) continue;   // no walking up a ledge
+            f[n] = f[k] + 1;
+            q.push(n);
+          }
         }
+      };
+      spread(0);
+      for (let pass = 0; pass < 4; pass++) {
+        const from = q.length;
+        for (const t of tunnels) for (const [u, v] of [[t.a.cell, t.b.cell], [t.b.cell, t.a.cell]]) {
+          if (f[u] >= 0 && (f[v] < 0 || f[v] > f[u] + TUNNEL_COST)) { f[v] = f[u] + TUNNEL_COST; q.push(v); }
+        }
+        if (q.length === from) break;
+        spread(from);
       }
     },
   };
