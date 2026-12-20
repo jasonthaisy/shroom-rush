@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { tex } from './textures.js';
 import { compact } from './optimize.js';
+import { FUNHOUSE_MODELS, buildFunhouse } from './funhouse-models.js';
 
 const geo = {}, mats = {};
 export const mat = (c, extra) => {
@@ -294,8 +295,10 @@ export function makeMonster(id) {
     part(rig.cap, 'cyl', 0x5a8a30, 0.06, 0.24, 0.06, 0, 0.1, 0);
     for (const s of [-1, 1]) part(rig.cap, 'round', 0x7cc44a, 0.3, 0.08, 0.18, s * 0.14, 0.24, 0, soft).rotation.z = s * 0.35;
     rig.eyes = cuteFace(body, 0.9, 0.47, 0.19, 0.18);
+  } else if (FUNHOUSE_MODELS.has(type)) {
+    buildFunhouse(type, { root, body, rig, group, part, foot, face: cuteFace, soft });
   }
-  rig.scale = { king: 3, jellykid: 0.55, slime: 1.75, slimemid: 1.05, slimekid: 0.55, kingslime: 3.2 }[type] || 1;
+  rig.scale = { king: 3, jellykid: 0.55, slime: 1.75, slimemid: 1.05, slimekid: 0.55, kingslime: 3.2, matryoshkamid: 0.75, matryoshkakid: 0.52 }[type] || 1;
   root.scale.setScalar(rig.scale);
   if (grumpy) root.traverse(o => {
     // deeper, duskier colours (faces stay as they are)

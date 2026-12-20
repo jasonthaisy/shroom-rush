@@ -127,5 +127,8 @@ export const sfx = {
   },
   shatter: () => { tone(900, 0.25, 'square', 0.18, -650); for (let i = 0; i < 9; i++) tone(2200 + Math.random() * 3000, 0.09, 'triangle', 0.17, -1200, Math.random() * 0.14); },
   paper: () => { tone(1500, 0.24, 'triangle', 0.14, -1100); tone(900, 0.2, 'sine', 0.1, -500, 0.04); },
+  tink: () => { tone(2600, 0.12, 'triangle', 0.25, -500); tone(3900, 0.07, 'sine', 0.14, 0, 0.02); },
+  wind: up => { for (let i = 0; i < 5; i++) tone(up ? 500 + i * 160 : 1100 - i * 170, 0.04, 'square', 0.14, 0, i * (up ? 0.035 : 0.07)); },
+  inflate: () => tone(170, 0.5, 'sine', 0.3, 330),
   boom: () => { tone(90, 0.4, 'sawtooth', 0.5, -50); tone(60, 0.5, 'sine', 0.6, -20); },
 };

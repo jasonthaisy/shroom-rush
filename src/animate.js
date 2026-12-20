@@ -1,4 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
+import { FUNHOUSE_MODELS } from './funhouse-models.js';
+import { funhouseAnimate } from './funhouse.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -17,7 +19,7 @@ export function animateMonster(m, dt, look) {
   const rig = m.model, body = rig.body;
   m.born += dt;
   m.cool = Math.max(m.cool, -1);
-  const heavy = m.kind === 'stump' || m.kind === 'king' || m.kind === 'kingslime';
+  const heavy = m.kind === 'stump' || m.kind === 'king' || m.kind === 'kingslime' || m.kind === 'tintock';
   const trot = m.kind === 'piglet';
   const rate = heavy || m.kind === 'slime' ? 4.5 : trot ? 8 : 6.5;
   const phase = (m.age * rate) % Math.PI;          // one hop per half turn
@@ -95,6 +97,7 @@ export function animateMonster(m, dt, look) {
   if (m.blink < -0.14) m.blink = 1.5 + Math.random() * 3.5;
   eyes(rig, m.squash > 0.55, m.blink < 0 ? 0.12 : 1);
   rig.root.rotation.y = Math.atan2(look.x - m.pos.x, look.z - m.pos.z);
+  if (FUNHOUSE_MODELS.has(m.kind)) funhouseAnimate(m, dt, look);
 }
 
 // Goodbye: a >w< face held towards the player, then a spinning poof.

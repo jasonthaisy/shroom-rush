@@ -4,6 +4,7 @@ import { N, toCell, cellMid } from './map.js';
 import { sfx } from './audio.js';
 import { animateMonster, farewell } from './animate.js';
 import { addGrumpTypes, grumpyTrick, snowWallMesh } from './grumpy.js';
+import { FUNHOUSE_KINDS, funhouseTrick, funhouseScale, crackOpen } from './funhouse.js';
 
 export const TYPES = {
   puffcap: { hp: 70, speed: 2.4, dmg: 14, r: 0.6, head: [1.0, 0.55], body: [0.4, 0.45], color: 0xa98ad8, coins: 60 },
@@ -19,6 +20,13 @@ export const TYPES = {
   puffbee: { hp: 80, speed: 3.4, dmg: 14, r: 0.45, head: [0.75, 0.3], body: [0.5, 0.45], color: 0xffd23c, coins: 70, fly: true },
   snowdrop: { hp: 110, speed: 2.4, dmg: 12, r: 0.5, head: [1.05, 0.38], body: [0.48, 0.48], color: 0xdaf2ff, coins: 80 },
   peekamole: { hp: 150, speed: 2.6, dmg: 20, r: 0.55, head: [1.0, 0.42], body: [0.48, 0.52], color: 0xa9744f, coins: 90 },
+  // Funhouse Mansion (behaviour in funhouse.js, models in funhouse-models.js)
+  clockmouse: { hp: 80, speed: 3.0, dmg: 14, r: 0.45, head: [0.95, 0.4], body: [0.42, 0.4], color: 0xcfc4e8, coins: 70 },
+  clownsnuffle: { hp: 80, speed: 3.0, dmg: 12, r: 0.55, head: [0.85, 0.45], body: [0.5, 0.5], color: 0xffc4d0, coins: 60 },
+  matryoshka: { hp: 100, speed: 2.6, dmg: 14, r: 0.55, head: [1.1, 0.4], body: [0.5, 0.48], color: 0xe0463c, coins: 40 },
+  matryoshkamid: { hp: 50, speed: 3.3, dmg: 10, r: 0.4, head: [0.82, 0.3], body: [0.38, 0.36], color: 0xf0b030, coins: 30 },
+  matryoshkakid: { hp: 25, speed: 4.0, dmg: 6, r: 0.28, head: [0.57, 0.2], body: [0.26, 0.25], color: 0x3fae7a, coins: 20 },
+  tintock: { hp: 260, speed: 1.6, dmg: 28, r: 0.65, head: [1.0, 0.45], body: [0.45, 0.45], color: 0x2f5fc0, coins: 100 },
   king: { hp: 1800, speed: 2.0, dmg: 35, r: 1.7, head: [3.1, 1.6], body: [1.2, 1.4], color: 0xd9a62e, coins: 500, boss: true },
   kingslime: { hp: 2900, speed: 2.1, dmg: 40, r: 1.8, head: [2.8, 1.55], body: [1.35, 1.75], color: 0x5fd8a0, coins: 900, boss: true },
 };
@@ -26,14 +34,15 @@ export const TYPES = {
 addGrumpTypes(TYPES);
 
 // what each monster breaks into
-const SPLITS = { slime: 'slimemid', slimemid: 'slimekid', kingslime: 'slime' };
+const SPLITS = { slime: 'slimemid', slimemid: 'slimekid', kingslime: 'slime', matryoshka: 'matryoshkamid', matryoshkamid: 'matryoshkakid' };
+const SPLIT_COUNT = { matryoshka: 1, matryoshkamid: 1 };   // how many pieces a split makes (default 2)
 
 // How much of a hit a monster takes. Every bullet and ability hit goes through here (see game.hitMonster
 // in main.js), on the host and on a guest who claims the hit. Default 1; new monsters add cases by m.kind
 // (Clockmouse unwound, Tin Tock front armour, Jack-in-the-Box shut, Mirage glare). `shooterPos` is the
 // position of whoever fired. Must only read state a guest also sees (m.state, m.pos, m.stateT, ...).
 export function damageScale(m, shooterPos) {
-  return 1;
+  return funhouseScale(m, shooterPos);
 }
 
 const MAX_SUMMONED = 4;   // King Slime's summoned slimes alive at once
@@ -232,7 +241,7 @@ export function createMonsters(scene, map, fx) {
 
   // the toolbox grumpy tricks use
   const tools = {
-    list, fx, clearLine,
+    list, fx, clearLine, map,
     thorn(at, angle, dmg) {
       const mesh = new THREE.Mesh(snowGeo, thornMat);
       mesh.position.set(at.x, map.heightAt(at.x, at.z) + 0.8, at.z);
@@ -312,6 +321,8 @@ export function createMonsters(scene, map, fx) {
   // players: [{ pos, yaw, flow, lure, down }]. A lure is a spot chased instead of its owner.
   function update(dt, players, hit) {
     const awake = players.filter(p => !p.down);
+    tools.awake = awake;   // for attacks that hit everyone in range
+    tools.hit = hit;
     const targets = awake.length ? awake : players;
     for (const m of list) {
       const distTo = p => { const g = p.lure || p.pos; return Math.hypot(g.x - m.pos.x, g.z - m.pos.z); };
@@ -381,6 +392,7 @@ export function createMonsters(scene, map, fx) {
           if (m.special <= 0 && !m.stun) { m.special = 2.8; m.squash = 0.8; throwSnow(m, player); }
         }
       } else if (m.kind === 'kingslime' && royalSplash(m, dt, player, dist, onHit)) speed = 0;
+      else if (FUNHOUSE_KINDS.has(m.kind)) speed *= funhouseTrick(m, dt, player, dist, onHit, tools);
       if (m.fly) {
         // cruise high, swoop down when close
         const height = floorY + (dist < 5 ? 0.15 : 2.2);
@@ -445,14 +457,14 @@ export function createMonsters(scene, map, fx) {
     // defeated mid-leap: settle on the landing spot so nothing ends up out of reach
     if (m.airborne) m.pos.copy(m.to);
     const at = m.bodyPos();
-    sfx.poof();
+    if (!crackOpen(fx, m, at)) sfx.poof();
     if (m.ring) scene.remove(m.ring);
     list.splice(list.indexOf(m), 1);
     // splitters say goodbye quickly so their little ones are easy to see
     const child = SPLITS[m.kind] && (m.grumpy ? 'g-' : '') + SPLITS[m.kind];
     if (m.grumpy && m.kind === 'puffcap') zone(m.pos, sporeMat, 2.4, 5);
     farewell(fx, m, at, child ? 0.4 : 0.9);
-    const sides = [-1, 1];
+    const sides = SPLIT_COUNT[m.kind] === 1 ? [0] : [-1, 1];
     const kids = [];
     if (child) for (const side of sides) {
       const gap = side * m.r * 1.1;
@@ -469,7 +481,7 @@ export function createMonsters(scene, map, fx) {
   // a guest's copy is removed with the same goodbye, without splitting
   function vanish(m) {
     list.splice(list.indexOf(m), 1);
-    sfx.poof();
+    if (!crackOpen(fx, m, m.bodyPos())) sfx.poof();
     farewell(fx, m, m.bodyPos(), 0.6);
   }
 

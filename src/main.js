@@ -189,7 +189,11 @@ function issue(id) {
 game.hitMonster = (m, dmg, cap, quiet, gun, claimed) => {
   if (!game.monsters.list.includes(m) || (m.hidden && !gun?.drill)) return;
   m.hidden = false;
-  if (!claimed) dmg *= damageScale(m, game.player.pos);
+  if (!claimed) {
+    const scale = damageScale(m, game.player.pos);
+    dmg *= scale;
+    if (scale < 1 && !quiet) { fx.burst(m.bodyPos(), [0xffffff, 0xcfe4ff, 0xffe070], 6, 4, 0.1); sfx.tink(); }   // armour: tink
+  }
   if (coop.guest()) {
     if (!quiet) { ui.hit(cap); sfx.hit(); earn(10); fx.number(m.headPos(), Math.round(dmg), cap); }
     coop.claim(m, game.power.instant > 0 && !m.boss ? 1e9 : dmg, cap, gun);
