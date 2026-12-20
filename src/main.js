@@ -8,6 +8,7 @@ import { heroInfo, HEROES } from './classes.js';
 import { createPlayer } from './player.js';
 import { createMonsters, damageScale } from './monsters.js';
 import { createWaves, POWERUPS } from './waves.js';
+import { GLARE_BACK, REFLECT_CAP } from './funhouse.js';
 import { GUNS, newGun, fire } from './weapons.js';
 import { createFx } from './fx.js';
 import { PRANKS, IMMUNE, createPrankLooks } from './pranks.js';
@@ -186,21 +187,29 @@ function issue(id) {
 
 // quiet hits come from lingering abilities: no hit coins, sounds or numbers
 // `claimed` is a hit a guest already scaled with damageScale before sending it to the host
-game.hitMonster = (m, dmg, cap, quiet, gun, claimed) => {
+// `bullet` is a direct gun bullet (not splash, chain, abilities or items): during Madame Mirage's glare it bounces back
+game.hitMonster = (m, dmg, cap, quiet, gun, claimed, bullet) => {
   if (!game.monsters.list.includes(m) || (m.hidden && !gun?.drill)) return;
   m.hidden = false;
+  let scale = 1;
   if (!claimed) {
-    const scale = damageScale(m, game.player.pos);
+    scale = damageScale(m, game.player.pos);
+    const glare = m.kind === 'mirage' && m.state === 'glare';   // synced state, so this works on whichever client fired
+    if (glare && bullet) hurt(Math.min(REFLECT_CAP, dmg * GLARE_BACK));   // the shooter, here, takes it
     dmg *= scale;
-    if (scale < 1 && !quiet) { fx.burst(m.bodyPos(), [0xffffff, 0xcfe4ff, 0xffe070], 6, 4, 0.1); sfx.tink(); }   // armour: tink
+    if (scale < 1 && !quiet) {
+      fx.burst(m.bodyPos(), [0xffffff, 0xcfe4ff, 0xffe070], glare ? 10 : 6, 4, 0.1);
+      if (glare) sfx.ping(); else sfx.tink();   // armour: tink; glare: a glassy ping
+    }
   }
+  const pay = !m.fake && scale > 0;   // hit coins: not for clones or for a glare that did nothing
   if (coop.guest()) {
-    if (!quiet) { ui.hit(cap); sfx.hit(); earn(10); fx.number(m.headPos(), Math.round(dmg), cap); }
+    if (!quiet) { ui.hit(cap); sfx.hit(); if (pay) earn(10); fx.number(m.headPos(), Math.round(dmg), cap); }
     coop.claim(m, game.power.instant > 0 && !m.boss ? 1e9 : dmg, cap, gun);
     return;
   }
   m.by = game.credit || null;
-  if (!quiet) { ui.hit(cap); sfx.hit(); earn(10); }
+  if (!quiet) { ui.hit(cap); sfx.hit(); if (pay) earn(10); }
   const { info, pos } = game.player;
   if (info.far && Math.hypot(m.pos.x - pos.x, m.pos.z - pos.z) > 12) dmg *= info.far;
   if (game.power.instant > 0 && !m.boss) dmg = 1e9;
@@ -209,6 +218,7 @@ game.hitMonster = (m, dmg, cap, quiet, gun, claimed) => {
   const at = m.pos.clone();
   if (!quiet) fx.number(m.headPos(), dmg > 9999 ? 'POOF' : Math.round(dmg), cap);
   if (game.monsters.damage(m, dmg)) {
+    if (m.fake) return;   // a clone: no count, no coins, no drop
     game.poofs++;
     const reward = m.coins + (cap ? 40 : 0) + (m.loot || 0);
     if (m.by) coop.tellKill(m, reward);
@@ -455,6 +465,7 @@ function playerEffect(fx) {
   else if (fx === 'launch') { player.vy = 9; player.grounded = false; }
   else if (fx.rewind || fx.swap) {
     const [x, y, z] = fx.rewind || fx.swap;
+    if (fx.swap) game.fx.burst(player.pos.clone().setY(player.pos.y + 1), [0xdff4ff, 0xffffff, 0xa8ecff], 18, 5, 0.15);
     player.pos.set(x, y, z);
     map.collide(player.pos, 0.45);
     player.vy = 0;

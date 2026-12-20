@@ -13,6 +13,10 @@
 //   ticktock      boss: walk -> sweep (2.4 s) | chime (3.6 s) | cuckoo (1.5 s) -> walk, one move per ~5 s; grumpy adds
 //                 a second hand and 'rewindcue' (1.6 s) every 14 s. stateT counts down; guests rebuild hands and rings
 //                 from state + stateT alone (see tickHands / tickRings) and play every sound from the state change
+//   mirage        boss: walk -> glare (1.5 s, takes 0, gun shooters get 25% back, see main.js) | swapcue (1.5 s, then trades
+//                 places with the nearest player she can see) every ~9 / ~12 s, and 2 mirageclone every 14 s (max 2, grumpy 4).
+//                 Timers only count in 'walk'. Clones are real monsters (fake: true, hp 1, owner = her) that shatter when hit
+//                 or when she dies; grumpy clones also throw glass shards. Real one only has the blob shadow (models).
 //   matryoshka*   plain walkers; the splitting lives in monsters.js (SPLITS / SPLIT_COUNT) and crackOpen below
 import * as THREE from '../vendor/three.module.js';
 import { sfx } from './audio.js';
@@ -20,7 +24,7 @@ import { DOLL_PAINT } from './funhouse-models.js';
 import { part } from './models.js';
 
 // kinds that need funhouseTrick each frame
-export const FUNHOUSE_KINDS = new Set(['clockmouse', 'clownsnuffle', 'gumball', 'flutterbook', 'piejester', 'jackbox', 'ticktock']);
+export const FUNHOUSE_KINDS = new Set(['clockmouse', 'clownsnuffle', 'gumball', 'flutterbook', 'piejester', 'jackbox', 'ticktock', 'mirage', 'mirageclone']);
 
 // the funhouse needs the map for wall checks on guests too (monsters.js hands it over)
 let world = null;
@@ -37,12 +41,16 @@ beakGeo.rotateX(Math.PI / 2);
 const peckGeo = new THREE.IcosahedronGeometry(0.17, 1);
 const peckMat = new THREE.MeshLambertMaterial({ color: 0xffd23c, emissive: 0x6a5000 });
 const beakMat = new THREE.MeshLambertMaterial({ color: 0xff8a3c, emissive: 0x552200 });
+const shardGeo = new THREE.OctahedronGeometry(0.2, 0);
+shardGeo.scale(0.7, 0.7, 1.9);
+const shardMat = new THREE.MeshLambertMaterial({ color: 0xdff4ff, emissive: 0x5a86b0, flatShading: true });
 
-// 'snow' | 'thorn' | 'gumball0'..'gumball5' | 'plane' | 'pie' | 'peck'. Planes and pecks point along +z: lookAt them.
+// 'snow' | 'thorn' | 'gumball0'..'gumball5' | 'plane' | 'pie' | 'peck' | 'shard'. Planes, pecks and shards point along +z: lookAt them.
 export function lookMesh(look = 'snow') {
   if (look === 'thorn') { const t = new THREE.Mesh(snowGeo, thornMat); t.scale.setScalar(0.7); return t; }
   if (look.startsWith('gumball')) return new THREE.Mesh(gumGeo, gumMats[(+look.slice(7) || 0) % gumMats.length]);
   if (look === 'plane') return new THREE.Mesh(planeGeo, planeMat);
+  if (look === 'shard') return new THREE.Mesh(shardGeo, shardMat);
   if (look === 'pie') {
     const mesh = new THREE.Group();
     part(mesh, 'cyl', pieMats.crust, 0.44, 0.14, 0.44, 0, 0, 0);
@@ -73,6 +81,7 @@ export function funhouseScale(m, shooterPos) {
     if (Math.abs(wrap(toShooter - m.stateT)) < Math.PI / 3) return 0.5;   // front 120 degrees
   }
   if (m.kind === 'jackbox' && m.state !== 'open') return 0.5;   // lid closed (shut, rattle, lunge)
+  if (m.kind === 'mirage' && m.state === 'glare') return 0;       // too bright to hurt (main.js hitMonster bounces gun bullets back)
   return 1;
 }
 
@@ -134,6 +143,14 @@ export function funhouseTrick(m, dt, player, dist, onHit, w) {
 
   if (m.kind === 'jackbox') return jackbox(m, dt, player, dist, w);
   if (m.kind === 'ticktock') return ticktock(m, dt, player, dist, w);
+  if (m.kind === 'mirage') return mirage(m, dt, player, dist, w);
+  if (m.kind === 'mirageclone') {
+    if (!m.grumpy) return 1;
+    m.special -= dt;                           // grumpy clones throw a glass shard every 3 s
+    const g = player.lure || player.pos;
+    if (m.special <= 0 && dist < MIR.shardRange && !m.stun && w.clearLine(m.pos, g)) { m.special = MIR.shardEvery; shardShot(m, player, w); }
+    return 1;
+  }
   return 1;
 }
 
@@ -445,6 +462,119 @@ function tickAnimate(m, dt, look, rig, fun, body) {
   if (st === 'rewindcue') body.rotation.z += Math.sin(m.age * 30) * 0.03;
 }
 
+// ---------- Madame Mirage ----------
+// GLARE_BACK is read by main.js hitMonster: a gun bullet that hits her during glare hurts its shooter for this share
+// of the unscaled damage, at most REFLECT_CAP per bullet.
+export const GLARE_BACK = 0.25, REFLECT_CAP = 15;
+const MIR = {
+  range: 18, cloneRange: 25, cloneEvery: 14, glareEvery: 9, swapEvery: 12, glare: 1.5, cue: 1.5, gap: 1.5,
+  cloneMax: 2, cloneMaxGrumpy: 4, cloneCount: 2, afterSwap: 1, shardEvery: 3, shardRange: 16, shardSpeed: 11, shardLife: 2.2,
+};
+
+function mirage(m, dt, player, dist, w) {
+  const t = m.mm ||= { clone: 6, glare: 9, swap: 12 };
+  if (m.state === 'walk') {
+    t.clone -= dt; t.glare -= dt; t.swap -= dt;       // the clocks only run while she walks
+    if (m.stun) return 1;
+    const ready = [];
+    if (t.clone <= 0 && dist < MIR.cloneRange) ready.push(['clone', t.clone]);
+    if (dist < MIR.range) {
+      if (t.glare <= 0) ready.push(['glare', t.glare]);
+      if (t.swap <= 0) ready.push(['swap', t.swap]);
+    }
+    ready.sort((a, b) => a[1] - b[1]);                // the most overdue goes first, never two at once
+    const go = ready[0]?.[0];
+    if (go === 'clone') { spawnClones(m, player, w); t.clone = MIR.cloneEvery; hold(t); }
+    else if (go === 'glare') { m.state = 'glare'; m.stateT = MIR.glare; return 0; }
+    else if (go === 'swap') { m.state = 'swapcue'; m.stateT = MIR.cue; return 0; }
+    return 1;
+  }
+  m.stateT -= dt;
+  if (m.stateT <= 0) {
+    if (m.state === 'swapcue') { swapPlaces(m, w, player); t.swap = MIR.swapEvery; }
+    else t.glare = MIR.glareEvery;
+    hold(t);
+    m.state = 'walk';
+  }
+  return 0;
+}
+// after anything she does, the other clocks wait a moment so moves never pile up
+const hold = t => { t.clone = Math.max(t.clone, MIR.gap); t.glare = Math.max(t.glare, MIR.gap); t.swap = Math.max(t.swap, MIR.gap); };
+
+// two clones (as many as fit under the cap) beside her, looking just like her
+function spawnClones(m, player, w) {
+  const max = m.grumpy ? MIR.cloneMaxGrumpy : MIR.cloneMax;
+  const alive = w.list.filter(o => o.owner === m).length;
+  const n = Math.min(MIR.cloneCount, max - alive);
+  const g = player.lure || player.pos, d = Math.hypot(g.x - m.pos.x, g.z - m.pos.z) || 1;
+  const px = (g.z - m.pos.z) / d, pz = -(g.x - m.pos.x) / d;     // sideways to the line towards the player
+  for (let i = 0; i < n; i++) {
+    const slot = alive + i, side = slot % 2 ? 1 : -1, far = 3.4 + Math.floor(slot / 2) * 2.6;
+    let x = m.pos.x + px * side * far, z = m.pos.z + pz * side * far;
+    if (w.map.solidAt(x, z)) { x = m.pos.x - px * side * far; z = m.pos.z - pz * side * far; }
+    if (w.map.solidAt(x, z)) { x = m.pos.x; z = m.pos.z; }
+    const kid = w.spawn(m.grumpy ? 'g-mirageclone' : 'mirageclone', x, z, 1, 1, null);
+    kid.speed = m.speed;                                         // the same pace as her
+    kid.dmg = m.dmg * 0.5;
+    kid.hp = kid.maxHp = 1;                                      // never scaled by wave or grumpy
+    kid.hpScale = 1;
+    kid.owner = m;
+    w.map.collide(kid.pos, 0.9);
+    w.fx.burst(kid.bodyPos(), [0xdff4ff, 0xffffff, 0xf0c040], 14, 4, 0.18);
+  }
+}
+
+// at the end of the cue she and the nearest player she can see (same floor, awake) trade places; otherwise nothing happens
+function swapPlaces(m, w, player) {
+  const floorY = w.map.heightAt(m.pos.x, m.pos.z);
+  const pool = (w.awake || [player]).filter(p => !p.down && onFloor(p, w, floorY) && w.clearLine(m.pos, p.pos));
+  if (!pool.length) return;
+  const p = pool.reduce((a, b) => dist2(m, b) < dist2(m, a) ? b : a);
+  const from = [Math.round(p.pos.x * 100) / 100, Math.round(p.pos.y * 100) / 100, Math.round(p.pos.z * 100) / 100];
+  const to = [Math.round(m.pos.x * 100) / 100, floorY, Math.round(m.pos.z * 100) / 100];
+  w.fx.burst(new THREE.Vector3(m.pos.x, floorY + 1.5, m.pos.z), [0xdff4ff, 0xffffff, 0xa8ecff], 24, 6, 0.2);
+  m.pos.set(from[0], w.map.heightAt(from[0], from[2]), from[2]);
+  w.map.collide(m.pos, 0.9);
+  m.pos.y = w.map.heightAt(m.pos.x, m.pos.z);
+  m.cool = Math.max(m.cool, MIR.afterSwap);                     // she is dizzy: no bumping for a second
+  w.fx.burst(new THREE.Vector3(m.pos.x, m.pos.y + 1.5, m.pos.z), [0xdff4ff, 0xffffff, 0xa8ecff], 24, 6, 0.2);
+  w.hit(p, 0, 0, null, 0, { swap: to });
+}
+
+// a grumpy clone's glass shard: straight at the chest, half the clone's damage
+function shardShot(m, player, w) {
+  const g = player.lure || player.pos;
+  const from = new THREE.Vector3(m.pos.x, w.map.heightAt(m.pos.x, m.pos.z) + 1.9, m.pos.z);
+  const dir = new THREE.Vector3(g.x - from.x, g.y + 1.2 - from.y, g.z - from.z).normalize();
+  from.addScaledVector(dir, 1.2);
+  const mesh = lookMesh('shard');
+  mesh.position.copy(from);
+  mesh.lookAt(from.clone().add(dir));
+  w.scene.add(mesh);
+  m.squash = 0.6;
+  w.addShot({ mesh, v: dir.multiplyScalar(MIR.shardSpeed), dmg: m.dmg * 0.5, life: MIR.shardLife, grav: 0, chill: 0, look: 'shard' });
+}
+
+function mirageAnimate(m, dt, rig, fun, body) {
+  if (!fun.fx) return;
+  const glare = m.state === 'glare', cue = m.state === 'swapcue', on = glare || cue;
+  fun.fx.visible = on;
+  if (!on) return;
+  const k = glare ? Math.min(1, (MIR.glare - m.stateT) / 0.2) : Math.min(1, (MIR.cue - m.stateT) / MIR.cue);
+  fun.sheenMat.color.setHex(glare ? 0xffffff : 0xa8ecff);
+  fun.sheenMat.opacity = glare ? (0.42 + 0.14 * Math.sin(m.age * 28)) * k : 0.1 + 0.22 * k * (0.5 + 0.5 * Math.sin(m.age * 18));
+  fun.streak.visible = glare;
+  fun.streak.position.x = ((m.age * 1.7) % 1) * 1.3 - 0.65;
+  fun.sparks.forEach((sp, i) => {
+    const pulse = Math.max(0, Math.sin(m.age * (glare ? 15 : 8) + i * 1.9));
+    sp.visible = glare || (cue && k > 0.4);
+    sp.scale.setScalar(0.25 + 0.9 * pulse);
+    sp.rotation.z = m.age * 3 + i;
+  });
+  if (glare) body.scale.multiplyScalar(1.03 + 0.02 * Math.sin(m.age * 30));
+  else body.rotation.z += Math.sin(m.age * 38) * 0.035 * k;
+}
+
 // ---------- jackbox ----------
 const BOX = { rattle: 0.4, lunge: 0.3, reach: 5, open: 3, rest: 1 };
 function jackbox(m, dt, player, dist, w) {
@@ -503,7 +633,7 @@ const SHUT = { unwound: 1, puff: 1, honk: 1, rattle: 1 };
 export function funhouseAnimate(m, dt, look) {
   const rig = m.model, fun = rig.fun || {}, body = rig.body;
   if (m.lastState !== m.state) {
-    if (m.lastState && Math.hypot(look.x - m.pos.x, look.z - m.pos.z) < (m.state === 'rewindcue' ? 32 : 20)) stateSound(m);
+    if (m.lastState && Math.hypot(look.x - m.pos.x, look.z - m.pos.z) < (m.state === 'rewindcue' || m.state === 'swapcue' ? 32 : 20)) stateSound(m);
     m.bongs = m.lastState ? 0 : 3;   // a boss met mid-chime does not replay the bongs it missed
     m.lastState = m.state;
   }
@@ -550,6 +680,8 @@ export function funhouseAnimate(m, dt, look) {
     if (st === 'lunge') { body.rotation.x = 0.35; body.scale.z *= 1.25; body.scale.x *= 0.85; }
   } else if (m.kind === 'ticktock') {
     tickAnimate(m, dt, look, rig, fun, body);
+  } else if (m.kind === 'mirage') {
+    mirageAnimate(m, dt, rig, fun, body);
   } else if (m.kind.startsWith('matryoshka')) {
     body.rotation.z += Math.sin(m.age * 6.5) * 0.12;                         // waddle
   } else if (m.kind === 'tintock') {
@@ -569,6 +701,7 @@ function stateSound(m) {
   if (m.kind === 'gumball' && m.state === 'spill') sfx.clink();
   if (m.kind === 'flutterbook' && m.state === 'throw') sfx.paper();
   if (m.kind === 'ticktock') { if (m.state === 'sweep') sfx.whirr(); else if (m.state === 'cuckoo') sfx.cuckoo(); else if (m.state === 'rewindcue') sfx.rewindCue(); }
+  if (m.kind === 'mirage') { if (m.state === 'swapcue') sfx.swapCue(); else if (m.state === 'glare') sfx.shine(); }
   if (m.kind === 'jackbox') { if (m.state === 'rattle') sfx.rattle(); else if (m.state === 'open') sfx.spring(); }
 }
 

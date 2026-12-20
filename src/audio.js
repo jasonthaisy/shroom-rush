@@ -130,6 +130,8 @@ export const sfx = {
     [[900, 1700], [1350, 2100], [1800, 2400]].forEach(([f, s], i) => tone(f, 1.5, 'sine', 0.1, s, i * 0.12));
     for (let i = 0; i < 9; i++) tone(1100 + i * 260, 0.22, 'triangle', 0.13, 0, i * 0.16);
   },
+  shine: () => [2000, 2700, 3400, 4200].forEach((f, i) => tone(f, 0.35, 'sine', 0.12, 600, i * 0.07)),   // Mirage's glare: a bright glassy sparkle
+  ping: () => { tone(3300, 0.22, 'sine', 0.3, -200); tone(4950, 0.15, 'triangle', 0.16, 0, 0.02); },      // a shot bouncing off the glare
   shatter: () => { tone(900, 0.25, 'square', 0.18, -650); for (let i = 0; i < 9; i++) tone(2200 + Math.random() * 3000, 0.09, 'triangle', 0.17, -1200, Math.random() * 0.14); },
   paper: () => { tone(1500, 0.24, 'triangle', 0.14, -1100); tone(900, 0.2, 'sine', 0.1, -500, 0.04); },
   tink: () => { tone(2600, 0.12, 'triangle', 0.25, -500); tone(3900, 0.07, 'sine', 0.14, 0, 0.02); },

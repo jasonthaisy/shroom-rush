@@ -1,15 +1,17 @@
+import * as THREE from '../vendor/three.module.js';
+
 // Funhouse Mansion monster models. makeMonster (models.js) hands over its helpers in `k`; each builder
 // fills in `k.rig` (eyes, ears, feet, arms, cap, tail) the way the Shroom Town models do, and puts the
 // pieces funhouse.js animates (wind-up key, ruff, honk cone, ...) into `rig.fun`.
 // Every model stands on y = 0 and faces +z; the game places the root at map.heightAt.
 
-export const FUNHOUSE_MODELS = new Set(['clockmouse', 'clownsnuffle', 'matryoshka', 'matryoshkamid', 'matryoshkakid', 'tintock', 'gumball', 'flutterbook', 'piejester', 'jackbox', 'ticktock']);
+export const FUNHOUSE_MODELS = new Set(['clockmouse', 'clownsnuffle', 'matryoshka', 'matryoshkamid', 'matryoshkakid', 'tintock', 'gumball', 'flutterbook', 'piejester', 'jackbox', 'ticktock', 'mirage', 'mirageclone']);
 
 // painted shells of the three nesting dolls: [scarf, dress]
 export const DOLL_PAINT = { matryoshka: [0xe0463c, 0x2f6fd0], matryoshkamid: [0xf0b030, 0xd8483c], matryoshkakid: [0x3fae7a, 0xf0b030] };
 
 export function buildFunhouse(type, k) {
-  ({ clockmouse, clownsnuffle, matryoshka: doll, matryoshkamid: doll, matryoshkakid: doll, tintock, gumball, flutterbook, piejester, jackbox, ticktock: clockBoss })[type](type, k);
+  ({ clockmouse, clownsnuffle, matryoshka: doll, matryoshkamid: doll, matryoshkakid: doll, tintock, gumball, flutterbook, piejester, jackbox, ticktock: clockBoss, mirage: mirror, mirageclone: mirror })[type](type, k);
 }
 
 function clockmouse(_, { body, rig, group, part, foot, face, soft }) {
@@ -275,4 +277,77 @@ function clockBoss(_, { body, rig, group, part, foot, face, soft }) {
     foot(wood2, s * 0.28, 0.08, 0.34, 0.2, 0.44, 0.09);
   }
   rig.fun = { min, hour, pend, door, bird };
+}
+
+// Madame Mirage (and her clones, which are built exactly the same): a chibi oval funhouse mirror in a curly gold frame.
+// A silvery glass oval with a cute face, a pink bow, little white gloves and stubby feet. Model height is about 2.45
+// (x1.5 scale; hops and the glare pulse peak just under 5 in the world, with the bow and sparkles), under the basement's 6-tall ceiling.
+function mirror(_, { body, rig, group, part, foot, face, soft }) {
+  const gold = 0xf0c040, glow = { emissive: 0x4a3600 }, silver = 0xdfe9ff, pink = 0xff7fb0, cx = 1.15, ax = 0.8, ay = 1.0;
+  part(body, 'round', 0x9a6a2c, ax * 2.12, ay * 2.1, 0.14, 0, cx, -0.1, soft);                       // wooden back
+  part(body, 'round', silver, ax * 1.9, ay * 1.9, 0.2, 0, cx, 0, { flatShading: false, emissive: 0x3a4a6a });   // the glass
+  part(body, 'round', 0xffffff, 0.12, 0.62, 0.02, -0.4, cx + 0.45, 0.105, { flatShading: false, emissive: 0xaabbdd }).rotation.z = 0.5;   // painted glints
+  part(body, 'round', 0xffffff, 0.07, 0.22, 0.02, -0.28, cx + 0.05, 0.105, { flatShading: false, emissive: 0xaabbdd }).rotation.z = 0.5;
+  for (let i = 0; i < 26; i++) {                                                                      // a ring of gold beads: the frame
+    const a = i / 26 * Math.PI * 2, size = i % 2 ? 0.19 : 0.25;
+    part(body, 'round', gold, size, size, size, Math.sin(a) * (ax + 0.02), cx + Math.cos(a) * (ay + 0.02), 0.02, { ...glow, flatShading: false });
+  }
+  for (const s of [-1, 1]) {                                                                          // curly scrolls on the frame
+    part(body, 'ring', gold, 0.42, 0.42, 0.42, s * (ax + 0.2), cx + 0.62, 0.02, glow);
+    part(body, 'ring', gold, 0.3, 0.3, 0.3, s * (ax + 0.3), cx + 0.3, 0.02, glow);
+    part(body, 'ring', gold, 0.36, 0.36, 0.36, s * 0.36, cx + ay + 0.2, 0.02, glow);
+    part(body, 'ring', gold, 0.34, 0.34, 0.34, s * (ax - 0.08), cx - 0.78, 0.02, glow);
+    const arm = group(body, s * (ax + 0.16), 0.78, 0.08);                                             // little white gloves
+    part(arm, 'round', 0xffffff, 0.26, 0.26, 0.26, s * 0.06, -0.08, 0, soft);
+    rig.arms.push(arm);
+    part(body, 'cyl', gold, 0.1, 0.2, 0.1, s * 0.3, 0.22, 0.02, glow);                                // legs under the frame
+    foot(pink, s * 0.3, 0.06, 0.3, 0.17, 0.42, 0.08);
+  }
+  rig.eyes = face(body, cx - 0.05, 0.11, 0.27, 0.17, { mouth: 'smile', drop: 1.0 });
+  const bow = rig.cap = group(body, 0, cx + ay + 0.1, 0.02);                                          // pink bow on top
+  for (const s of [-1, 1]) part(bow, 'round', pink, 0.34, 0.24, 0.14, s * 0.2, 0.06, 0, soft).rotation.z = s * 0.45;
+  part(bow, 'round', 0xff4f8a, 0.15, 0.15, 0.15, 0, 0.04, 0.02, soft);
+  rig.fun = {};
+}
+
+// Built after compact(): the pieces that switch on and off (sheen, sparkles) and the real Mirage's blob shadow.
+export function finishMirage(rig, real) {
+  const { root, body } = rig;
+  root.traverse(o => { o.castShadow = false; });   // no sun shadow for anybody: the blob below is the real one's tell
+  if (!real) return;
+  const size = 256, c = document.createElement('canvas');
+  c.width = c.height = size;
+  const x = c.getContext('2d'), gr = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  gr.addColorStop(0, 'rgba(0,0,0,0.9)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(c);
+  const blob = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  blob.rotation.x = -Math.PI / 2;
+  blob.position.y = 0.05;
+  blob.scale.set(1.05, 1.05, 1);
+  root.add(blob);
+  rig.shadow = blob;
+  // the glare / swap sheen over the glass, a sliding streak and four sparkles
+  const fx = new THREE.Group(), cx = 1.15;
+  const sheenMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  const sheen = new THREE.Mesh(new THREE.CircleGeometry(0.5, 28), sheenMat);
+  sheen.scale.set(1.5, 1.92, 1);
+  sheen.position.set(0, cx, 0.3);
+  const streakMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide });
+  const streak = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 1.5), streakMat);
+  streak.position.set(0, cx, 0.31);
+  streak.rotation.z = -0.5;
+  const sparkMat = new THREE.MeshBasicMaterial({ color: 0xfff6b0, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
+  const sparks = [[-0.95, 1.95], [0.9, 0.75], [0.55, 2.15], [-0.8, 0.5]].map(([sx, sy]) => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.5), sparkMat), new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.1), sparkMat));
+    g.position.set(sx, sy, 0.3);
+    g.visible = false;
+    fx.add(g);
+    return g;
+  });
+  fx.add(sheen, streak);
+  fx.visible = false;
+  body.add(fx);
+  rig.fun = { fx, sheen, sheenMat, streak, streakMat, sparks, sparkMat };
 }

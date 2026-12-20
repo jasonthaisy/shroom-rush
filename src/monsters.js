@@ -32,6 +32,8 @@ export const TYPES = {
   jackbox: { hp: 150, speed: 2.2, dmg: 20, r: 0.55, head: [0.95, 0.4], body: [0.45, 0.5], color: 0x8a4fd0, coins: 90 },
   tintock: { hp: 260, speed: 1.6, dmg: 28, r: 0.65, head: [1.0, 0.45], body: [0.45, 0.45], color: 0x2f5fc0, coins: 100 },
   ticktock: { hp: 1900, speed: 2.0, dmg: 35, r: 1.5, head: [2.4, 1.15], body: [0.95, 1.0], color: 0x8a5230, coins: 500, boss: true },
+  mirage: { hp: 2900, speed: 2.1, dmg: 40, r: 1.4, head: [2.3, 1.15], body: [0.95, 0.95], color: 0xcfe0ff, coins: 900, boss: true },
+  mirageclone: { hp: 1, speed: 2.1, dmg: 20, r: 1.4, head: [2.3, 1.15], body: [0.95, 0.95], color: 0xcfe0ff, coins: 0, fake: true },   // a Mirage's mirror clone: one hit shatters it
   king: { hp: 1800, speed: 2.0, dmg: 35, r: 1.7, head: [3.1, 1.6], body: [1.2, 1.4], color: 0xd9a62e, coins: 500, boss: true },
   kingslime: { hp: 2900, speed: 2.1, dmg: 40, r: 1.8, head: [2.8, 1.55], body: [1.35, 1.75], color: 0x5fd8a0, coins: 900, boss: true },
 };
@@ -246,7 +248,7 @@ export function createMonsters(scene, map, fx) {
 
   // the toolbox grumpy tricks use
   const tools = {
-    list, fx, clearLine, map, scene, addShot,
+    list, fx, clearLine, map, scene, addShot, spawn,
     thorn(at, angle, dmg) {
       const mesh = lookMesh('thorn');
       mesh.position.set(at.x, map.heightAt(at.x, at.z) + 0.8, at.z);
@@ -455,12 +457,22 @@ export function createMonsters(scene, map, fx) {
     m.hopY = hp.h * Math.sin(Math.PI * hp.t / hp.dur);
   }
 
+  // a Mirror Clone (or any fake) breaks into glass: no poof, no farewell, no split
+  function shatterFake(m) {
+    sfx.shatter();
+    fx.burst(m.bodyPos(), [0xdff4ff, 0xffffff, 0xbfe0ff, 0xf0c040], 30, 7, 0.25);
+    scene.remove(m.model.root);
+    const i = list.indexOf(m);
+    if (i >= 0) list.splice(i, 1);
+  }
+
   // returns true when the monster is sent home
   function damage(m, amount) {
     if (!list.includes(m) || m.hidden) return false;
     m.hp -= amount;
     m.squash = 1;
     if (m.hp > 0) { funhouseHurt(m, tools); return false; }   // host-side: own hits and guests' claimed hits both land here
+    if (m.fake) { shatterFake(m); return true; }
     // defeated mid-leap: settle on the landing spot so nothing ends up out of reach
     if (m.airborne) m.pos.copy(m.to);
     const at = m.bodyPos();
@@ -468,6 +480,7 @@ export function createMonsters(scene, map, fx) {
     if (!crackOpen(fx, m, at)) sfx.poof();
     if (m.ring) scene.remove(m.ring);
     list.splice(list.indexOf(m), 1);
+    if (m.kind === 'mirage') for (const o of [...list]) if (o.owner === m) shatterFake(o);   // her clones go with her
     // splitters say goodbye quickly so their little ones are easy to see
     const child = SPLITS[m.kind] && (m.grumpy ? 'g-' : '') + SPLITS[m.kind];
     if (m.grumpy && m.kind === 'puffcap') zone(m.pos, sporeMat, 2.4, 5);
@@ -488,6 +501,7 @@ export function createMonsters(scene, map, fx) {
 
   // a guest's copy is removed with the same goodbye, without splitting
   function vanish(m) {
+    if (m.fake) { shatterFake(m); return; }
     list.splice(list.indexOf(m), 1);
     hideArena(m);
     if (!crackOpen(fx, m, m.bodyPos())) sfx.poof();
@@ -499,7 +513,8 @@ export function createMonsters(scene, map, fx) {
       m.age += dt;
       m.cool -= dt;
       m.squash = Math.max(0, m.squash - dt * 6);
-      m.pos.lerp(m.want, Math.min(1, dt * 12));
+      if (m.kind === 'mirage' && m.pos.distanceToSquared(m.want) > 36) m.pos.copy(m.want);   // a swap or a lunge: snap instead of gliding across the room
+      else m.pos.lerp(m.want, Math.min(1, dt * 12));
       if (m.kind === 'jelly') m.hopY = Math.max(0, m.pos.y - map.heightAt(m.pos.x, m.pos.z));
       animateMonster(m, dt, look);
     }

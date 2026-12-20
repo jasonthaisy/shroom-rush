@@ -19,7 +19,7 @@ export function animateMonster(m, dt, look) {
   const rig = m.model, body = rig.body;
   m.born += dt;
   m.cool = Math.max(m.cool, -1);
-  const heavy = m.kind === 'stump' || m.kind === 'king' || m.kind === 'kingslime' || m.kind === 'tintock' || m.kind === 'gumball' || m.kind === 'ticktock';
+  const heavy = m.kind === 'stump' || m.kind === 'king' || m.kind === 'kingslime' || m.kind === 'tintock' || m.kind === 'gumball' || m.kind === 'ticktock' || m.kind === 'mirage' || m.kind === 'mirageclone';
   const trot = m.kind === 'piglet';
   const rate = heavy || m.kind === 'slime' ? 4.5 : trot ? 8 : 6.5;
   const phase = (m.age * rate) % Math.PI;          // one hop per half turn

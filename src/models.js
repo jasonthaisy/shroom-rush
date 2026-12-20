@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { tex } from './textures.js';
 import { compact } from './optimize.js';
-import { FUNHOUSE_MODELS, buildFunhouse } from './funhouse-models.js';
+import { FUNHOUSE_MODELS, buildFunhouse, finishMirage } from './funhouse-models.js';
 
 const geo = {}, mats = {};
 export const mat = (c, extra) => {
@@ -298,7 +298,7 @@ export function makeMonster(id) {
   } else if (FUNHOUSE_MODELS.has(type)) {
     buildFunhouse(type, { root, body, rig, group, part, foot, face: cuteFace, soft });
   }
-  rig.scale = { king: 3, jellykid: 0.55, slime: 1.75, slimemid: 1.05, slimekid: 0.55, kingslime: 3.2, matryoshkamid: 0.75, matryoshkakid: 0.52, gumball: 1.7, ticktock: 1.75 }[type] || 1;
+  rig.scale = { king: 3, jellykid: 0.55, slime: 1.75, slimemid: 1.05, slimekid: 0.55, kingslime: 3.2, matryoshkamid: 0.75, matryoshkakid: 0.52, gumball: 1.7, ticktock: 1.75, mirage: 1.5, mirageclone: 1.5 }[type] || 1;
   root.scale.setScalar(rig.scale);
   if (grumpy) root.traverse(o => {
     // deeper, duskier colours (faces stay as they are)
@@ -307,6 +307,7 @@ export function makeMonster(id) {
   });
   // pieces that are shown, hidden or moved on their own stay separate
   compact(root, id, new Set([...rig.eyes.shut, ...rig.eyes.ko, ...rig.eyes.lips, rig.tail]));
+  if (type === 'mirage' || type === 'mirageclone') finishMirage(rig, type === 'mirage');   // after compact: these pieces animate on their own
   return rig;
 }
 

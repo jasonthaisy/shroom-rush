@@ -80,7 +80,7 @@ export function fire(game, gun) {
         game.hitMonster(m, gun.dmg * (1 - Math.max(0, dist) / gun.splash * 0.5), false, false, gun);
       }
     } else {
-      for (const h of taken) { if (h.mate) prank(h.m, base); else game.hitMonster(h.m, gun.dmg * (h.cap ? 1.6 : 1), h.cap, false, gun); }
+      for (const h of taken) { if (h.mate) prank(h.m, base); else game.hitMonster(h.m, gun.dmg * (h.cap ? 1.6 : 1), h.cap, false, gun, false, true); }
       // lightning jumps on to the nearest neighbours
       if (gun.chain && taken.length && !taken[0].mate) {
         const zapped = new Set([taken[0].m]);
