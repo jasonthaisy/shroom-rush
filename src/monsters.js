@@ -4,7 +4,7 @@ import { N, toCell, cellMid } from './map.js';
 import { sfx } from './audio.js';
 import { animateMonster, farewell } from './animate.js';
 import { addGrumpTypes, grumpyTrick, snowWallMesh } from './grumpy.js';
-import { FUNHOUSE_KINDS, funhouseTrick, funhouseScale, crackOpen } from './funhouse.js';
+import { FUNHOUSE_KINDS, funhouseTrick, funhouseScale, funhouseHurt, crackOpen } from './funhouse.js';
 
 export const TYPES = {
   puffcap: { hp: 70, speed: 2.4, dmg: 14, r: 0.6, head: [1.0, 0.55], body: [0.4, 0.45], color: 0xa98ad8, coins: 60 },
@@ -26,6 +26,10 @@ export const TYPES = {
   matryoshka: { hp: 100, speed: 2.6, dmg: 14, r: 0.55, head: [1.1, 0.4], body: [0.5, 0.48], color: 0xe0463c, coins: 40 },
   matryoshkamid: { hp: 50, speed: 3.3, dmg: 10, r: 0.4, head: [0.82, 0.3], body: [0.38, 0.36], color: 0xf0b030, coins: 30 },
   matryoshkakid: { hp: 25, speed: 4.0, dmg: 6, r: 0.28, head: [0.57, 0.2], body: [0.26, 0.25], color: 0x3fae7a, coins: 20 },
+  gumball: { hp: 420, speed: 1.9, dmg: 26, r: 0.95, head: [1.9, 0.6], body: [1.0, 0.85], color: 0xe0463c, coins: 120 },
+  flutterbook: { hp: 80, speed: 3.4, dmg: 14, r: 0.45, head: [1.1, 0.4], body: [0.85, 0.5], color: 0xc8483c, coins: 70, fly: true },
+  piejester: { hp: 110, speed: 2.4, dmg: 12, r: 0.5, head: [1.05, 0.4], body: [0.48, 0.48], color: 0xfff0e0, coins: 80 },
+  jackbox: { hp: 150, speed: 2.2, dmg: 20, r: 0.55, head: [0.95, 0.4], body: [0.45, 0.5], color: 0x8a4fd0, coins: 90 },
   tintock: { hp: 260, speed: 1.6, dmg: 28, r: 0.65, head: [1.0, 0.45], body: [0.45, 0.45], color: 0x2f5fc0, coins: 100 },
   king: { hp: 1800, speed: 2.0, dmg: 35, r: 1.7, head: [3.1, 1.6], body: [1.2, 1.4], color: 0xd9a62e, coins: 500, boss: true },
   kingslime: { hp: 2900, speed: 2.1, dmg: 40, r: 1.8, head: [2.8, 1.55], body: [1.35, 1.75], color: 0x5fd8a0, coins: 900, boss: true },
@@ -85,7 +89,7 @@ export function createMonsters(scene, map, fx) {
     model.root.position.set(x, map.heightAt(x, z), z);
     scene.add(model.root);
     const m = {
-      id: ++nextId, type, kind: t.base || type, ...t, model, x, z, hp: t.hp * hpScale, speed: t.speed * speedScale * (0.9 + Math.random() * 0.2),
+      id: ++nextId, type, kind: t.base || type, ...t, model, x, z, hp: t.hp * hpScale, maxHp: t.hp * hpScale, speed: t.speed * speedScale * (0.9 + Math.random() * 0.2),
       bodyR: t.body[1], headR: t.head[1], age: Math.random() * 9, born: 0, blink: 1 + Math.random() * 3, cool: 0, squash: 0, special: type === 'peekamole' ? 0.8 : 3, state: 'walk', stateT: 0, entry,
       pos: model.root.position,
       headPos() { return new THREE.Vector3(this.pos.x, this.pos.y + t.head[0], this.pos.z); },
@@ -241,7 +245,7 @@ export function createMonsters(scene, map, fx) {
 
   // the toolbox grumpy tricks use
   const tools = {
-    list, fx, clearLine, map,
+    list, fx, clearLine, map, scene, addShot,
     thorn(at, angle, dmg) {
       const mesh = new THREE.Mesh(snowGeo, thornMat);
       mesh.position.set(at.x, map.heightAt(at.x, at.z) + 0.8, at.z);
@@ -335,7 +339,7 @@ export function createMonsters(scene, map, fx) {
       m.squash = Math.max(0, m.squash - dt * 6);
       const s = m.model;
 
-      if (m.fly) m.entry = null;   // flyers sail over the boards
+      if (m.fly && m.kind !== 'flutterbook') m.entry = null;   // flyers sail over the boards (a Flutterbook waits at them like a walker)
 
       // waiting at a boarded entrance
       if (m.entry && m.entry.boards > 0) {
@@ -353,7 +357,7 @@ export function createMonsters(scene, map, fx) {
       m.slow = Math.max(0, (m.slow || 0) - dt);
       if (m.kind === 'jelly' && !m.airborne && !m.hidden) hopJelly(m, dt);
       // flyers head straight there, over walls and props
-      let [dx, dz] = m.fly ? [goal.x - m.pos.x, goal.z - m.pos.z] : steer(m, goal);
+      let [dx, dz] = m.fly && m.kind !== 'flutterbook' ? [goal.x - m.pos.x, goal.z - m.pos.z] : steer(m, goal);
       const len = Math.hypot(dx, dz) || 1;
       dx /= len; dz /= len;
       let speed = m.speed;
@@ -395,7 +399,9 @@ export function createMonsters(scene, map, fx) {
       else if (FUNHOUSE_KINDS.has(m.kind)) speed *= funhouseTrick(m, dt, player, dist, onHit, tools);
       if (m.fly) {
         // cruise high, swoop down when close
-        const height = floorY + (dist < 5 ? 0.15 : 2.2);
+        let height = floorY + (dist < 5 ? 0.15 : 2.2);
+        // a Flutterbook never swoops and stays under the ceiling (basement is only 6 tall)
+        if (m.kind === 'flutterbook') height = Math.min(floorY + 2.0, map.ceilingAt(m.pos.x, m.pos.z) - 0.6);
         m.pos.y += (height - m.pos.y) * Math.min(1, dt * 3);
       }
 
@@ -428,6 +434,7 @@ export function createMonsters(scene, map, fx) {
       const ox = (dx || 0.01) / d * push, oz = dz / d * push;
       p.pos.x -= ox; p.pos.z -= oz; q.pos.x += ox; q.pos.z += oz;
     }
+    for (const m of list) if (m.kind === 'flutterbook') map.collide(m.pos, m.r);   // flies at hover height but not through walls
     for (const m of list) if (!m.fly && !m.airborne) { map.collide(m.pos, Math.min(m.r, 0.9)); m.pos.y = map.heightAt(m.pos.x, m.pos.z) + (m.hopY || 0); }
     updateHazards(dt, awake, hit);
   }
@@ -453,7 +460,7 @@ export function createMonsters(scene, map, fx) {
     if (!list.includes(m) || m.hidden) return false;
     m.hp -= amount;
     m.squash = 1;
-    if (m.hp > 0) return false;
+    if (m.hp > 0) { funhouseHurt(m, tools); return false; }   // host-side: own hits and guests' claimed hits both land here
     // defeated mid-leap: settle on the landing spot so nothing ends up out of reach
     if (m.airborne) m.pos.copy(m.to);
     const at = m.bodyPos();

@@ -3,13 +3,13 @@
 // pieces funhouse.js animates (wind-up key, ruff, honk cone, ...) into `rig.fun`.
 // Every model stands on y = 0 and faces +z; the game places the root at map.heightAt.
 
-export const FUNHOUSE_MODELS = new Set(['clockmouse', 'clownsnuffle', 'matryoshka', 'matryoshkamid', 'matryoshkakid', 'tintock']);
+export const FUNHOUSE_MODELS = new Set(['clockmouse', 'clownsnuffle', 'matryoshka', 'matryoshkamid', 'matryoshkakid', 'tintock', 'gumball', 'flutterbook', 'piejester', 'jackbox']);
 
 // painted shells of the three nesting dolls: [scarf, dress]
 export const DOLL_PAINT = { matryoshka: [0xe0463c, 0x2f6fd0], matryoshkamid: [0xf0b030, 0xd8483c], matryoshkakid: [0x3fae7a, 0xf0b030] };
 
 export function buildFunhouse(type, k) {
-  ({ clockmouse, clownsnuffle, matryoshka: doll, matryoshkamid: doll, matryoshkakid: doll, tintock })[type](type, k);
+  ({ clockmouse, clownsnuffle, matryoshka: doll, matryoshkamid: doll, matryoshkakid: doll, tintock, gumball, flutterbook, piejester, jackbox })[type](type, k);
 }
 
 function clockmouse(_, { body, rig, group, part, foot, face, soft }) {
@@ -125,4 +125,105 @@ function tintock(_, { body, rig, group, part, foot, face, soft }) {
     foot(0x2a2a30, s * 0.2, 0.12, 0.3, 0.22, 0.38, 0.1);
   }
   rig.fun = { drum };
+}
+
+// a glass dome of sweets on little legs; the chibi face lives on the base. Built at 1 unit, scaled up by models.js
+function gumball(_, { body, rig, group, part, foot, face, soft }) {
+  const red = 0xe0463c, gold = 0xf0c040, glass = { transparent: true, opacity: 0.38, flatShading: false, emissive: 0x334455 };
+  part(body, 'round', red, 1.1, 0.62, 1.1, 0, 0.36, 0, soft);                              // base
+  part(body, 'ring', gold, 0.98, 0.98, 0.98, 0, 0.58, 0, { emissive: 0x4a3600 }).rotation.x = Math.PI / 2;
+  part(body, 'round', 0x2a2a30, 0.2, 0.12, 0.1, 0, 0.1, 0.5, soft);                       // coin slot / chute
+  rig.eyes = face(body, 0.34, 0.545, 0.2, 0.15, { mouth: 'smile' });
+  const balls = group(body, 0, 0.98, 0);                                                    // the sweets spin slowly inside
+  const cols = [0xe0463c, 0x3a78d0, 0xf0b030, 0x3fae4a, 0xe86ab8, 0xa060e0];
+  for (let i = 0; i < 16; i++) {
+    const a = i * 2.4, r = 0.12 + (i % 3) * 0.1, y = -0.28 + (i % 5) * 0.14;
+    part(balls, 'round', cols[i % 6], 0.2, 0.2, 0.2, Math.sin(a) * r, y, Math.cos(a) * r, { emissive: 0x222222 });
+  }
+  part(body, 'round', 0xdff4ff, 0.96, 0.9, 0.96, 0, 0.98, 0, glass).castShadow = false;     // the glass
+  rig.cap = group(body, 0, 1.4, 0);                                                          // metal lid and knob
+  part(rig.cap, 'cyl', gold, 0.5, 0.12, 0.5, 0, 0.02, 0, { emissive: 0x4a3600 });
+  part(rig.cap, 'round', gold, 0.18, 0.18, 0.18, 0, 0.16, 0, { emissive: 0x4a3600 });
+  for (const s of [-1, 1]) foot(0x7a7a88, s * 0.3, 0.05, 0.3, 0.2, 0.34, 0.1);
+  rig.fun = { balls };
+}
+
+// an open storybook with wings of pages and a face on its cover
+function flutterbook(_, { body, rig, group, part, face, soft }) {
+  const cover = 0xc8483c, gold = 0xf0c040, page = 0xfff6e0;
+  part(body, 'box', cover, 0.86, 1.08, 0.18, 0, 0.85, 0, soft);                              // front cover
+  part(body, 'box', page, 0.76, 0.98, 0.06, 0, 0.85, -0.12, soft);                          // page block
+  part(body, 'box', gold, 0.1, 1.08, 0.2, -0.43, 0.85, 0, { emissive: 0x4a3600 });          // gold spine
+  for (const y of [0.37, 1.33]) for (const x of [0.4]) part(body, 'box', gold, 0.14, 0.14, 0.2, x, y, 0, { emissive: 0x4a3600 });   // corner caps
+  part(body, 'round', gold, 0.36, 0.26, 0.04, 0, 1.12, 0.1, { emissive: 0x4a3600 });        // title plate
+  rig.eyes = face(body, 0.8, 0.1, 0.17, 0.14, { mouth: 'smile' });
+  rig.wings = [-1, 1].map(s => {
+    const wing = group(body, s * 0.43, 0.85, -0.06);
+    for (let i = 0; i < 3; i++) part(wing, 'round', page, 0.6, 0.78 - i * 0.12, 0.05, s * (0.3 + i * 0.04), i * 0.02 - 0.02, -i * 0.03, { flatShading: false });
+    part(wing, 'round', cover, 0.62, 0.8, 0.03, s * 0.3, 0, 0.04, { flatShading: false });
+    return wing;
+  });
+  rig.tail = group(body, 0, 0.35, -0.08);                                                    // bookmark ribbon
+  part(rig.tail, 'box', 0xe85a8a, 0.1, 0.5, 0.03, 0, -0.2, 0);
+}
+
+// a puffcap-like chibi in a two-pointed jester hat with bells
+function piejester(_, { body, rig, group, part, foot, face, soft }) {
+  const cream = 0xfff0e0, red = 0xe0463c, blue = 0x3a78d0, gold = 0xf0c040;
+  part(body, 'round', red, 0.86, 0.66, 0.84, 0, 0.35, 0, soft);
+  part(body, 'round', blue, 0.4, 0.5, 0.2, 0.2, 0.34, 0.34, soft).rotation.z = 0.5;      // harlequin diamond
+  part(body, 'round', cream, 0.84, 0.76, 0.8, 0, 0.84, 0, soft);
+  const ruff = group(body, 0, 0.6, 0);
+  for (let i = 0; i < 8; i++) part(ruff, 'round', 0xffffff, 0.2, 0.18, 0.2, Math.sin(i * 0.785) * 0.4, 0, Math.cos(i * 0.785) * 0.4, soft);
+  rig.cap = group(body, 0, 1.12, 0);
+  const bells = [];
+  for (const s of [-1, 1]) {
+    const horn = group(rig.cap, s * 0.1, 0.02, 0);
+    horn.rotation.z = -s * 0.95;
+    part(horn, 'cone', s < 0 ? red : blue, 0.34, 0.62, 0.34, 0, 0.3, 0, soft);
+    const bell = group(horn, 0, 0.64, 0);
+    part(bell, 'round', gold, 0.14, 0.14, 0.14, 0, -0.06, 0, { emissive: 0x4a3600 });
+    bells.push(bell);
+  }
+  part(rig.cap, 'ring', gold, 0.5, 0.5, 0.5, 0, 0.02, 0, { emissive: 0x4a3600 }).rotation.x = Math.PI / 2;
+  rig.eyes = face(body, 0.82, 0.4, 0.16, 0.14, { mouth: 'open' });
+  for (const s of [-1, 1]) {
+    part(body, 'round', cream, 0.2, 0.2, 0.2, s * 0.44, 0.36, 0.12, soft);                // little paws
+    foot(blue, s * 0.2, 0.1, 0.24, 0.16, 0.3);
+  }
+  const pie = part(body, 'cyl', 0xe0a860, 0.3, 0.07, 0.3, 0, 0.44, 0.52);                  // a spare pie held out front
+  part(body, 'round', 0xfffaf0, 0.28, 0.12, 0.28, 0, 0.5, 0.52, { flatShading: false });
+  rig.fun = { bells, pie };
+}
+
+// a gift box with a crank: while open, a clown puff head bobs up on a spring
+function jackbox(_, { body, rig, group, part, foot, face, soft }) {
+  const purple = 0x8a4fd0, gold = 0xf0c040, yellow = 0xffd23c, skin = 0xffe2c4;
+  part(body, 'box', purple, 0.92, 0.7, 0.92, 0, 0.4, 0, soft);
+  for (const s of [-1, 1]) part(body, 'box', yellow, 0.1, 0.72, 0.94, s * 0.28, 0.4, 0, soft);   // stripes
+  rig.eyes = face(body, 0.4, 0.465, 0.17, 0.13, { mouth: 'smile' });
+  const crank = group(body, 0.47, 0.4, 0);
+  part(crank, 'cyl', gold, 0.05, 0.14, 0.05, 0.05, 0, 0, { emissive: 0x4a3600 }).rotation.z = Math.PI / 2;
+  part(crank, 'cyl', gold, 0.05, 0.3, 0.05, 0.1, 0.14, 0, { emissive: 0x4a3600 });
+  part(crank, 'round', 0xe0463c, 0.12, 0.12, 0.12, 0.14, 0.3, 0, soft);
+  const lid = group(body, 0, 0.75, -0.46);                                                   // hinged at the back
+  part(lid, 'box', purple, 0.98, 0.12, 0.98, 0, 0, 0.46, soft);
+  part(lid, 'box', yellow, 0.1, 0.13, 0.99, 0, 0, 0.46, soft);
+  part(lid, 'round', 0xe0463c, 0.14, 0.14, 0.14, 0, 0.1, 0.46, soft);
+  const spring = group(body, 0, 0.72, 0);
+  for (let i = 0; i < 6; i++) part(spring, 'ring', 0xc8ccd4, 0.34, 0.34, 0.34, 0, i * 0.12, 0, { emissive: 0x222222 }).rotation.x = Math.PI / 2;
+  const head = group(body, 0, 0.75, 0);
+  part(head, 'round', skin, 0.7, 0.62, 0.64, 0, 0.3, 0, soft);
+  for (const s of [-1, 1]) {
+    part(head, 'round', 0x3a78d0, 0.3, 0.3, 0.3, s * 0.34, 0.42, -0.04, soft);           // clown hair puffs
+    part(head, 'round', 0xff8fa8, 0.12, 0.08, 0.05, s * 0.24, 0.22, 0.28, soft);
+    part(head, 'orb', 0x120c12, 0.1, 0.13, 0.06, s * 0.14, 0.38, 0.28, { flatShading: false });
+  }
+  part(head, 'round', 0xe83a48, 0.18, 0.18, 0.18, 0, 0.3, 0.32, { flatShading: false, emissive: 0x551111 });
+  const grin = part(head, 'arc', 0x120c12, 0.3, 0.26, 0.1, 0, 0.18, 0.3, { flatShading: false });
+  grin.rotation.z = Math.PI;
+  part(head, 'cone', 0xf0c040, 0.2, 0.3, 0.2, 0, 0.7, 0, soft);                             // tiny hat
+  spring.visible = head.visible = false;
+  for (const s of [-1, 1]) foot(0x4a2a80, s * 0.28, 0.2, 0.26, 0.16, 0.3);
+  rig.fun = { lid, crank, spring, head };
 }

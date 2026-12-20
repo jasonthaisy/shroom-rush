@@ -298,7 +298,7 @@ export function makeMonster(id) {
   } else if (FUNHOUSE_MODELS.has(type)) {
     buildFunhouse(type, { root, body, rig, group, part, foot, face: cuteFace, soft });
   }
-  rig.scale = { king: 3, jellykid: 0.55, slime: 1.75, slimemid: 1.05, slimekid: 0.55, kingslime: 3.2, matryoshkamid: 0.75, matryoshkakid: 0.52 }[type] || 1;
+  rig.scale = { king: 3, jellykid: 0.55, slime: 1.75, slimemid: 1.05, slimekid: 0.55, kingslime: 3.2, matryoshkamid: 0.75, matryoshkakid: 0.52, gumball: 1.7 }[type] || 1;
   root.scale.setScalar(rig.scale);
   if (grumpy) root.traverse(o => {
     // deeper, duskier colours (faces stay as they are)
