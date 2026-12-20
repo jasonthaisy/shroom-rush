@@ -150,7 +150,7 @@ function gumball(_, { body, rig, group, part, foot, face, soft }) {
   rig.fun = { balls };
 }
 
-// an open storybook with wings of pages and a face on its cover
+// a flying storybook with a face on its cover
 function flutterbook(_, { body, rig, group, part, face, soft }) {
   const cover = 0xc8483c, gold = 0xf0c040, page = 0xfff6e0;
   part(body, 'box', cover, 0.86, 1.08, 0.18, 0, 0.85, 0, soft);                              // front cover
@@ -159,12 +159,6 @@ function flutterbook(_, { body, rig, group, part, face, soft }) {
   for (const y of [0.37, 1.33]) for (const x of [0.4]) part(body, 'box', gold, 0.14, 0.14, 0.2, x, y, 0, { emissive: 0x4a3600 });   // corner caps
   part(body, 'round', gold, 0.36, 0.26, 0.04, 0, 1.12, 0.1, { emissive: 0x4a3600 });        // title plate
   rig.eyes = face(body, 0.8, 0.1, 0.17, 0.14, { mouth: 'smile' });
-  rig.wings = [-1, 1].map(s => {
-    const wing = group(body, s * 0.43, 0.85, -0.06);
-    for (let i = 0; i < 3; i++) part(wing, 'round', page, 0.6, 0.78 - i * 0.12, 0.05, s * (0.3 + i * 0.04), i * 0.02 - 0.02, -i * 0.03, { flatShading: false });
-    part(wing, 'round', cover, 0.62, 0.8, 0.03, s * 0.3, 0, 0.04, { flatShading: false });
-    return wing;
-  });
   rig.tail = group(body, 0, 0.35, -0.08);                                                    // bookmark ribbon
   part(rig.tail, 'box', 0xe85a8a, 0.1, 0.5, 0.03, 0, -0.2, 0);
 }

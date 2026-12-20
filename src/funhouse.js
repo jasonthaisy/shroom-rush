@@ -717,7 +717,7 @@ export function funhouseAnimate(m, dt, look) {
     if (m.state === 'spill') body.scale.multiplyScalar(1 + 0.12 * Math.sin(m.age * 40));
   } else if (m.kind === 'flutterbook') {
     const flap = Math.sin(m.age * 14) * (m.state === 'throw' ? 0.35 : 0.65);
-    rig.wings.forEach((wg, i) => wg.rotation.z = (i ? 1 : -1) * (0.3 + flap));
+    rig.wings?.forEach((wg, i) => wg.rotation.z = (i ? 1 : -1) * (0.3 + flap));
     if (m.state === 'throw') body.rotation.x = -0.35;
   } else if (m.kind === 'piejester') {
     fun.bells.forEach((b, i) => b.rotation.z = Math.sin(m.age * 12 + i * 2) * 0.5);
