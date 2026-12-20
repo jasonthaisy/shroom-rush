@@ -18,8 +18,9 @@ export const MANSION_AREAS = {
   shaft: [32, 54, -4, 104],
   basement: [-32, 38, 50, 122],
   bigtop: [-82, -30, -56, 104],   // the hallway and the bottom corridor (the courtyard and foyer are listed first, so they win where the boxes overlap)
+  bunker: [-82, 54, 104, 154],    // the dirt cave and the three passages into it (the basement and shaft boxes are listed first, so they win above z 122 and 104)
 };
-export const MANSION_NAMES = [['foyer', 'Grand Foyer'], ['courtyard', 'Courtyard'], ['library', 'Library'], ['shaft', 'Pendulum Shaft'], ['bigtop', 'Big Top'], ['basement', 'Basement']];
+export const MANSION_NAMES = [['foyer', 'Grand Foyer'], ['courtyard', 'Courtyard'], ['library', 'Library'], ['shaft', 'Pendulum Shaft'], ['bigtop', 'Big Top'], ['bunker', 'Bunker'], ['basement', 'Basement']];
 // who turns up when (see TOWN_ROSTER in waves.js). Types that don't exist yet are skipped by the wave logic.
 const MANSION_ROSTER = {
   pool: [
@@ -46,6 +47,7 @@ const SHAFT_CEIL = 15;              // the Pendulum Shaft is a tall hall
 const TUNNEL_COST = 4;              // Big Top tunnels: one step plus a little for the trip
 const PAD_SHRINK = 0.85;            // Big Top: each row of spring pads, going in from either end of a pit, is this much of the size of the one before (end rows are 2 x 2)
 const BIGTOP_CEIL = 20;             // the circus tent
+const BUNKER_CEIL = CELLAR + 7;     // a low dug-out cave
 const WALLH = 7;                    // walls rise this far above the highest floor beside them
 
 // the basement is a small maze: 8 x 8 rooms, each 6 units wide (3 cells) with a 2 unit wall between
@@ -105,7 +107,7 @@ export function buildMansion(scene) {
   const H = new Float32Array(size);             // floor height
   const top = new Float32Array(size).fill(99);  // how high a wall, prop or gate reaches (bullets stop below it)
   const base = new Float32Array(size);          // where a wall starts
-  const zone = new Int8Array(size).fill(-1);    // 0 foyer, 1 basement, 2 courtyard, 3 library, 4 shaft, 5 big top
+  const zone = new Int8Array(size).fill(-1);    // 0 foyer, 1 basement, 2 courtyard, 3 library, 4 shaft, 5 big top, 6 bunker
   const hasFloor = new Uint8Array(size);
   const rampId = new Uint8Array(size);
   const shelf = new Uint8Array(size);
@@ -186,6 +188,14 @@ export function buildMansion(scene) {
   floor(-58, -28, 96, 102, CELLAR, 1, pickCellar);             // corridor east to maze room (0,5); sits under the maze ceiling
   ramp(-82, -76, -42, -24, 'z', -24, -42, CELLAR, UPPER, 5, bigStairs);   // Pit 1 -> Landing A, along the west wall
   ramp(-64, -58, 14, 32, 'z', 32, 14, CELLAR, UPPER, 5, bigStairs);       // Pit 2 -> Landing B, along the east wall
+  // Bunker: a long dirt cave south of the basement. Passages (all flat, at CELLAR): the maze's south wall (room 3,7) -> a gate -> the cave;
+  // the Big Top's bottom room -> the cave; the shaft's bottom hall -> the cave. The last two have their gate on the cave end.
+  const pickDirt = (i, j) => [[0x8a6038, 0x7c5430, 0x9a7040, 0xa8803c, 0x6e4a2c][(i * 7 + j * 13 + (i >> 1) * 3) % 5], 'noise'];
+  floor(-82, 54, 128, 152, CELLAR, 6, pickDirt);              // the cave
+  floor(-4, 2, 118, 120, CELLAR, 1, pickCellar);               // door cut through the maze's south wall, into room (3,7)
+  floor(-4, 2, 120, 128, CELLAR, 6, pickDirt);                 // maze -> cave
+  floor(-76, -64, 104, 128, CELLAR, 6, pickDirt);              // Big Top bottom room -> cave
+  floor(40, 52, 104, 128, CELLAR, 6, pickDirt);                // shaft bottom hall -> cave
   // spring pads, 2 x 2 on pillars: [x0, x1, z0, z1, top]. Every pad is 2+ units of pit from landings, stairs, walls and other pads.
   const bigPads = [
     // pit 1
@@ -293,6 +303,10 @@ export function buildMansion(scene) {
     { x0: 36, x1: 38, z0: 96, z1: 102, cost: 2500, name: 'Pendulum Shaft', group: 'shaft', sealed: true },  // basement side
     { x0: -58, x1: -56, z0: -52, z1: -46, cost: 2500, name: 'Big Top', group: 'bigtop', sealed: true },    // courtyard's west wall
     { x0: -30, x1: -28, z0: 96, z1: 102, cost: 2500, name: 'Big Top', group: 'bigtop', sealed: true },     // basement side
+    // the Bunker: open from the start, but its two far gates are sealed with the others, so buying this one never opens the Big Top or the shaft
+    { x0: -4, x1: 2, z0: 122, z1: 124, cost: 1250, name: 'Bunker', group: 'bunker' },                      // maze side
+    { x0: -76, x1: -64, z0: 124, z1: 126, cost: 2500, name: 'Big Top', group: 'bigtop', sealed: true },    // cave end of the Big Top passage
+    { x0: 40, x1: 52, z0: 124, z1: 126, cost: 2500, name: 'Pendulum Shaft', group: 'shaft', sealed: true },  // cave end of the shaft passage
   ];
   // a stopped clock face, local +z is the face; used on sealed gates and on the walls
   const clockFace = (parent, r, x, y, z, rotY = 0, hands = [0.9, 4.1]) => {
@@ -374,12 +388,12 @@ export function buildMansion(scene) {
       scene.add(tagBlock(m, block));
     }
   };
-  const palettes = [[0xff9fc6, 0xfff0b0, 0x9fdcff, 0xbdf0c0], [0x8a84b4, 0x767099], [0xffd9a8, 0xffe9c6, 0xffc9d8], [0x8a5530, 0x7a4a28], [0xc8955a, 0xb07e48, 0xd8a868], [0xd8283c, 0xfff0d8]];
-  const wallTex = ['noise', 'stone', 'noise', 'planks', 'planks', 'noise'];
+  const palettes = [[0xff9fc6, 0xfff0b0, 0x9fdcff, 0xbdf0c0], [0x8a84b4, 0x767099], [0xffd9a8, 0xffe9c6, 0xffc9d8], [0x8a5530, 0x7a4a28], [0xc8955a, 0xb07e48, 0xd8a868], [0xd8283c, 0xfff0d8], [0x6a4a30, 0x5a4028, 0x7a5a3a, 0x6a6052]];
+  const wallTex = ['noise', 'stone', 'noise', 'planks', 'planks', 'noise', 'stone'];
   const walls = [];
   for (let k = 0; k < size; k++) if (grid[k] === WALL) walls.push(k);
   const wallBox = new THREE.BoxGeometry(CELL, 1, CELL), capBox = new THREE.BoxGeometry(CELL * 1.06, 0.36, CELL * 1.06);
-  for (let zn = 0; zn < 6; zn++) {
+  for (let zn = 0; zn < 7; zn++) {
     const list = walls.filter(k => zone[k] === zn);
     if (!list.length) continue;
     const pal = palettes[zn], col = new THREE.Color();
@@ -389,7 +403,7 @@ export function buildMansion(scene) {
       d.scale.set(1, top[k] - base[k], 1);
       m.setColorAt(n, col.setHex(pal[(i + j) % pal.length]));
     });
-    inst(list, capBox, mat([0xfff6e8, 0xb8b2d8, 0xfff6e8, 0xd8b078, 0xe8c88a, 0xffd24a][zn], { tex: 'noise' }), (d, k) => d.position.set(cellMid(k % N), top[k] - 0.16 + 0.01 * (k % 2 + 2 * (((k / N) | 0) % 2)), cellMid((k / N) | 0)));   // the four cells of a 2x2 block sit at different heights, so overlapping trims never share a plane
+    inst(list, capBox, mat([0xfff6e8, 0xb8b2d8, 0xfff6e8, 0xd8b078, 0xe8c88a, 0xffd24a, 0x8a6a44][zn], { tex: 'noise' }), (d, k) => d.position.set(cellMid(k % N), top[k] - 0.16 + 0.01 * (k % 2 + 2 * (((k / N) | 0) % 2)), cellMid((k / N) | 0)));   // the four cells of a 2x2 block sit at different heights, so overlapping trims never share a plane
   }
   // books on the shelf faces
   const books = [];
@@ -454,10 +468,12 @@ export function buildMansion(scene) {
   })();
   ceiling(-82, -58, -56, 104, BIGTOP_CEIL, new THREE.MeshBasicMaterial({ map: tent, color: 0xe0d8d0 }), 8);
   ceiling(-58, -30, 94, 104, CELLAR_CEIL, new THREE.MeshBasicMaterial({ map: tex('stone'), color: 0x9690c0 }), 6);   // the low corridor
+  const dirtCeil = new THREE.MeshBasicMaterial({ map: tex('stone'), color: 0x6a4c32 });
+  for (const [x0, x1, z0, z1] of [[-82, 54, 128, 152], [-4, 2, 120, 128], [-76, -64, 104, 128], [40, 52, 104, 128]]) ceiling(x0, x1, z0, z1, BUNKER_CEIL, dirtCeil, 6);
   const ceilingAt = (x, z) => {
     const i = toCell(x), j = toCell(z);
     if (i < 0 || j < 0 || i >= N || j >= N) return Infinity;
-    return [FOYER_CEIL, CELLAR_CEIL, Infinity, LIBRARY_CEIL, SHAFT_CEIL, BIGTOP_CEIL][zone[K(i, j)]] ?? Infinity;
+    return [FOYER_CEIL, CELLAR_CEIL, Infinity, LIBRARY_CEIL, SHAFT_CEIL, BIGTOP_CEIL, BUNKER_CEIL][zone[K(i, j)]] ?? Infinity;
   };
 
   // ---------- stair steps ----------
@@ -675,6 +691,57 @@ export function buildMansion(scene) {
     beam.castShadow = beam.receiveShadow = false;
     tagBlock(beam, blockOf(x, z));
   }
+  // Bunker: timber arches over the cave, hanging lanterns, crates, sandbags and rock lumps (props are blocking cells; the middle lanes stay clear)
+  const rock = seeded(11), timber = [0x7a5230, 0x6a4626];
+  for (const [n, x] of [-79, -56, -44, -32, -20, -10, 8, 20, 32].entries()) {
+    for (const z of [128.35, 151.65]) part(g, 'box', timber[n % 2], 0.6, 6.4, 0.6, x, CELLAR + 3.2, z, { tex: 'planks' });
+    part(g, 'box', timber[(n + 1) % 2], 0.55, 0.55, 24, x, CELLAR + 6.3, 140, { tex: 'planks' });
+    for (const z of [129.2, 150.8]) part(g, 'box', timber[n % 2], 0.4, 0.4, 2.2, x, CELLAR + 5.6, z, { tex: 'planks' }).rotation.x = z < 140 ? -0.7 : 0.7;
+    if (n % 2 === 0) {   // a lantern on a cord
+      const lz = 138 + (n % 4) * 2;
+      part(g, 'cyl', 0x2a2018, 0.05, 1.2, 0.05, x, CELLAR + 5.65, lz);
+      part(g, 'cyl', 0x3a2a1a, 0.5, 0.12, 0.5, x, CELLAR + 4.95, lz);
+      part(g, 'ball', 0xffc060, 0.62, 0.7, 0.62, x, CELLAR + 4.6, lz, glow(0xaa6a10));
+    }
+  }
+  for (const [x0, x1, z] of [[-76, -64, 127.2], [40, 52, 127.2], [-4, 2, 127.2]]) {   // a timber frame at each passage mouth
+    for (const x of [x0 + 0.4, x1 - 0.4]) part(g, 'box', 0x6a4626, 0.55, 6.2, 0.55, x, CELLAR + 3.1, z, { tex: 'planks' });
+    part(g, 'box', 0x7a5230, x1 - x0, 0.55, 0.6, (x0 + x1) / 2, CELLAR + 5.9, z, { tex: 'planks' });
+  }
+  const crate = (x, z, sz = 2) => {
+    part(g, 'box', 0xa07038, sz, sz * 0.95, sz, x, CELLAR + sz * 0.475, z, { tex: 'planks' });
+    for (const y of [0.18, 0.78]) part(g, 'box', 0x5a3a1c, sz * 1.04, sz * 0.1, sz * 1.04, x, CELLAR + sz * y, z);
+    prop(x, z, sz, sz, sz * 0.95);
+  };
+  const sandbags = (x, z, w) => {
+    for (let b = 0; b < w / 2; b++) for (const [dy, off] of [[0.4, 0], [1.05, 0.5]]) part(g, 'round', b % 2 ? 0xb89a60 : 0xa88a54, 2.1, 0.9, 1.7, x - w / 2 + 1 + b * 2 + off * (b < w / 2 - 1 ? 1 : 0), CELLAR + dy, z, { tex: 'noise' });
+    prop(x, z, w, 2, 1.5);
+  };
+  const lump = (x, z) => {
+    part(g, 'ball', 0x6a5e50, 4.4, 2.8, 4.2, x, CELLAR + 1.0, z, { tex: 'stone' });
+    part(g, 'ball', 0x7a6c58, 2.4, 2.0, 2.6, x + 0.8, CELLAR + 2.1, z - 0.4, { tex: 'stone' });
+    part(g, 'ball', 0x5e5246, 2.0, 1.6, 2.2, x - 1.3, CELLAR + 0.6, z + 1.2, { tex: 'stone' });
+    prop(x, z, 4, 4, 2.4);
+  };
+  for (const [x, z] of [[-35, 131], [-21, 131], [31, 131], [-67, 151], [-35, 151], [25, 151], [-83 + 3, 151]]) crate(x, z);
+  crate(-47, 131); crate(-47, 133);
+  part(g, 'box', 0xb88444, 1.4, 1.3, 1.4, -47, CELLAR + 2.6, 132, { tex: 'planks' });   // a small crate balanced on the pair
+  sandbags(21, 131, 6); sandbags(1, 151, 6); sandbags(-58, 131, 4);
+  for (const [x, z] of [[-50, 150], [44, 150], [-80, 146], [-28, 130], [14, 130]]) lump(x, z);
+  // loose stones, dirt mounds and little hanging roots (decoration only)
+  for (let n = 0; n < 40; n++) {
+    const x = -80 + rock() * 132, z = 129 + rock() * 22, k = K(toCell(x), toCell(z));
+    if (grid[k] !== FLOOR) continue;
+    const r = 0.25 + rock() * 0.5;
+    part(g, 'ball', [0x6a5e50, 0x7a6a56, 0x5a4a38][n % 3], r * 1.6, r, r * 1.3, x, CELLAR + r * 0.3, z, { tex: 'stone' });
+  }
+  for (let n = 0; n < 26; n++) {
+    const x = -80 + rock() * 132, z = 129 + rock() * 22;
+    part(g, 'cone', 0x5a4028, 0.5 + rock() * 0.5, 1 + rock() * 1.4, 0.5 + rock() * 0.5, x, BUNKER_CEIL - 0.6, z, { tex: 'noise' }).rotation.x = Math.PI;
+  }
+  for (const [x, z] of [[-80.6, 140], [54.6 - 0.6, 138], [-30, 128.4], [10, 128.4], [-10, 151.6], [30, 151.6]]) {   // dirt mounds heaped against the walls
+    part(g, 'ball', 0x7c5430, 2.6, 1.3, 2.6, x, CELLAR + 0.2, z, { tex: 'noise' });
+  }
   // grass and carpets are in the floor colours; everything above is still, so merge it
   bake(g);
 
@@ -733,6 +800,9 @@ export function buildMansion(scene) {
   for (const [x, z] of [[-79, -6], [-66, -30], [-77, 50], [-64, 44]]) floorSpawn(x, z, CELLAR);   // two per pit, away from the stair bottoms
   wallSpawn(-79.5, -49, UPPER, Math.PI / 2, 2.5); wallSpawn(-79.5, 7, UPPER, Math.PI / 2, 2.5); wallSpawn(-60.5, 63, UPPER, -Math.PI / 2, 2.5);   // one per landing
   wallSpawn(-44, 98.5, CELLAR, 0, 2.5);   // the bottom corridor
+  // Bunker: four burrows along the cave and a boarded hole in its south wall (added last, co-op syncs spawns by index)
+  for (const [x, z] of [[-62, 140], [-26, 138], [12, 141], [42, 139]]) floorSpawn(x, z, CELLAR);
+  wallSpawn(12, 149.5, CELLAR, Math.PI, 2.5);
   const setBoards = (s, count) => { s.boards = count; s.meshes.forEach((m, k) => m.visible = k < count); };
 
   // ---------- shops ----------
@@ -747,6 +817,7 @@ export function buildMansion(scene) {
     { type: 'chest', cost: 950, x: 31, z: -33, h: UPPER },
     { type: 'gun', gun: 'popper', cost: 4000, x: 40, z: 66, h: 0 },   // the Pendulum Shaft landing
     { type: 'perk', perk: 'fizz', name: 'Rubber Band Fizz (monsters bounce off you)', cost: 2500, x: -70, z: 7, h: UPPER },   // Big Top landing B, the reward for crossing pit 1
+    { type: 'gun', gun: 'tripop', cost: 1750, x: -14, z: 150.6, h: CELLAR },   // the Bunker's south wall
   ];
   function pos([x, z]) { return { x, z }; }
   for (const s of stations) {
@@ -769,7 +840,7 @@ export function buildMansion(scene) {
     preview: { at: new THREE.Vector3(0, 2, 22), radius: 38, height: 22 },
     look: { fog: 0xe9d2f2, near: 36, far: 100, sky: false, hemi: 1.9, sun: 1.5, dusk: false, hemiSky: 0xfff0f8, hemiGround: 0x9a78b0 },
     // the courtyard is open to a daytime sky like the town's; everywhere else is indoors
-    areaLooks: { bigtop: { fog: 0xe8b890, near: 34, far: 100, sky: false, hemi: 1.8, sun: 1.3, dusk: false, hemiSky: 0xffe0b8, hemiGround: 0x8a4a3a }, shaft: { fog: 0xcfb48a, near: 30, far: 90, sky: false, hemi: 1.6, sun: 1.2, dusk: false, hemiSky: 0xffe2b0, hemiGround: 0x6a4a30 }, courtyard: { fog: 0xc3d6cf, near: 32, far: 85, sky: true, hemi: 1.75, sun: 2.3, dusk: false, hemiSky: 0xcfe0ff, hemiGround: 0x6a5232 } },
+    areaLooks: { bunker: { fog: 0x7a5a3c, near: 16, far: 58, sky: false, hemi: 1.15, sun: 0.7, dusk: false, hemiSky: 0xffd49a, hemiGround: 0x4a3020 }, bigtop: { fog: 0xe8b890, near: 34, far: 100, sky: false, hemi: 1.8, sun: 1.3, dusk: false, hemiSky: 0xffe0b8, hemiGround: 0x8a4a3a }, shaft: { fog: 0xcfb48a, near: 30, far: 90, sky: false, hemi: 1.6, sun: 1.2, dusk: false, hemiSky: 0xffe2b0, hemiGround: 0x6a4a30 }, courtyard: { fog: 0xc3d6cf, near: 32, far: 85, sky: true, hemi: 1.75, sun: 2.3, dusk: false, hemiSky: 0xcfe0ff, hemiGround: 0x6a5232 } },
     animate: (t, dt, focus) => {
       for (const pad of bigPads) {
         pad.squash = Math.max(0, pad.squash - (dt || 0) * 4);
