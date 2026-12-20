@@ -20,6 +20,8 @@ GUNS.popper = { name: 'Wind-Up Popper', prank: 'cork', dmg: 150, rate: 0.35, mag
 // Mansion mystery chest only: one pull launches a volley of small homing firework rockets. One "ammo" is one volley.
 GUNS.pinwheel = { name: 'Pinwheel Barrage', prank: 'shove', dmg: 75, rate: 0.8, mag: 4, reserve: 24, reload: 2.4, spread: 0, kick: 0.03, auto: false, splash: 2.0,
   volley: 5, fan: 0.12, rocketSpeed: 26, turn: 4, seekRange: 30, seekCone: 35, fuse: 1.6, color: 0xff70d0, sound: 260 };
+// Funhouse only (sold in the Bunker): one click fires a burst of `burst` bullets, `burstGap` seconds apart; `rate` is the wait after the burst.
+GUNS.tripop = { name: 'Tri-Pop Pistol', prank: 'shove', dmg: 70, rate: 0.35, burst: 3, burstGap: 0.07, mag: 18, reserve: 144, reload: 1.5, spread: 0.01, kick: 0.015, auto: false, color: 0xff6a7a, sound: 600 };
 export const newGun = id => ({ id, ...GUNS[id], clip: GUNS[id].mag, ammo: GUNS[id].reserve });
 
 // distance along a ray to a sphere, or Infinity

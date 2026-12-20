@@ -135,7 +135,7 @@ function newGame() {
   game.player = createPlayer(scene, camera, ui.hero);
   game.monsters = createMonsters(scene, game.map, fx);
   game.waves = createWaves(game);
-  Object.assign(game, { coins: 500, guns: [], slot: 0, reloading: 0, cooldown: 0, wind: 0, windLock: false, windClick: 0, power: { double: 0, instant: 0 }, drops: [], poofs: 0, devRun: false, prompt: '', flowTimer: 0, area: game.map.firstArea || 'square' });
+  Object.assign(game, { coins: 500, guns: [], slot: 0, reloading: 0, cooldown: 0, burstLeft: 0, burstWait: 0, wind: 0, windLock: false, windClick: 0, power: { double: 0, instant: 0 }, drops: [], poofs: 0, devRun: false, prompt: '', flowTimer: 0, area: game.map.firstArea || 'square' });
   game.ability?.clear();
   coop?.mates.forEach(x => x.model = (x.model && (x.model.anim.stop(), scene.remove(x.model.hero.root)), null));
   game.ability = createAbility(game, ui.hero);
@@ -282,6 +282,7 @@ function give(id) {
   else game.guns[game.slot] = gun;
   game.reloading = 0;
   game.wind = 0;
+  game.burstLeft = 0;
   game.player.equip(id);
 }
 function swap(slot) {
@@ -289,6 +290,7 @@ function swap(slot) {
   game.slot = slot;
   game.reloading = 0;
   game.wind = 0;
+  game.burstLeft = 0;
   game.cooldown = 0.3;
   game.player.equip(game.guns[slot].id);
 }
@@ -392,11 +394,27 @@ function step(dt) {
   }
   const shoot = charge => {
     gun.clip--;
-    game.cooldown += gun.rate;
+    game.cooldown += gun.rate + (gun.burst ? (gun.burst - 1) * gun.burstGap : 0);   // a burst's rate is counted from its last bullet
     player.hero.root.updateMatrixWorld(true);
     fire(game, gun, charge);
     player.pitch = Math.min(1, player.pitch + gun.kick * (1 - player.aim * 0.5));
+    if (gun.burst) { game.burstLeft = Math.min(gun.burst - 1, gun.clip); game.burstWait = gun.burstGap; }
   };
+  // the rest of a burst: each bullet is a normal shot costing 1 ammo; going down, reloading or switching guns cancels it
+  if (game.burstLeft > 0) {
+    if (!active || game.reloading > 0 || !gun.burst || gun.clip <= 0) game.burstLeft = 0;
+    else {
+      game.burstWait -= dt;
+      if (game.burstWait <= 0) {
+        game.burstWait += gun.burstGap;
+        game.burstLeft--;
+        gun.clip--;
+        player.hero.root.updateMatrixWorld(true);
+        fire(game, gun, 0);
+        player.pitch = Math.min(1, player.pitch + gun.kick * (1 - player.aim * 0.5));
+      }
+    }
+  }
   if (gun.windup) {
     // wind-up guns: hold to wind, release to fire, or it fires itself at full wind (then let go before winding again)
     if (!mouse.fire) game.windLock = false;

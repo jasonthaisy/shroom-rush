@@ -73,6 +73,16 @@ export function makeGun(id) {
     for (const x of [-0.11, 0.11]) part(key, 'ball', 0xf0c850, 0.07, 0.07, 0.04, x, 0, 0);
     g.userData.key = key;
   }
+  if (id === 'tripop') {
+    const red = 0xe02a3c, cream = 0xfff0d8, gold = 0xf0c040;
+    for (let k = 0; k < 4; k++) box(k % 2 ? cream : red, 0.17, 0.2, 0.1, 0.04, 0.02 + k * 0.1);   // candy-striped slide
+    for (let k = 0; k < 3; k++) tube(k % 2 ? cream : red, 0.14, 0.09, 0.05, 0.42 + k * 0.09);    // fat striped muzzle
+    tube(gold, 0.17, 0.04, 0.05, 0.69);                                                           // gold muzzle ring
+    box(gold, 0.19, 0.04, 0.44, 0.15, 0.2);                                                       // gold rib on top
+    box(red, 0.1, 0.22, 0.12, -0.1, -0.04).rotation.x = 0.2;                                      // grip
+    box(gold, 0.11, 0.04, 0.13, -0.21, -0.07);                                                    // gold grip cap
+    part(g, 'ball', 0xffd24a, 0.1, 0.1, 0.1, 0, 0.17, 0.02, { emissive: 0x886600 });              // rear sight bauble
+  }
   if (id === 'comet') { tube(0x5a3a80, 0.3, 0.9, 0.08, 0.2); tube(0xff70d0, 0.34, 0.08, 0.08, 0.64); tube(0xffd83d, 0.34, 0.08, 0.08, -0.2); box(dark, 0.1, 0.22, 0.12, -0.14, 0.06); }
   if (id === 'pinwheel') {
     box(0x5a3a80, 0.2, 0.22, 0.4, 0.0, 0.0);                      // purple body
