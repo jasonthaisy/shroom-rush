@@ -162,7 +162,11 @@ export function createHeroAnimator(hero) {
       model.armL.quaternion.copy(left);
       model.hand.position.x = -0.27 + recoil * 0.05;
       const gun = model.hand.children[0];
-      if (gun) gun.rotation.x = s.reload > 0.05 && s.reload < 0.55 ? (s.reload - 0.05) * Math.PI * 4 : 0;
+      if (gun) {
+        // sprinting points the arm down, so tip the barrel back up and keep long guns out of the floor
+        gun.userData.tilt = (gun.userData.tilt || 0) + ((s.sprint && !s.reload ? -0.75 : 0) - (gun.userData.tilt || 0)) * Math.min(1, dt * 12);
+        gun.rotation.x = s.reload > 0.05 && s.reload < 0.55 ? (s.reload - 0.05) * Math.PI * 4 : gun.userData.tilt;
+      }
 
       hero.body.rotation.set((s.speed ? s.forward * (s.sprint || s.charge ? 0.25 : 0.08) : 0) - recoil * 0.05 - (s.hurt ? 0.2 : 0), 0, s.speed ? s.side * 0.12 : 0);
       hero.body.position.y = cheering > 0 ? Math.abs(Math.sin(t * 8)) * 0.35 : 0;
