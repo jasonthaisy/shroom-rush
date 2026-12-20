@@ -84,6 +84,7 @@ export function launchVolley(game, gun, from, aims, live, mates = []) {
     const v = dir.clone();
     let trail = 0;
     const explode = () => {
+      body.material.dispose(); tip.material.dispose();
       const at = mesh.position.clone();
       fx.burst(at, [0xff70d0, 0x7affc0, 0xffe040, 0xffffff], 22, 5, 0.16);
       fx.flash(at, 0xffffff);
@@ -134,9 +135,10 @@ export function fire(game, gun, charge = 0) {
   const dmg = gun.windup ? gun.dmg + (gun.maxDmg - gun.dmg) * charge : gun.dmg;
   const reach = gun.windup ? 1 + Math.round((gun.maxPierce - 1) * charge) : gun.pierce || 1;
   if (gun.volley) {
-    const dirs = volleyDirs(gun, base), targets = pickTargets(game, gun, muzzle, base);
-    launchVolley(game, gun, muzzle, dirs.map((dir, i) => ({ dir, target: targets[i] })), true, mates);
-    if (coop?.on()) coop.volley(muzzle, dirs, targets.map(t => t?.id ?? null), gun.id);
+    // rockets leave from the crosshair line, level with the eyes: the hand dips while walking and would start them in the floor
+    const dirs = volleyDirs(gun, base), targets = pickTargets(game, gun, origin, base);
+    launchVolley(game, gun, origin, dirs.map((dir, i) => ({ dir, target: targets[i] })), true, mates);
+    if (coop?.on()) coop.volley(origin, dirs, targets.map(t => t?.id ?? null), gun.id);
     fx.flash(muzzle, gun.color);
     fx.burst(muzzle, TRAIL, 8, 3, 0.12);
     player.kick(Math.min(1, 0.3 + gun.kick * 14));
