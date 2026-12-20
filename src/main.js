@@ -668,6 +668,7 @@ function lobby() {
   $('host').classList.toggle('hidden', inRoom);
   $('leave').classList.toggle('hidden', !inRoom);
   $('griefrow').classList.toggle('hidden', !coop.host());
+  $('or').textContent = inRoom ? 'or play with yourself ;)' : 'or play with friends';
   $('start').classList.toggle('hidden', coop.guest());
   $('maps').classList.toggle('hidden', coop.guest());   // the host picks the map
   $('start').textContent = coop.host() ? (coop.lobby ? 'Start co-op' : 'Restart co-op') : 'Play solo';
