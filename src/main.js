@@ -79,7 +79,6 @@ const mouse = { fire: false, aim: false, clicked: false };
 // dev mode and test keys work only when the game is run on your own computer
 const onLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const debug = onLocalhost && new URLSearchParams(location.search).has('debug');
-if (onLocalhost) document.getElementById('maps').classList.remove('hidden');   // Funhouse Mansion is localhost-only for now (hidden in the page until here, so it never flashes)
 
 export const game = { state: 'menu', mapId: 'town', camera, scene, renderer, ui, fx, looks: createPrankLooks(fx), keys, mouse, guns: [], power: {}, drops: [] };
 game.items = createItems(game);
@@ -627,7 +626,7 @@ function lobby() {
   $('leave').classList.toggle('hidden', !inRoom);
   $('griefrow').classList.toggle('hidden', !coop.host());
   $('start').classList.toggle('hidden', coop.guest());
-  $('maps').classList.toggle('hidden', coop.guest() || !onLocalhost);   // the map picker is for local testing only, for now
+  $('maps').classList.toggle('hidden', coop.guest());   // the host picks the map
   $('start').textContent = coop.host() ? (coop.lobby ? 'Start co-op' : 'Restart co-op') : 'Play solo';
   if (coop.host()) note(`Room code: ${coop.code} · ${coop.mates.size + 1} of 4 players`);
   else if (coop.guest()) note(`In room ${coop.code}. Waiting for the host to start…`);
