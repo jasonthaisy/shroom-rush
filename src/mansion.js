@@ -374,10 +374,6 @@ export function buildMansion(scene) {
   part(g, 'ring', 0xffd24a, 4.8, 4.8, 4.8, 0, 6.5, 0.62);
   part(g, 'box', 0x3a2a40, 0.18, 1.5, 0.12, 0, 7.1, 0.7);
   part(g, 'box', 0x3a2a40, 1.1, 0.18, 0.12, 0.45, 6.5, 0.72);
-  const hello = label('Welcome to the Funhouse!', '#ffb0d8');
-  hello.scale.set(10, 1.9, 1);
-  hello.position.set(0, 10, 2);
-  g.add(hello);
   for (const [x, z] of [[-25, 47], [25, 47], [-12, 3], [12, 3]]) for (let b = 0; b < 4; b++) {
     const c2 = [0xff6f91, 0xffd24a, 0x6fc8ff, 0x8ae08a][b];
     part(g, 'ball', c2, 1.3, 1.6, 1.3, x + Math.cos(b * 1.6) * 0.8, 4.2 + (b % 2) * 0.8, z + Math.sin(b * 1.6) * 0.8, glow(0x222222));
