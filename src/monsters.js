@@ -55,6 +55,7 @@ export function damageScale(m, shooterPos) {
 const MAX_SUMMONED = 4;   // King Slime's summoned slimes alive at once
 
 export function createMonsters(scene, map, fx) {
+  const rules = { scrub: false };   // scrub mode: every monster goes home on its second damaging hit
   funhouseWorld(map);
   // Rubber Band Fizz: the shove (host only) is 1.5 units over 0.15 s; the stretch-and-snap look runs everywhere
   const bands = [];
@@ -566,7 +567,10 @@ export function createMonsters(scene, map, fx) {
   // returns true when the monster is sent home
   function damage(m, amount) {
     if (!list.includes(m) || m.hidden) return false;
-    m.hp -= amount;
+    if (rules.scrub && amount > 0) {   // one damage instance = one hit, whatever its size
+      m.hits = (m.hits || 0) + 1;
+      m.hp = m.hits >= 2 ? 0 : Math.max(1, m.hp - amount);
+    } else m.hp -= amount;
     m.squash = 1;
     if (m.hp > 0) { funhouseHurt(m, tools); return false; }   // host-side: own hits and guests' claimed hits both land here
     if (m.fake) { shatterFake(m); return true; }
@@ -635,5 +639,5 @@ export function createMonsters(scene, map, fx) {
     rings.length = shots.length = puddles.length = walls.length = pendingMerge.length = 0;
   }
 
-  return { fizzHit, fizzShow, list, rings, vanish, follow, tools, shots, ghostShots, shootables, onShotHit, addShot, walls, puddles, spawn, damage, update, clear };
+  return { rules, fizzHit, fizzShow, list, rings, vanish, follow, tools, shots, ghostShots, shootables, onShotHit, addShot, walls, puddles, spawn, damage, update, clear };
 }

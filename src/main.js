@@ -545,7 +545,7 @@ function revive() {
 }
 function gameOver(wave) {
   const best = Math.max(wave, +localStorage.getItem('sporefall.best') || 0);
-  if (!game.devRun) localStorage.setItem('sporefall.best', best);
+  if (!game.devRun && !game.monsters.rules.scrub) localStorage.setItem('sporefall.best', best);
   ui.result(wave, game.poofs, best);
   document.getElementById('again').classList.toggle('hidden', coop.guest());
   sfx.sleepy();
@@ -591,6 +591,7 @@ function startAt() {
   dev.classList.add('hidden');
   if (coop.host()) { coop.lobby = true; coop.grief = document.getElementById('devgrief').checked; }
   loadMap(document.getElementById('devmap').value);
+  game.monsters.rules.scrub = false;
   play();
   game.devRun = true;
   game.coins = Math.max(0, +document.getElementById('devcoins').value || 0);
@@ -668,6 +669,8 @@ function lobby() {
   $('host').classList.toggle('hidden', inRoom);
   $('leave').classList.toggle('hidden', !inRoom);
   $('griefrow').classList.toggle('hidden', !coop.host());
+  $('scrubrow').classList.toggle('hidden', coop.guest());   // guests follow the host's setting
+  $('scrubnote').classList.toggle('hidden', coop.guest());
   $('or').textContent = inRoom ? 'or play with yourself ;)' : 'or play with friends';
   $('start').classList.toggle('hidden', coop.guest());
   $('maps').classList.toggle('hidden', coop.guest());   // the host picks the map
@@ -678,6 +681,7 @@ function lobby() {
 function startRun() {
   if (coop.host()) { coop.lobby = true; coop.grief = $('grief').checked; }
   loadMap(game.mapId);
+  game.monsters.rules.scrub = $('scrub').checked;
   play();
   if (coop.host()) coop.start();
 }
@@ -696,6 +700,7 @@ const coop = createCoop(game, {
   closed(reason) { coop.leave(); setState('menu'); lobby(); note(reason); },
   guestStart(d) {
     loadMap(d.map || 'town');
+    game.monsters.rules.scrub = !!d.scrub;
     setState('playing');
     initAudio();
     d.gates.forEach((open, i) => { if (open) game.map.openGate(game.map.gates[i]); });
