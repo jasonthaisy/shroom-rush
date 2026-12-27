@@ -6,6 +6,8 @@ import { heroInfo } from './classes.js';
 import { makeGun, label, freeLabels, part } from './models.js';
 import { snowWallMesh } from './grumpy.js';
 import { lookMesh } from './funhouse.js';
+import { poolMaterial, poolMesh, warnRing } from './hazards.js';
+import { hasProps } from './props.js';
 import { TYPES } from './monsters.js';
 import { sfx } from './audio.js';
 import { GUNS, launchVolley } from './weapons.js';
@@ -242,8 +244,12 @@ export function createCoop(game, hooks) {
       if (shootable) game.monsters.ghostShots.push({ id, shootable: true, mesh: { position: new THREE.Vector3(x, y, z) } });
     }
     // everything on the ground sits at the floor height the host sent (y), not at 0
-    for (const [x, z, r, color, y = 0.06] of pools) add(color, x, y - 0.01, z, r * 2, 0.1, r * 2);
-    for (const [x, z, radius, y = 0.06] of rings) for (let k = 0; k < 28; k++) add(0xff5030, x + Math.cos(k / 28 * 6.283) * radius, y + 0.04, z + Math.sin(k / 28 * 6.283) * radius, 0.45, 0.12, 0.45);
+    const lay = (mesh, x, y, z, size) => { mesh.position.set(x, y, z); mesh.scale.setScalar(size); game.scene.add(mesh); ghosts.push(mesh); };
+    for (const [x, z, r, color, y = 0.06] of pools) {
+      if (hasProps('puddle') && poolMaterial(color)) lay(poolMesh(poolMaterial(color)), x, y, z, r);
+      else add(color, x, y - 0.01, z, r * 2, 0.1, r * 2);
+    }
+    for (const [x, z, radius, y = 0.06] of rings) if (hasProps('warnmark')) lay(warnRing(radius), x, y, z, 1); else for (let k = 0; k < 28; k++) add(0xff5030, x + Math.cos(k / 28 * 6.283) * radius, y + 0.04, z + Math.sin(k / 28 * 6.283) * radius, 0.45, 0.12, 0.45);
     for (const [type, x, z, y = 1] of drops) add(hooks.powerColor(type), x, y, z, 0.8, 0.8, 0.8);
     // snow walls also stop a guest's own shots
     game.monsters.walls.length = 0;

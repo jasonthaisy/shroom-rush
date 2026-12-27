@@ -198,7 +198,7 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 | 3 | Moonlit Hollow | `hollow.js`: moon well, caverns, orchard trees, forge, mineshaft, night market | done |
 | 4 | Ground, sky, small scatter | `textures.js` (the pixel-noise look, used by both maps), ground tiles, water, clouds, mountains, flowers, pebbles, shards | done |
 | 5 | Town monsters A | bramble, piglet, snowdrop, stump (+ grumpy). Extends `makeSculpted` with ears, arms, tail | done |
-| 6 | Town monsters B | jelly, jellykid, slime ×3, kingslime, puffbee, peekamole (+ grumpy); their throwables: puddles, snowball, thorn, snow wall | not started |
+| 6 | Town monsters B | jelly, jellykid, slime ×3, kingslime, puffbee, peekamole (+ grumpy); their throwables: puddles, snowball, thorn, snow wall | done |
 | 7 | Guns | all 14 in `makeGun()`: acorn, bramble, ironbark, thunder, longreach, bubble, honey, spark, drill, comet, popper (spinning `userData.key`), pinwheel, tripop, seltzer | not started |
 | 8 | Heroes | 5 classes, shield, arrow (see Hero contract). Upgrade approved by Jason 2026-12-26. Finish and check one hero first, then use it as the pattern for the other four | not started |
 | 9 | Mansion rooms A | walls, floors, stairs, gates, entrances, foyer, courtyard, library | not started |
@@ -282,6 +282,15 @@ Mansion, three runs per side: large draw-call jumps in single views do not repea
 For later: `makeSculpted` builds the parts a file has, by name: `cap`, `ear_R/L`, `arm_R/L`, `tail`, `foot_R/L` or `foot_FR/BR/FL/BL`; `lips`, `mouth_ko`, `frown` optional. Not covered yet: wings, mound, see-through bodies, funhouse extras. In `kit.py`: `face()`, `foot()`, `rig()`, `save_monster()`, `Part.tube()`; `leaf()` and `sprout()` are in `town_monsters_a.py`.
 Traps: pink blush turns mauve on orange or brown skin (pass a redder `blush`); call `face()` before adding a snout, or pass `skin=`; white bodies need glow of about 0.03 and blue shading; parts that were pure white stay white on grumpy twins (`tint=0`); in a custom bench page read `g.monsters` after `newGame()`.
 
+**Batch 6, done.** `tools/blender/town_monsters_b.py` -> `assets/monsters/{jelly,slime,kingslime,puffbee,peekamole}.glb` (72-135 KB) and `assets/props/hazards.glb` (90 KB); `src/hazards.js` draws puddles, bomb marks, warning rings, snowballs, thorns and snow walls for host and guest. They appear in the town waves; grumpy Cottonsheep's patch and the smallest doll's confetti bomb in the mansion use the same shapes.
+Triangles, plain: jelly 3,840 -> 1,748, slimes 4,154 -> 1,579, King Slime 5,042 -> 3,468, Puffbee 4,192 -> 1,861, Peekamole 4,902 -> 2,434; meshes 9 / 7 / 7 / 6 / 6 -> 6 / 4 / 4 / 5 / 6. The stomp ring went from 28 shadow-casting meshes to one without a shadow.
+Mixed town crowd of 100 with scenery, against the original: 905 + 454 -> 635 + 307 draw calls, 536k -> 332k colour and 701k -> 570k colour + shadow triangles; shadow alone 164k -> 238k. Map averages unchanged.
+Frame times with 100 grumpy town monsters in view, M5 in normal use, 3 alternating rounds, median per frame: mixed 3.2 / 5.4 / 5.1 ms old, 3.8 / 3.6 / 3.5 ms new; the old side is noisy, but the new one is lower in every round but the first. Includes batch 5's Bramblecap: 2.9 / 5.4 / 4.1 -> 2.7 / 2.9 / 2.8.
+For later: `part.alpha` below 1 (set before adding shapes) makes a piece see-through with one shared material; `patch(alpha=...)` fades highlights; add inner shapes first. The loader also builds `wing_R/L` and `mound`; kinds that share a file go in `SIZES` (`sculpted.js`), as the matryoshkas should. `poolMesh(material)` and `warnRing(radius)` in `hazards.js`; make a new puddle colour with `pool()` there, or guests see the old blob.
+Batch 15, shadows: idea, not tried: in `onBeforeShadow` / `onAfterShadow` narrow the draw range to a low-poly copy stored at the end of the same mesh.
+Traps: opaque parts behind a see-through body show through it; do not rewrite a shared bench page while another side is running it.
+Not triggered in play yet: the two mansion hazards above. Batch 11 must check them.
+
 Mansion batches 9 and 10 have to earn their own room by replacing costly old shapes.
 
 ## For Jason's play test
@@ -294,6 +303,7 @@ Mansion batches 9 and 10 have to earn their own room by replacing costly old sha
 - Batch 3: the moon over the well has a sleeping face, and the well has two gold-ringed horns. Glowing toadstools in the caverns, stall lamps and the lanterns under the market mushroom are additions. All three mine carts carry the same cyan and violet crystals (one was violet only).
 - Batch 4: Pumpkin Patch and Wheatfield have ploughed rows; creek banks are grass (they used the dirt pattern). Paths have ragged grassy edges. Faint stars fade in over the Hollow, and its trees and grass are moonlit. The trees hiding the Hollow gate keep their daytime green.
 - Batch 5: Bramblecap has five or six extra small thorns, and laughs like King Truffle, as does Snowdrop (both had a tiny "o" mouth). Snuffle's cheeks sit beside its snout and its hooves are darker. Snowdrop has a striped woolly hat, ice buttons, mitten thumbs and a cream stripe in the scarf. Stump has tree rings, a knot on its back, rounded roots and leafy hands.
+- Batch 6: slimes are a flowing bell with a wavy hem (they were a dome on a flat ring); they and King Slime laugh and have painted bubbles, and King Slime's crown has a red lining. Jellybun has two small paws and is a little less see-through. Puffbee has little feet and two-lobed wings. Peekamole has claws, a stubby tail and a small smile, and its daisy pokes out of the moving mound, so it is easier to spot. Bomb marks have a yellow rim and wedges, puddles a shiny rim at their true edge, thorns are spiky burrs.
 
 ## Original cost of every monster
 
@@ -369,7 +379,7 @@ Traps met so far: a face that lists a corner twice crashes Blender itself (`kit.
 | `check` | crowd counts and real play: walk, bump, faces, removal, second new game |
 | `stomp` | King's stomp and the Fizz hop: feet rise with the body |
 | `play` | collision fingerprint (`grid`, `gridOpen` must equal the old side), gates, memory over four new games, GL errors. Run it on `miss` too |
-| `timing` (`map=mansion`) | frame times. Run alone, old and new alternating, 3 rounds |
+| `timing` (`map=mansion`) | frame times. Run alone, old and new alternating, 3 rounds. `crowd=kind,kind,...` times 100 of them in view instead |
 
 - `old` and `new` can run side by side for counts and pictures; never two runs of the same side, and never alongside `timing`.
 - Mansion views vary between identical runs (moving parts): up to 47 draw calls and about 1,000 triangles in one view. Judge the mansion by the averages, and count a single view as over only if it repeats in 2-3 runs.

@@ -1,6 +1,6 @@
 // The grumpy >:3 variants that arrive ten waves after their originals.
 import * as THREE from '../vendor/three.module.js';
-import { part } from './models.js';
+import { snowHeaps } from './hazards.js';
 import { sfx } from './audio.js';
 
 export const DEBUT = { 'g-puffcap': 11, 'g-bramble': 12, 'g-piglet': 12, 'g-jelly': 13, 'g-stump': 14, 'g-king': 15, 'g-slime': 16, 'g-puffbee': 17, 'g-snowdrop': 18, 'g-peekamole': 19, 'g-kingslime': 20 };
@@ -68,9 +68,9 @@ export function snowWallMesh(at, dir) {
   const g = new THREE.Group();
   g.position.set(at.x + dir.x * 1.4, at.y || 0, at.z + dir.z * 1.4);   // at.y is the floor it stands on
   g.rotation.y = Math.atan2(dir.x, dir.z);
+  snowHeaps(g);
   const spots = [];
   for (const x of [-1, 0, 1]) {
-    part(g, 'round', 0xf4f8ff, 1.3, 1.6, 0.7, x, 0.7, 0);
     spots.push(new THREE.Vector3(x, 0.8, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y).add(g.position));
   }
   return { mesh: g, spots, life: 5 };

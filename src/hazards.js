@@ -1,0 +1,63 @@
+// What the town monsters throw or leave on the ground: snowballs, thorns, snow walls, sticky puddles, buried bombs and
+// the red ring under a stomp. Sculpted in tools/blender/town_monsters_b.py (assets/props/hazards.glb), with the simple shapes as fallback.
+// Only looks: how far each one reaches is decided in monsters.js.
+import * as THREE from '../vendor/three.module.js';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
+import { hasProps, prop, propPaint, propShape } from './props.js';
+import { addGlow } from './sculpted.js';
+import { part } from './models.js';
+
+// ---------- flat on the ground ----------
+const pools = new Map();   // colour -> material: a guest only gets the colour of a puddle, and finds the rest here
+function pool(color, emissive, opacity, shape = 'puddle') {
+  const m = new THREE.MeshLambertMaterial({ color, emissive, transparent: true, opacity, depthWrite: false });
+  m.onBeforeCompile = s => { if (m.vertexColors) addGlow(s); };
+  m.customProgramCacheKey = () => 'pool' + m.vertexColors;
+  m.userData.shape = shape;
+  pools.set(color, m);
+  return m;
+}
+export const SPORES = pool(0x9a5ac8, 0x331155, 0.6), BOMB = pool(0xff7030, 0x882200, 0.7, 'blast'), PATCH = pool(0xff8ac8, 0x662244, 0.6);   // PATCH: grumpy Cottonsheep's
+export const CONFETTI_BOMB = pool(0xff4fd0, 0x6a1a5a, 0.7, 'blast'), SLIME = pool(0x4fc488, 0x114422, 0.75);
+export const poolMaterial = color => pools.get(color);
+
+// 1 in radius, lying on the ground: scale it to the reach
+const disc = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2);
+export function poolMesh(material) {
+  const { shape } = material.userData;
+  material.vertexColors = hasProps(shape);
+  return new THREE.Mesh(material.vertexColors ? propShape(shape) : disc, material);
+}
+
+// the red dashes on the ground where a stomp or a leap will land
+const ringShapes = new Map();   // radius -> all dashes in one shape
+export function warnRing(radius) {
+  const ring = new THREE.Group(), at = k => k / 28 * 6.283;
+  ring.userData.radius = radius;
+  if (!hasProps('warnmark')) {
+    for (let k = 0; k < 28; k++) part(ring, 'box', 0xff5030, radius * 0.11, 0.08, 0.3, Math.cos(at(k)) * radius, 0, Math.sin(at(k)) * radius).rotation.y = -at(k) + Math.PI / 2;
+    return ring;
+  }
+  if (!ringShapes.has(radius)) ringShapes.set(radius, mergeGeometries(Array.from({ length: 28 }, (_, k) =>
+    propShape('warnmark').clone().scale(radius / 7, 1, 1).rotateY(-at(k) + Math.PI / 2).translate(Math.cos(at(k)) * radius, 0, Math.sin(at(k)) * radius))));
+  ring.add(new THREE.Mesh(ringShapes.get(radius), propPaint));
+  return ring;
+}
+
+// ---------- in the air, and the wall ----------
+const ball = new THREE.IcosahedronGeometry(0.26, 1);
+const snow = new THREE.MeshLambertMaterial({ color: 0xf4fbff, emissive: 0x335566 });
+const green = new THREE.MeshLambertMaterial({ color: 0x3a7a30, emissive: 0x224411 });
+export function snowball() {
+  return hasProps('snowball') ? new THREE.Mesh(propShape('snowball'), propPaint) : new THREE.Mesh(ball, snow);
+}
+export function thornball() {
+  if (hasProps('thornball')) return new THREE.Mesh(propShape('thornball'), propPaint);
+  const mesh = new THREE.Mesh(ball, green);
+  mesh.scale.setScalar(0.7);
+  return mesh;
+}
+export function snowHeaps(parent) {
+  if (hasProps('snowwall')) prop(parent, 'snowwall', 0, 0, 0);
+  else for (const x of [-1, 0, 1]) part(parent, 'round', 0xf4f8ff, 1.3, 1.6, 0.7, x, 0.7, 0);
+}

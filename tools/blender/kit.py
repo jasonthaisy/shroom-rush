@@ -60,9 +60,13 @@ class Part:
         self.tint = tint   # what a shape gets when it does not say
         self.v, self.f, self.c, self.g, self.t = [], [], [], [], []
         self.n = {}   # vertex -> fixed normal, for flat and bevelled shapes; the rest are smoothed
+        self.alpha = 1.0   # set below 1 before adding see-through shapes; the game then draws the whole mesh with its see-through material
+        self.see = {}      # vertex -> how solid it is, where that is not 1. Later shapes are drawn over earlier ones
 
     def _vert(self, p, color, glow, tint):
         self.v.append(Vector(p)); self.c.append(color); self.g.append(glow); self.t.append(self.tint if tint is None else tint)
+        if self.alpha != 1:
+            self.see[len(self.v) - 1] = self.alpha
         return len(self.v) - 1
 
     def _faces(self, faces, away):
@@ -223,8 +227,8 @@ class Part:
     def surface(self):
         return BVHTree.FromPolygons(self.v, self.f)
 
-    def patch(self, skin, center, normal, up, size, seg, rings, paint, glow=0.0, tint=None, lift=0.012, puff=0.0, turn=0.0, away=(0, 0, 0)):
-        """A disc laid onto another surface: eyes, cheeks, spots. paint(u, v, share from the middle) with u, v in -1..1."""
+    def patch(self, skin, center, normal, up, size, seg, rings, paint, glow=0.0, tint=None, lift=0.012, puff=0.0, turn=0.0, away=(0, 0, 0), alpha=None):
+        """A disc laid onto another surface: eyes, cheeks, spots. paint(u, v, share from the middle) with u, v in -1..1. alpha(share from the middle): fades it out."""
         n = Vector(normal).normalized()
         side = Vector(up).cross(n).normalized()
         top = n.cross(side)
@@ -242,6 +246,8 @@ class Part:
                     raise ValueError('patch misses the surface')
                 gl = glow(u, v, f) if callable(glow) else glow
                 row.append(self._vert(hit + n * (lift + puff * math.sqrt(max(0, 1 - f * f))), paint(u, v, f), gl, tint))
+                if alpha:
+                    self.see[row[-1]] = alpha(f)
             rows.append(row)
         faces = []
         for a, b in zip(rows, rows[1:]):
@@ -303,7 +309,7 @@ def face(part, paint, y, gap, size=1.0, mouth='smile', drop=0.0, cheek=None, mid
         # soft cheeks: the pink fades into the skin
         cx, cy = cheek or (gap + 0.102 * k, y - 0.115 * k)
         part.patch(skin, (s * cx, cy, 0), front, up, (0.078 * k, 0.05 * k), 16, 3, lambda u, v, f: mix(blush, paint(cy), smooth(0.35, 1, f)),
-                   glow=lambda u, v, f: 0.34 - 0.22 * f, lift=0.009, away=mid)
+                   glow=lambda u, v, f: 0.34 - 0.22 * f, lift=0.009, away=mid, alpha=(lambda f: 1 - smooth(0.3, 1, f)) if part.alpha < 1 else None)
     if mouth == 'open':   # laughing
         lips.patch(skin, (0, low - 0.135 * k, 0), front, up, (0.075 * k, 0.055 * k), 20, 2, lambda u, v, f: mix(rgb(0x7a2436), rgb(0x4a1020), smooth(-0.2, 0.9, v)), tint=0, glow=0.2, lift=0.014, away=mid)
         lips.patch(skin, (0, low - 0.158 * k, 0), front, up, (0.045 * k, 0.026 * k), 14, 1, lambda u, v, f: mix(rgb(0xff9aa8), rgb(0xf27a8e), f), tint=0, glow=0.3, lift=0.022, away=mid)
@@ -413,7 +419,7 @@ def build(model, parts, place=(0, 0, 0), slim=False):
             tint = None if slim and not any(part.t) else mesh.attributes.new('_TINT', 'FLOAT', 'POINT')
             for i, (c, g, t) in enumerate(zip(part.c, part.g, part.t)):
                 c = linear(c)
-                col.data[i].color = (*c, 1)
+                col.data[i].color = (*c, part.see.get(i, 1))
                 if glow:
                     glow.data[i].vector = tuple(v * g for v in c)
                 if tint:

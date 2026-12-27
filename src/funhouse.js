@@ -23,6 +23,7 @@ import * as THREE from '../vendor/three.module.js';
 import { sfx } from './audio.js';
 import { DOLL_PAINT } from './funhouse-models.js';
 import { part } from './models.js';
+import { snowball, thornball } from './hazards.js';
 import { WALK_SPEED } from './player.js';
 
 // kinds that need funhouseTrick each frame
@@ -35,9 +36,6 @@ export const funhouseWorld = map => { world = map; };
 
 // ---------- shot looks ----------
 // Every monster shot has a `look` string; hosts build the mesh from it and guests draw the same one from the snapshot.
-const snowGeo = new THREE.IcosahedronGeometry(0.26, 1);
-const snowMat = new THREE.MeshLambertMaterial({ color: 0xf4fbff, emissive: 0x335566 });
-const thornMat = new THREE.MeshLambertMaterial({ color: 0x3a7a30, emissive: 0x224411 });
 const pieMats = { crust: 0xe0a860, cream: 0xfffaf0, cherry: 0xe83a48 };
 const beakGeo = new THREE.ConeGeometry(0.07, 0.3, 5);
 beakGeo.rotateX(Math.PI / 2);
@@ -50,7 +48,7 @@ const shardMat = new THREE.MeshLambertMaterial({ color: 0xdff4ff, emissive: 0x5a
 
 // 'snow' | 'thorn' | 'gumball0'..'gumball5' | 'plane' | 'planeHoming' | 'pie' | 'peck' | 'shard' | 'cork'. Planes, pecks and shards point along +z: lookAt them.
 export function lookMesh(look = 'snow') {
-  if (look === 'thorn') { const t = new THREE.Mesh(snowGeo, thornMat); t.scale.setScalar(0.7); return t; }
+  if (look === 'thorn') return thornball();
   if (look.startsWith('gumball')) return new THREE.Mesh(gumGeo, gumMats[(+look.slice(7) || 0) % gumMats.length]);
   if (look === 'plane') return new THREE.Mesh(planeGeo, planeMat);
   if (look === 'planeHoming') return new THREE.Mesh(planeGeo, planeHomingMat);
@@ -71,7 +69,7 @@ export function lookMesh(look = 'snow') {
     mesh.add(beak);
     return mesh;
   }
-  return new THREE.Mesh(snowGeo, snowMat);
+  return snowball();
 }
 
 const corkGeo = new THREE.CylinderGeometry(0.1, 0.13, 0.32, 8);

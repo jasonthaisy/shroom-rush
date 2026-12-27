@@ -4,6 +4,7 @@
 // fields: windmill, sacks, bales, coop, hens, fence, wheat, and everything along the creek.
 // hollow: moon well, orb lamps, fruit trees, forge, mine timbers, night market.
 // nature: flowers, pebbles and crystal shards on the ground.
+// hazards: what the town monsters throw or leave behind (see hazards.js).
 // If a file is missing, hasProps() is false for its pieces and their builders draw the simple version instead.
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
@@ -11,7 +12,7 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { finish, addGlow } from './sculpted.js';
 import { BLOCK, blockOf, tagBlock } from './optimize.js';
 
-const FILES = ['town', 'square', 'areas', 'fields', 'hollow', 'nature'];
+const FILES = ['town', 'square', 'areas', 'fields', 'hollow', 'nature', 'hazards'];
 const sources = new Map();   // piece -> the shape as it came from Blender
 const shapes = new Map();    // piece + colour -> the shape as the game draws it, shared by every copy
 

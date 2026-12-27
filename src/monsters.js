@@ -1,8 +1,9 @@
 import * as THREE from '../vendor/three.module.js';
-import { makeMonster, part } from './models.js';
+import { makeMonster } from './models.js';
 import { CELL, N, toCell, cellMid } from './map.js';
 import { sfx } from './audio.js';
 import { animateMonster, farewell } from './animate.js';
+import { SPORES, BOMB, PATCH, CONFETTI_BOMB, SLIME, poolMesh, warnRing } from './hazards.js';
 import { addGrumpTypes, grumpyTrick, snowWallMesh } from './grumpy.js';
 import { CONFETTI, FUNHOUSE_KINDS, funhouseTrick, funhouseScale, funhouseHurt, crackOpen, funhouseWorld, hideArena, lookMesh } from './funhouse.js';
 
@@ -136,12 +137,6 @@ export function createMonsters(scene, map, fx) {
   const puddles = [];   // sticky slime left by the king
   const ghostShots = [];   // a guest's copies of the host's shootable shots: { id, mesh: { position } }
   let nextShotId = 0;
-  const puddleGeo = new THREE.CircleGeometry(1, 20);
-  const sporeMat = new THREE.MeshLambertMaterial({ color: 0x9a5ac8, emissive: 0x331155, transparent: true, opacity: 0.6, depthWrite: false });
-  const bombMat = new THREE.MeshLambertMaterial({ color: 0xff7030, emissive: 0x882200, transparent: true, opacity: 0.7, depthWrite: false });
-  const patchMat = new THREE.MeshLambertMaterial({ color: 0xff8ac8, emissive: 0x662244, transparent: true, opacity: 0.6, depthWrite: false });   // grumpy Cottonsheep's sticky patch
-  const confettiMat = new THREE.MeshLambertMaterial({ color: 0xff4fd0, emissive: 0x6a1a5a, transparent: true, opacity: 0.7, depthWrite: false });
-  const puddleMat = new THREE.MeshLambertMaterial({ color: 0x4fc488, emissive: 0x114422, transparent: true, opacity: 0.75, depthWrite: false });
 
   // Every monster shot goes through here so it gets a stable id. A shot may also carry:
   //   shootable: true   player bullets passing within ~0.5 call onShotHit(shot)
@@ -259,10 +254,8 @@ export function createMonsters(scene, map, fx) {
 
   // a red warning circle on the ground
   function stompRing(at, radius = 7) {
-    const ring = new THREE.Group();
+    const ring = warnRing(radius);
     ring.position.set(at.x, map.heightAt(at.x, at.z) + 0.06, at.z);
-    for (let k = 0; k < 28; k++) part(ring, 'box', 0xff5030, radius * 0.11, 0.08, 0.3, Math.cos(k / 28 * 6.283) * radius, 0, Math.sin(k / 28 * 6.283) * radius).rotation.y = -k / 28 * 6.283 + Math.PI / 2;
-    ring.userData.radius = radius;
     scene.add(ring);
     rings.push(ring);
     return ring;
@@ -319,8 +312,7 @@ export function createMonsters(scene, map, fx) {
         const spot = new THREE.Vector3(m.pos.x + Math.cos(i * 2.1) * 3.4, 0, m.pos.z + Math.sin(i * 2.1) * 3.4);
         if (map.solidAt(spot.x, spot.z)) continue;
         spot.y = map.heightAt(spot.x, spot.z);
-        const mesh = new THREE.Mesh(puddleGeo, puddleMat);
-        mesh.rotation.x = -Math.PI / 2;
+        const mesh = poolMesh(SLIME);
         mesh.position.set(spot.x, spot.y + 0.05 + i * 0.004, spot.z);
         scene.add(mesh);
         puddles.push({ mesh, life: 8, r: 2.2, floor: spot.y });
@@ -352,7 +344,7 @@ export function createMonsters(scene, map, fx) {
     }
     if (m.state === 'under') {
       if (m.grumpy && (m.stateT <= 0 || dist < 6)) {
-        zone(m.pos, bombMat, 3, 1.6, { bomb: m.dmg });
+        zone(m.pos, BOMB, 3, 1.6, { bomb: m.dmg });
         const x = m.player.pos.x - Math.sin(m.player.yaw) * 3, z = m.player.pos.z - Math.cos(m.player.yaw) * 3;
         if (!map.solidAt(x, z)) m.pos.set(x, map.heightAt(x, z), z);
         m.state = 'rise';
@@ -395,8 +387,7 @@ export function createMonsters(scene, map, fx) {
   const pendingMerge = [];
   // a slowing cloud or a delayed seed bomb
   function zone(at, material, radius, life, extra) {
-    const mesh = new THREE.Mesh(puddleGeo, material);
-    mesh.rotation.x = -Math.PI / 2;
+    const mesh = poolMesh(material);
     const floor = map.heightAt(at.x, at.z);
     mesh.position.set(at.x, floor + 0.07, at.z);
     scene.add(mesh);
@@ -673,10 +664,10 @@ export function createMonsters(scene, map, fx) {
     if (m.kind === 'mirage') for (const o of [...list]) if (o.owner === m) shatterFake(o);   // her clones go with her
     // splitters say goodbye quickly so their little ones are easy to see
     const child = SPLITS[m.kind] && (m.grumpy ? 'g-' : '') + SPLITS[m.kind];
-    if (m.grumpy && m.kind === 'puffcap') zone(m.pos, sporeMat, 2.4, 5);
-    if (m.grumpy && m.kind === 'cottonsheep') zone(m.pos, patchMat, 2.4, 5);          // sticky pink slowing patch
+    if (m.grumpy && m.kind === 'puffcap') zone(m.pos, SPORES, 2.4, 5);
+    if (m.grumpy && m.kind === 'cottonsheep') zone(m.pos, PATCH, 2.4, 5);          // sticky pink slowing patch
     if (m.grumpy && m.kind === 'matryoshkakid') {                                       // pops like confetti: delayed bomb
-      zone(m.pos, confettiMat, 2, 1.6, { bomb: m.dmg * 3, burst: CONFETTI });
+      zone(m.pos, CONFETTI_BOMB, 2, 1.6, { bomb: m.dmg * 3, burst: CONFETTI });
       fx.burst(at, CONFETTI, 24, 8, 0.2);
     }
     farewell(fx, m, at, child ? 0.4 : 0.9);
