@@ -23,6 +23,34 @@ export function bake(group) {
   }
 }
 
+// Monster entrances: the still parts join the baked scenery, the boards become one instanced mesh per material.
+// Returns setBoards(spawn, count).
+export function batchEntrances(scene, spawns) {
+  scene.updateMatrixWorld(true);
+  const rims = new THREE.Group(), sets = new Map(), none = new THREE.Matrix4().makeScale(0, 0, 0);
+  scene.add(rims);
+  for (const s of spawns) {
+    const parent = s.meshes[0].parent;
+    s.slots = s.meshes.map(m => {
+      if (!sets.has(m.material)) sets.set(m.material, { geo: m.geometry, list: [] });
+      const set = sets.get(m.material), slot = { set, i: set.list.length, matrix: m.matrixWorld.clone() };
+      set.list.push(slot); m.removeFromParent();
+      return slot;
+    });
+    s.meshes = [];
+    rims.attach(parent);
+  }
+  bake(rims);
+  for (const [material, set] of sets) {
+    const mesh = set.mesh = new THREE.InstancedMesh(set.geo, material, set.list.length);
+    set.list.forEach(l => mesh.setMatrixAt(l.i, l.matrix));
+    mesh.castShadow = mesh.receiveShadow = true;
+    scene.add(mesh);
+    mesh.computeBoundingSphere();
+  }
+  return (s, n) => { s.boards = n; s.slots.forEach((l, k) => { l.set.mesh.setMatrixAt(l.i, k < n ? l.matrix : none); l.set.mesh.instanceMatrix.needsUpdate = true; }); };
+}
+
 // a triangular prism: a pitched roof of width 1, height 1, depth 1
 function prism() {
   const a = [-0.5, 0, 0.5], b = [0.5, 0, 0.5], c = [0, 1, 0.5], d = [-0.5, 0, -0.5], e = [0.5, 0, -0.5], f = [0, 1, -0.5];

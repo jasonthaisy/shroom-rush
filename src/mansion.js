@@ -6,7 +6,7 @@ import * as THREE from '../vendor/three.module.js';
 import { part, mat, label } from './models.js';
 import { tex } from './textures.js';
 import { tagBlock, blockOf, cullBlocks, groupByBlock } from './optimize.js';
-import { bake } from './scenery.js';
+import { bake, batchEntrances } from './scenery.js';
 import { sfx } from './audio.js';
 import { CELL, N, HALF, FLOOR, SOLID, WALL, GATE, PROP, toCell, cellMid } from './map.js';
 
@@ -803,7 +803,8 @@ export function buildMansion(scene) {
   // Bunker: four burrows along the cave and a boarded hole in its south wall (added last, co-op syncs spawns by index)
   for (const [x, z] of [[-62, 140], [-26, 138], [12, 141], [42, 139]]) floorSpawn(x, z, CELLAR);
   wallSpawn(12, 149.5, CELLAR, Math.PI, 2.5);
-  const setBoards = (s, count) => { s.boards = count; s.meshes.forEach((m, k) => m.visible = k < count); };
+  for (const s of spawns) { const p = s.meshes[0].parent; delete p.userData.block; }
+  const setBoards = batchEntrances(scene, spawns);
 
   // ---------- shops ----------
   const stations = [

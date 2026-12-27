@@ -2,7 +2,7 @@ import * as THREE from '../vendor/three.module.js';
 import { part, mat, label } from './models.js';
 import { tex } from './textures.js';
 import { blockOf, tagBlock, groupByBlock, cullBlocks } from './optimize.js';
-import { decorate, bake, house } from './scenery.js';
+import { decorate, bake, house, batchEntrances } from './scenery.js';
 import { HOLLOW_AREAS, HOLLOW_PATHS, HOLLOW_ROCK, HOLLOW_NAMES, HOLLOW_GATE, HOLLOW_GATES, HOLLOW_SPAWNS, HOLLOW_STATIONS, buildHollow, makeCover } from './hollow.js';
 import { CREEK_AREAS, CREEK_PARTS, CREEK_NAMES, CREEK_GATES, CREEK_SPAWNS, buildCreek } from './creek.js';
 import { WHEAT_AREAS, WHEAT_NAMES, WHEAT_GATES, WHEAT_SPAWNS, buildWheatfield } from './wheatfield.js';
@@ -251,7 +251,6 @@ export function buildMap(scene) {
   scene.add(blades);
   bake(g);
   const blocks = [];
-  scene.traverse(o => { if (o.userData.block) blocks.push(o); });
 
   gates[0].mesh.visible = false;
   const cover = makeCover(scene);
@@ -350,7 +349,8 @@ export function buildMap(scene) {
     scene.add(hole);
     return s;
   });
-  map.setBoards = (s, n) => { s.boards = n; s.meshes.forEach((m, k) => m.visible = k < n); };
+  map.setBoards = batchEntrances(scene, map.spawns);
+  scene.traverse(o => { if (o.userData.block) blocks.push(o); });
 
   // shops: wall guns, mystery chest, perk shrines
   map.stations = [
