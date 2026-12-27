@@ -197,7 +197,7 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 | 2b | Wheatfield and creek | `wheatfield.js` (windmill, sacks, bales, coop and hens, fence, swaying wheat); `creek.js` (water, bridges, rocks, frogs, reeds, small toadstools, lily pads) | done |
 | 3 | Moonlit Hollow | `hollow.js`: moon well, caverns, orchard trees, forge, mineshaft, night market | done |
 | 4 | Ground, sky, small scatter | `textures.js` (the pixel-noise look, used by both maps), ground tiles, water, clouds, mountains, flowers, pebbles, shards | done |
-| 5 | Town monsters A | bramble, piglet, snowdrop, stump (+ grumpy). Extends `makeSculpted` with ears, arms, tail | in progress |
+| 5 | Town monsters A | bramble, piglet, snowdrop, stump (+ grumpy). Extends `makeSculpted` with ears, arms, tail | done |
 | 6 | Town monsters B | jelly, jellykid, slime ×3, kingslime, puffbee, peekamole (+ grumpy); their throwables: puddles, snowball, thorn, snow wall | not started |
 | 7 | Guns | all 14 in `makeGun()`: acorn, bramble, ironbark, thunder, longreach, bubble, honey, spark, drill, comet, popper (spinning `userData.key`), pinwheel, tripop, seltzer | not started |
 | 8 | Heroes | 5 classes, shield, arrow (see Hero contract). Upgrade approved by Jason 2026-12-26. Finish and check one hero first, then use it as the pattern for the other four | not started |
@@ -251,6 +251,12 @@ Frame times on an M5, 3 rounds: town old 1.7 / 1.2 / 1.2 / 1.2 / 1.6 ms, new 1.4
 For later: town ground is one shared material (`groundPaint` in `map.js`). A new ground colour must be added to `GROUND`, or it becomes dirt; the order of `SURFACES` decides which grows over which; no one-tile-wide strips. `moonlit(color, z)` in `scenery.js` is the night tint. `bare` in `map.js` lists round spots where no scatter grows. `SPAWNS` and `STATIONS` are constants at the top of `map.js`.
 Batch 9: the mansion courtyard still has straight path edges and ball-shaped flowers (`flower_trim` takes a colour, `pebble0_trim`, `pebble1_trim`); its fountain rim and plant pots show squeezed stones.
 
+**Batch 5, done.** `tools/blender/town_monsters_a.py` -> `assets/monsters/{bramble,piglet,snowdrop,stump}.glb` (111-119 KB each). They appear in the town waves. Triangles, plain: 4,325 / 5,206 / 4,844 / 4,368 -> 2,910 / 2,819 / 2,906 / 2,926; meshes 8 / 11 / 8 / 10 -> 6 / 10 / 6 / 8; shadow meshes unchanged.
+Mixed town crowd of 100 with scenery: 905 + 454 -> 712 + 329 draw calls, 536k -> 434k colour and 701k -> 652k colour + shadow triangles. Shadow triangles alone rose, 164k -> 218k: a simpler shadow shape is the place to save in batch 15. Snuffle has 10 meshes (grumpy 9), over the limit of 8 but under its original 11, accepted: feet, ears and tail all move. Map averages unchanged. Frame times not measured for this batch.
+Mansion, three runs per side: large draw-call jumps in single views do not repeat. Clearly over in every run are only [13, 112], [-1, 112] and [41, 112], heading 2, each +4.1% colour triangles, from before this batch. Batch 10 should bring them down.
+For later: `makeSculpted` builds the parts a file has, by name: `cap`, `ear_R/L`, `arm_R/L`, `tail`, `foot_R/L` or `foot_FR/BR/FL/BL`; `lips`, `mouth_ko`, `frown` optional. Not covered yet: wings, mound, see-through bodies, funhouse extras. In `kit.py`: `face()`, `foot()`, `rig()`, `save_monster()`, `Part.tube()`; `leaf()` and `sprout()` are in `town_monsters_a.py`.
+Traps: pink blush turns mauve on orange or brown skin (pass a redder `blush`); call `face()` before adding a snout, or pass `skin=`; white bodies need glow of about 0.03 and blue shading; parts that were pure white stay white on grumpy twins (`tint=0`); in a custom bench page read `g.monsters` after `newGame()`.
+
 Mansion batches 9 and 10 have to earn their own room by replacing costly old shapes.
 
 ## For Jason's play test
@@ -262,6 +268,7 @@ Mansion batches 9 and 10 have to earn their own room by replacing costly old sha
 - Batch 2b: the creek now flows along its bed all the way round (it ran crosswise on two of three stretches). Frogs are slightly larger so their faces read. Hens and frogs stand still, as they always did. Fireflies are round.
 - Batch 3: the moon over the well has a sleeping face, and the well has two gold-ringed horns. Glowing toadstools in the caverns, stall lamps and the lanterns under the market mushroom are additions. All three mine carts carry the same cyan and violet crystals (one was violet only).
 - Batch 4: Pumpkin Patch and Wheatfield have ploughed rows; creek banks are grass (they used the dirt pattern). Paths have ragged grassy edges. Faint stars fade in over the Hollow, and its trees and grass are moonlit. The trees hiding the Hollow gate keep their daytime green.
+- Batch 5: Bramblecap has five or six extra small thorns, and laughs like King Truffle, as does Snowdrop (both had a tiny "o" mouth). Snuffle's cheeks sit beside its snout and its hooves are darker. Snowdrop has a striped woolly hat, ice buttons, mitten thumbs and a cream stripe in the scarf. Stump has tree rings, a knot on its back, rounded roots and leafy hands.
 
 ## Original cost of every monster
 
@@ -314,7 +321,7 @@ except Exception: print(traceback.format_exc()[-1500:])
 print([l for l in f.getvalue().splitlines() if 'bytes' in l])   # triangle counts and file size
 ```
 
-- **Monster:** add the file to `FILES` in `src/sculpted.js`, extend `makeSculpted` for its extra nodes. Today it assumes a cap, two feet and a frown mesh; make those optional rather than special-casing each kind. `makeMonster` already tries it first and falls back.
+- **Monster:** add the file to `FILES` in `src/sculpted.js`, extend `makeSculpted` for nodes it does not know yet (see Batch 5). It builds whatever parts the file has; do not special-case kinds. `makeMonster` already tries it first and falls back.
 - **Still prop:** `prop(group, piece, x, y, z, color)` from `src/props.js` inside the group that `bake()` receives. It is then merged per map block. Pieces named `*trim*` or `*spots*` throw no shadow. New file: add its name to `FILES` in `src/props.js`; each file may fail alone. Piece names must be unique across all files, and `hasProps('piece')` asks for one piece.
 - **Moving prop:** a `Group` tagged with `tagBlock`, with the `prop()` mesh inside it. Never tag the moving mesh itself: `newGame()` freezes childless tagged objects. Prove movement with two pictures taken at different times.
 - **Smaller files:** `build(..., slim=True)` in `kit.py` leaves out glow and tint data where a mesh has none.

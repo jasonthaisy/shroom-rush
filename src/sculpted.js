@@ -5,7 +5,7 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 
-const FILES = ['puffcap', 'king'];
+const FILES = ['puffcap', 'king', 'bramble', 'piglet', 'snowdrop', 'stump'];
 const DUSK = new THREE.Color(0xa890c8);   // grumpy twins: the same deeper, duskier shade as the code-built ones
 const kits = new Map();                   // monster type -> pieces shared by every monster of that type
 
@@ -53,7 +53,7 @@ function prepare(scene, grumpy) {
     if (o.isMesh) kit[name] = { geometry: finish(o.geometry, grumpy && DUSK), at: o.position.clone() };
   });
   // the grumpy face never changes, so it joins the body instead of costing a draw of its own
-  if (grumpy) kit.skin.geometry = mergeGeometries([kit.skin.geometry, kit.frown.geometry]);
+  if (grumpy && kit.frown) kit.skin.geometry = mergeGeometries([kit.skin.geometry, kit.frown.geometry]);
   return kit;
 }
 
@@ -69,28 +69,31 @@ export async function loadSculpted() {
   }));
 }
 
-// a rig for makeMonster, or null if this kind is not sculpted
+// Pairs run from the picture's left (the model's right) to its right, and the front foot comes before the back one: the walk counts on it.
+const EARS = ['ear_R', 'ear_L'], ARMS = ['arm_R', 'arm_L'], FEET = ['foot_R', 'foot_L', 'foot_FR', 'foot_BR', 'foot_FL', 'foot_BL'];
+
+// a rig for makeMonster, or null if this kind is not sculpted. A kind has only the parts its file has.
 export function makeSculpted(id) {
   const kit = kits.get(id);
   if (!kit) return null;
-  const grumpy = id.startsWith('g-');
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body);
-  const piece = (name, parent = body, visible = true) => {
+  const pieces = (names, { parent = body, visible = true, shadow = false } = {}) => names.filter(name => kit[name]).map(name => {
     const mesh = new THREE.Mesh(kit[name].geometry, paint);
     mesh.position.copy(kit[name].at);
     mesh.visible = visible;
+    mesh.castShadow = shadow;
     parent.add(mesh);
     return mesh;
-  };
-  const skin = piece('skin'), cap = piece('cap');
-  skin.castShadow = cap.castShadow = cap.receiveShadow = true;   // the cap's shade on the body is painted on
-  const lips = piece('lips', body, !grumpy);
-  const ko = [piece('eyes_ko', body, false)];
-  if (!grumpy) ko.push(piece('mouth_ko', body, false));
+  });
+  const grumpy = id.startsWith('g-'), solid = { shadow: true }, hidden = { visible: false };
+  pieces(['skin'], solid);
+  const [cap = null] = pieces(['cap'], solid);
+  if (cap) cap.receiveShadow = true;   // the cap's shade on the body is painted on
+  const lips = pieces(['lips'], { visible: !grumpy });
   return {
-    root, body, cap, ears: [], arms: [], tail: null,
-    feet: [piece('foot_R', root), piece('foot_L', root)],   // left of the picture first, as the walk expects
-    eyes: { open: [piece('eyes_open')], shut: [piece('eyes_shut', body, false)], ko, lips: [lips] },
+    root, body, cap, ears: pieces(EARS, solid), arms: pieces(ARMS, solid), tail: pieces(['tail'])[0] || null,
+    feet: pieces(FEET, { parent: root }),
+    eyes: { open: pieces(['eyes_open']), shut: pieces(['eyes_shut'], hidden), ko: pieces(grumpy ? ['eyes_ko'] : ['eyes_ko', 'mouth_ko'], hidden), lips },
   };
 }

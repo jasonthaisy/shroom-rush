@@ -4,7 +4,7 @@ Shapes are described in GAME space: x = the model's left, y = up, z = the way it
 Colour is painted into the vertices: `color` (sRGB 0-1), `glow` (light it gives off by itself, as a share of its colour)
 and `tint` (1 = turns dusky on the grumpy twin, 0 = keeps its colour, for eyes and highlights).
 """
-import bpy, math
+import bpy, math, os
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
@@ -199,6 +199,27 @@ class Part:
         prof[0], prof[-1] = (0, -sy / 2), (0, sy / 2)
         return self.lathe(prof, seg, paint, glow, tint, at, (sx, sz), bend=bend)
 
+    def tube(self, path, radii, seg, paint, glow=0.0, tint=None, side=None, flat=1.0):
+        """A round shape along a path: thorns, ears, leaves, arms, curly tails. A radius of 0 at an end closes it in a point.
+        paint(point, share of the way, angle). flat < 1 thins it across `side`, the direction its width points in."""
+        P = [Vector(p) for p in path]
+        side = Vector(side) if side else (P[1] - P[0]).cross(Vector((0.31, 0.1, 0.94)))
+        rows = []
+        for i, (p, r) in enumerate(zip(P, radii)):
+            t = i / (len(P) - 1)
+            d = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+            side = (side - d * side.dot(d)).normalized()
+            up = d.cross(side)
+            row = []
+            for k in range(seg if r > 1e-5 else 1):
+                a = k / seg * TAU
+                q = p + (side * math.cos(a) + up * math.sin(a) * flat) * r
+                row.append(self._vert(q, paint(q, t, a), glow, tint))
+            rows.append(row)
+        for i, (a, b) in enumerate(zip(rows, rows[1:])):
+            self._faces([list(dict.fromkeys([a[k % len(a)], a[(k + 1) % seg % len(a)], b[(k + 1) % seg % len(b)], b[k % len(b)]])) for k in range(seg)], (P[i] + P[i + 1]) / 2)
+        return self
+
     def surface(self):
         return BVHTree.FromPolygons(self.v, self.f)
 
@@ -252,6 +273,61 @@ class Part:
             faces += [[a[0], a[1], b[1], b[0]], [a[1], a[2], b[2], b[1]]]
         self._faces(faces, away)
         return self
+
+
+# ---------- shared by all monsters ----------
+INK, PLUM, WHITE, BLUSH = rgb(0x120c12), rgb(0x5b3868), rgb(0xffffff), rgb(0xff8fa8)
+
+
+def face(part, paint, y, gap, size=1.0, mouth='smile', drop=0.0, cheek=None, mid=(0, 0.4, 0), skin=None, blush=BLUSH):
+    """Beady sparkly eyes, rosy cheeks and a happy mouth, drawn onto the front of `part`. Returns the pieces for build().
+    paint(y) is the skin colour, which the cheeks fade into. y, gap: height of the eyes, and half the space between them.
+    mouth: 'smile', 'open' or None. drop: how much lower than Puffcap's the mouth sits. cheek: (x, y) if not in the usual place.
+    mid: a point inside the head. skin: a surface to draw on instead of part's own. blush: redder on orange skin, where pink turns mauve."""
+    skin = skin or part.surface()
+    front, up, k, low = (0, 0, 1), (0, 1, 0), size, y - drop
+    opened, shut, ko, w, lips, frown = (Part() for _ in range(6))
+    for s in (-1, 1):
+        x = s * gap
+        # ink on top, a plum glow at the bottom of the eye, and two sparkles
+        opened.patch(skin, (x, y, 0), front, up, (0.088 * k, 0.112 * k), 18, 4,
+                     lambda u, v, f: mix(INK, PLUM, smooth(0.1, -0.95, v) * smooth(1.05, 0.7, f)), tint=0, glow=0.25, lift=0.014, puff=0.03, away=mid)
+        for dx, dy, r in ((0.03, 0.045, 0.031), (-0.032, -0.05, 0.015)):
+            opened.patch(skin, (x + dx * k, y + dy * k, 0), front, up, (r * k, r * 1.08 * k), 12 if r > 0.02 else 8, 1, lambda u, v, f: WHITE, tint=0, glow=0.9, lift=0.046 if r > 0.02 else 0.043, away=mid)
+        shut.stroke(skin, [(x - 0.085 * k, y - 0.03 * k), (x - 0.055 * k, y + 0.022 * k), (x, y + 0.048 * k), (x + 0.055 * k, y + 0.022 * k), (x + 0.085 * k, y - 0.03 * k)], 0.034 * k, INK, 11, lift=0.016, away=mid)
+        for v in (-1, 1):   # > on one side, < on the other
+            ko.stroke(skin, [(x + s * 0.075 * k, y + v * 0.083 * k), (x, y + v * 0.043 * k), (x - s * 0.07 * k, y + v * 0.004 * k)], 0.037 * k, INK, 6, lift=0.016, away=mid, taper=0.75)
+        frown.stroke(skin, [(x - 0.095 * k, y + 0.137 * k - s * 0.05 * k), (x, y + 0.137 * k), (x + 0.095 * k, y + 0.137 * k + s * 0.05 * k)], 0.042 * k, INK, 7, lift=0.05, away=mid)
+        for to in (w, frown):
+            to.stroke(skin, [(s * 0.002 * k, low - 0.112 * k), (s * 0.018 * k, low - 0.138 * k), (s * 0.04 * k, low - 0.143 * k), (s * 0.062 * k, low - 0.13 * k), (s * 0.074 * k, low - 0.108 * k)], 0.023 * k, INK, 8, lift=0.016, away=mid, taper=0.6)
+        # soft cheeks: the pink fades into the skin
+        cx, cy = cheek or (gap + 0.102 * k, y - 0.115 * k)
+        part.patch(skin, (s * cx, cy, 0), front, up, (0.078 * k, 0.05 * k), 16, 3, lambda u, v, f: mix(blush, paint(cy), smooth(0.35, 1, f)),
+                   glow=lambda u, v, f: 0.34 - 0.22 * f, lift=0.009, away=mid)
+    if mouth == 'open':   # laughing
+        lips.patch(skin, (0, low - 0.135 * k, 0), front, up, (0.075 * k, 0.055 * k), 20, 2, lambda u, v, f: mix(rgb(0x7a2436), rgb(0x4a1020), smooth(-0.2, 0.9, v)), tint=0, glow=0.2, lift=0.014, away=mid)
+        lips.patch(skin, (0, low - 0.158 * k, 0), front, up, (0.045 * k, 0.026 * k), 14, 1, lambda u, v, f: mix(rgb(0xff9aa8), rgb(0xf27a8e), f), tint=0, glow=0.3, lift=0.022, away=mid)
+    elif mouth:
+        lips.stroke(skin, [(px * k, low - py * k) for px, py in ((-0.054, 0.108), (-0.045, 0.13), (-0.025, 0.146), (0, 0.151), (0.025, 0.146), (0.045, 0.13), (0.054, 0.108))], 0.025 * k, INK, 13, lift=0.016, away=mid, taper=0.6)
+    eye = (0, y, 0.4)
+    out = {'eyes_open': (opened, 'body', eye), 'eyes_shut': (shut, 'body', eye), 'eyes_ko': (ko, 'body', eye), 'mouth_ko': (w, 'body', eye)}
+    if mouth:
+        out['lips'] = (lips, 'body', eye)
+    out['frown'] = (frown, 'body', (0, 0, 0))
+    return out
+
+
+def foot(at, size, dark, light, flat=0.068, seg=14, rings=7):
+    """A little bean with a flat sole, toes a bit lighter. flat: how far the sole is below the middle."""
+    return Part().ball(at, size, seg, rings, lambda p, t, a: mix(dark, light, smooth(-0.08, 0.07, p.y) * 0.8 + smooth(0, 0.18, p.z) * 0.2), glow=0.12,
+                       bend=lambda p: (p.x, max(p.y, -flat), p.z))
+
+
+def rig(skin, face, **others):
+    """All pieces of a monster for build(), given as (Part, pivot). Feet hang on the root, the rest on the body."""
+    feet = {n: (p, 'root', at) for n, (p, at) in others.items() if n.startswith('foot')}
+    rest = {n: (p, 'body', at) for n, (p, at) in others.items() if n not in feet}
+    return {'root': (None, None, (0, 0, 0)), 'body': (None, 'root', (0, 0, 0)), 'skin': (skin, 'body', (0, 0, 0)), **rest, **face, **feet}
 
 
 # ---------- shared paint for props ----------
@@ -373,6 +449,17 @@ def export(made, path):
     for o in hidden:
         o.hide_set(True)
     root.location = at
+
+
+def save_monster(name, parts, x, slim=False):
+    """Build a monster at x in the scene and write assets/monsters/<name>.glb."""
+    made = build(name, parts, (x, 0, 0), slim)
+    for n in ('eyes_shut', 'eyes_ko', 'mouth_ko', 'frown'):
+        if n in made:
+            made[n].hide_set(True)
+    path = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'monsters', name + '.glb'))
+    export(made, path)
+    print(name, triangles(made), os.path.getsize(path), 'bytes')
 
 
 def triangles(made):
