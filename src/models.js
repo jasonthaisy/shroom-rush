@@ -126,12 +126,12 @@ function cuteFace(parent, y, z, gap, size, { mouth = 'smile', drop = 0.75 } = {}
     m.visible = false;
     ko.push(m);
   };
+  const eye = group(face);
+  open.push(eye);
   for (const s of [-1, 1]) {
-    const eye = group(face, s * gap, 0, 0);
-    part(eye, 'orb', INK, size, size * 1.18, size * 0.6, 0, 0, 0, FLAT);
-    part(eye, 'orb', 0xffffff, size * 0.34, size * 0.34, size * 0.2, size * 0.18, size * 0.27, size * 0.29, { ...FLAT, emissive: 0xffffff });
-    part(eye, 'orb', 0xffffff, size * 0.15, size * 0.15, size * 0.1, -size * 0.18, -size * 0.25, size * 0.3, { ...FLAT, emissive: 0xffffff });
-    open.push(eye);
+    part(eye, 'orb', INK, size, size * 1.18, size * 0.6, s * gap, 0, 0, FLAT);
+    part(eye, 'orb', 0xffffff, size * 0.34, size * 0.34, size * 0.2, s * gap + size * 0.18, size * 0.27, size * 0.29, { ...FLAT, emissive: 0xffffff });
+    part(eye, 'orb', 0xffffff, size * 0.15, size * 0.15, size * 0.1, s * gap - size * 0.18, -size * 0.25, size * 0.3, { ...FLAT, emissive: 0xffffff });
     // happy closed eye: ^
     const closed = part(face, 'arc', INK, size, size * 0.8, size, s * gap, -size * 0.1, size * 0.15, FLAT);
     closed.visible = false;
@@ -174,7 +174,7 @@ export function makeMonster(id) {
   const soft = { flatShading: false };
   const foot = (color, x, z, sx = 0.28, sy = 0.18, sz = 0.36, y = 0.07) => {
     const f = group(root, x, y, z);
-    part(f, 'round', color, sx, sy, sz, 0, 0, 0, soft);
+    part(f, 'round', color, sx, sy, sz, 0, 0, 0, soft).castShadow = false;
     rig.feet.push(f);
   };
 

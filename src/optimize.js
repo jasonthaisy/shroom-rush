@@ -55,7 +55,7 @@ export function compact(root, type, keep) {
     const sets = new Map();
     for (const c of group.children) {
       if (!c.isMesh || keep.has(c) || !c.visible) continue;
-      const material = sharedMaterial(c.material);
+      const material = c.material.transparent ? sharedMaterial(c.material) : solidMaterial(c.material.map || noiseMap);
       if (!sets.has(material)) sets.set(material, []);
       sets.get(material).push(c);
     }
@@ -63,9 +63,10 @@ export function compact(root, type, keep) {
     for (const [material, meshes] of sets) {
       const key = `${type}:${g}:${n++}`;
       if (!geometries.has(key)) {
-        const data = { position: [], normal: [], uv: [], color: [] };
+        const solid = !material.transparent, data = solid ? blank() : { position: [], normal: [], uv: [], color: [] };
         for (const m of meshes) {
           m.updateMatrix();
+          if (solid) { pour(data, m, m.matrix); continue; }
           const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
           geo.applyMatrix4(m.matrix);
           for (const k of ['position', 'normal', 'uv']) for (const v of geo.attributes[k].array) data[k].push(v);
@@ -73,7 +74,7 @@ export function compact(root, type, keep) {
           geo.dispose();
         }
         const joined = new THREE.BufferGeometry();
-        for (const k in data) joined.setAttribute(k, new THREE.Float32BufferAttribute(data[k], k === 'uv' ? 2 : 3));
+        for (const k in data) joined.setAttribute(k, new THREE.Float32BufferAttribute(data[k], k === 'uv' ? 2 : k === 'glow' ? 4 : 3));
         geometries.set(key, joined);
       }
       const mesh = new THREE.Mesh(geometries.get(key), material);
