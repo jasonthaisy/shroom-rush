@@ -1,30 +1,23 @@
 import * as THREE from '../vendor/three.module.js';
 import { part, mat } from './models.js';
-import { blockOf, tagBlock, groupByBlock } from './optimize.js';
+import { blockOf, tagBlock, groupByBlock, solidMaterial, blank, pour, toGeometry } from './optimize.js';
 import { N, CELL, HALF, FLOOR, toCell } from './map.js';
 
 // Merge a group of still meshes into one mesh per material, to save draw calls.
 export function bake(group) {
   group.updateMatrixWorld(true);
-  const sets = new Map(), meshes = [];
+  const sets = new Map(), meshes = [], noise = mat(0xffffff).map;
   group.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); });
   for (const m of meshes) {
-    const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-    geo.applyMatrix4(m.matrixWorld);
-    const at = m.getWorldPosition(new THREE.Vector3());
-    const id = m.material.uuid + '|' + blockOf(at.x, at.z);
-    if (!sets.has(id)) sets.set(id, { material: m.material, block: blockOf(at.x, at.z), position: [], normal: [], uv: [] });
-    const s = sets.get(id);
-    for (const k of ['position', 'normal', 'uv']) for (const v of geo.attributes[k].array) s[k].push(v);
-    geo.dispose();
+    const e = m.matrixWorld.elements, block = blockOf(e[12], e[14]);
+    const material = m.material.transparent ? m.material : solidMaterial(m.material.map || noise);
+    const id = material.uuid + '|' + block;
+    if (!sets.has(id)) sets.set(id, { material, block, data: blank() });
+    pour(sets.get(id).data, m, m.matrixWorld);
     m.removeFromParent();
   }
   for (const s of sets.values()) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(s.position, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(s.normal, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(s.uv, 2));
-    const mesh = new THREE.Mesh(geo, s.material);
+    const mesh = new THREE.Mesh(toGeometry(s.data), s.material);
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(tagBlock(mesh, s.block));
   }
