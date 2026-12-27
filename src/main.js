@@ -15,7 +15,7 @@ import { PRANKS, IMMUNE, createPrankLooks } from './pranks.js';
 import { makeSky } from './scenery.js';
 import { ITEMS, createItems } from './items.js';
 import { createUI, PERKS } from './ui.js';
-import { part, makeGun, label } from './models.js';
+import { part, makeGun, label, freeLabels } from './models.js';
 import { initAudio, suspendAudio, toggleMute, sfx, volumes, setVolume, setTrack } from './audio.js';
 
 const canvas = document.getElementById('view');
@@ -118,9 +118,10 @@ function buildStations(map) {
 function newGame() {
   if (world) {
     // free the old map's graphics memory (shared shapes are simply re-uploaded)
+    freeLabels(world);
     world.traverse(o => {
       o.geometry?.dispose();
-      if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); }
+      if (o.isInstancedMesh) o.dispose();
     });
     scene.remove(world);
   }
@@ -139,7 +140,7 @@ function newGame() {
   game.waves = createWaves(game);
   Object.assign(game, { coins: 500, guns: [], slot: 0, reloading: 0, cooldown: 0, burstLeft: 0, burstWait: 0, wind: 0, windLock: false, windClick: 0, power: { double: 0, instant: 0 }, drops: [], poofs: 0, devRun: false, prompt: '', flowTimer: 0, area: game.map.firstArea || 'square' });
   game.ability?.clear();
-  coop?.mates.forEach(x => x.model = (x.model && (x.model.anim.stop(), scene.remove(x.model.hero.root)), null));
+  coop?.mates.forEach(x => x.model = (x.model && (x.model.anim.stop(), scene.remove(x.model.hero.root), freeLabels(x.model.tag)), null));
   game.ability = createAbility(game, ui.hero);
   game.guns = [issue('acorn')];
   game.player.equip('acorn');
@@ -234,6 +235,7 @@ game.hitMonster = (m, dmg, cap, quiet, gun, claimed, bullet) => {
   }
 };
 
+const dropTags = {};   // one label picture per kind of drop, shared by all of them
 function drop(at, item) {
   const types = Object.keys(POWERUPS);
   const type = item || types[Math.random() * types.length | 0];
@@ -244,7 +246,7 @@ function drop(at, item) {
     part(mesh, 'box', ITEMS[item].color, 0.7, 0.7, 0.7, 0, 0, 0, { emissive: 0x444444 });
     part(mesh, 'ring', 0xffffff, 1.3, 1.3, 1.3, 0, 0, 0, { emissive: 0x888888 }).rotation.x = Math.PI / 2;
   } else part(mesh, 'ball', POWERUPS[type].color, 0.8, 0.8, 0.8, 0, 0, 0, { emissive: 0x444444 });
-  const tag = label(item ? ITEMS[item].name : POWERUPS[type].name);
+  const tag = new THREE.Sprite(dropTags[type] ||= label(item ? ITEMS[item].name : POWERUPS[type].name).material);
   tag.scale.set(2.6, 0.5, 1);
   tag.position.y = 0.9;
   mesh.add(tag);

@@ -367,6 +367,11 @@ function dusk(material) {
   return dusked.get(material);
 }
 
+// free the pictures of the labels in an object that is being thrown away
+export function freeLabels(object) {
+  object.traverse(o => { if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); } });
+}
+
 export function label(text, color = '#ffe9a8') {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 96;

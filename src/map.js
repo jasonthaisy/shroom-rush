@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { part, mat, label } from './models.js';
+import { part, mat, label, freeLabels } from './models.js';
 import { tex } from './textures.js';
 import { blockOf, tagBlock, groupByBlock, cullBlocks } from './optimize.js';
 import { decorate, bake, house, batchEntrances } from './scenery.js';
@@ -283,6 +283,7 @@ export function buildMap(scene) {
       gate.open = true;
       set(gate.x0, gate.x1, gate.z0, gate.z1, FLOOR);
       scene.remove(gate.mesh);
+      freeLabels(gate.mesh);
     },
     // push a circle out of blocked cells
     collide(p, r) {

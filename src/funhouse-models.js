@@ -304,18 +304,24 @@ function mirror(_, { body, rig, group, part, foot, face, soft }) {
   rig.fun = {};
 }
 
-// Built after compact(): the pieces that switch on and off (sheen, sparkles) and the real Mirage's blob shadow.
-export function finishMirage(rig, real) {
-  const { root, body } = rig;
-  root.traverse(o => { o.castShadow = false; });   // no sun shadow for anybody: the blob below is the real one's tell
-  if (!real) return;
+// the soft round shadow under Mirage, painted once
+let blobMap = null;
+function blobTexture() {
+  if (blobMap) return blobMap;
   const size = 256, c = document.createElement('canvas');
   c.width = c.height = size;
   const x = c.getContext('2d'), gr = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
   gr.addColorStop(0, 'rgba(0,0,0,0.9)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
   x.fillStyle = gr; x.fillRect(0, 0, size, size);
-  const tex = new THREE.CanvasTexture(c);
-  const blob = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  return blobMap = new THREE.CanvasTexture(c);
+}
+
+// Built after compact(): the pieces that switch on and off (sheen, sparkles) and the real Mirage's blob shadow.
+export function finishMirage(rig, real) {
+  const { root, body } = rig;
+  root.traverse(o => { o.castShadow = false; });   // no sun shadow for anybody: the blob below is the real one's tell
+  if (!real) return;
+  const blob = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.05;
   blob.scale.set(1.05, 1.05, 1);

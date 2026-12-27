@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { part, label } from './models.js';
+import { part, label, freeLabels } from './models.js';
 import { heroInfo } from './classes.js';
 import { props, heldShield } from './characters.js';
 import { sfx } from './audio.js';
@@ -43,7 +43,7 @@ export function createAbility(game, id) {
     a.lure = a.turret = null;
     game.player.dash = null;
     shield?.removeFromParent();
-    if (prop) game.scene.remove(prop);
+    if (prop) { game.scene.remove(prop); freeLabels(prop); }
     for (const d of drops) game.scene.remove(d);
     drops.length = 0;
     prop = shield = null;

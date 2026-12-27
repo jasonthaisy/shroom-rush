@@ -37,8 +37,20 @@ export function createFx(scene) {
     }
   };
   const star = new THREE.OctahedronGeometry(0.5);
-  const texts = {};
-  const textTexture = (value, color) => texts[value + color] ||= (() => {
+  // damage numbers: up to 64 pictures are kept for reuse; past that, the oldest ones not on screen are freed
+  const texts = new Map(), MAX_TEXTS = 64;
+  function textFor(value, color) {
+    const key = value + color, known = texts.get(key) || { map: paintText(value, color), users: 0 };
+    texts.delete(key);   // put back at the end, so the map stays in order of last use
+    for (const [k, t] of texts) {
+      if (texts.size < MAX_TEXTS) break;
+      if (!t.users) { t.map.dispose(); texts.delete(k); }
+    }
+    texts.set(key, known);
+    known.users++;
+    return known;
+  }
+  function paintText(value, color) {
     const c = document.createElement('canvas');
     c.width = 128; c.height = 64;
     const x = c.getContext('2d');
@@ -51,7 +63,12 @@ export function createFx(scene) {
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
-  })();
+  }
+  function retire(it) {
+    scene.remove(it.mesh);
+    if (it.mesh.material?.isMeshBasicMaterial || it.mesh.isSprite) it.mesh.material.dispose();
+    if (it.text) it.text.users--;
+  }
 
   return {
     burst,
@@ -67,12 +84,14 @@ export function createFx(scene) {
     // floating damage number
     number(pos, value, strong) {
       if (items.length > 450) return;
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTexture(value, strong ? '#ffd83d' : '#ffffff'), transparent: true, depthTest: false }));
+      const text = textFor(value, strong ? '#ffd83d' : '#ffffff');
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: text.map, transparent: true, depthTest: false }));
       s.position.copy(pos);
       s.position.x += Math.random() - 0.5;
       s.position.y += 0.4;
       s.scale.set(1.1, 0.55, 1);
       add(s, 0.7, (it, dt) => { s.position.y += dt * 1.5; s.material.opacity = Math.min(1, it.life * 3); });
+      items.at(-1).text = text;
     },
     tracer(a, b, color) {
       const len = a.distanceTo(b);
@@ -126,11 +145,10 @@ export function createFx(scene) {
           items.push(it);
           continue;
         }
-        scene.remove(it.mesh);
-        if (it.mesh.material?.isMeshBasicMaterial || it.mesh.isSprite) it.mesh.material.dispose();
+        retire(it);
         it.done?.();
       }
     },
-    clear() { for (const it of items) scene.remove(it.mesh); items = []; for (const b of bits) b.list.length = b.m.count = 0; },
+    clear() { items.forEach(retire); items = []; for (const b of bits) b.list.length = b.m.count = 0; },
   };
 }

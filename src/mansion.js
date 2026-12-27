@@ -3,7 +3,7 @@
 // cell also has a floor height. The rooms sit side by side (never on top of each other),
 // so one flat grid still describes the whole building.
 import * as THREE from '../vendor/three.module.js';
-import { part, mat, label } from './models.js';
+import { part, mat, label, freeLabels } from './models.js';
 import { tex } from './textures.js';
 import { tagBlock, blockOf, cullBlocks, groupByBlock } from './optimize.js';
 import { bake, batchEntrances } from './scenery.js';
@@ -100,6 +100,9 @@ export function makeMaze({ cols, rows, entrances }, seed = 31) {
   }
   return { right, down, degree };
 }
+
+// ceiling pictures, painted once and kept for the next time the mansion is built
+let candy = null, tent = null;
 
 export function buildMansion(scene) {
   const size = N * N;
@@ -427,7 +430,7 @@ export function buildMansion(scene) {
   // camera is kept below them (see ceilingAt), so they never get in its way. The courtyard stays open to the sky.
   const ceilings = new THREE.Group();
   scene.add(ceilings);
-  const candy = (() => {
+  candy ||= (() => {
     const cv = document.createElement('canvas');
     cv.width = cv.height = 128;
     const x = cv.getContext('2d');
@@ -456,7 +459,7 @@ export function buildMansion(scene) {
   const shaftCeil = new THREE.MeshBasicMaterial({ map: tex('planks'), color: 0x7a5634 });
   ceiling(32, 38, 0, 40, SHAFT_CEIL, shaftCeil, 8);
   ceiling(38, 54, -4, 104, SHAFT_CEIL, shaftCeil, 8);
-  const tent = (() => {
+  tent ||= (() => {
     const cv = document.createElement('canvas');
     cv.width = cv.height = 128;
     const x = cv.getContext('2d');
@@ -884,6 +887,7 @@ export function buildMansion(scene) {
         g.sealed = false; any = true;
         if (g.clock) { g.mesh.remove(g.clock); g.clock = null; }
         g.mesh.remove(g.sign);
+        freeLabels(g.sign);
         g.sign = label(`${g.name} · ${g.cost}`);
         g.sign.position.y = 4.2;
         g.mesh.add(g.sign);
@@ -926,6 +930,7 @@ export function buildMansion(scene) {
         other.open = true;
         cells(other.x0, other.x1, other.z0, other.z1, (i, j, k) => { grid[k] = FLOOR; });
         scene.remove(other.mesh);
+        freeLabels(other.mesh);
       }
     },
     collide(p, r) {

@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import { hostRoom, joinRoom, roomCode } from './net.js';
 import { makeHero, createHeroAnimator } from './characters.js';
 import { heroInfo } from './classes.js';
-import { makeGun, label, part } from './models.js';
+import { makeGun, label, freeLabels, part } from './models.js';
 import { snowWallMesh } from './grumpy.js';
 import { lookMesh } from './funhouse.js';
 import { TYPES } from './monsters.js';
@@ -48,6 +48,7 @@ export function createCoop(game, hooks) {
     if (!m.model) return;
     m.model.anim.stop();
     game.scene.remove(m.model.hero.root);
+    freeLabels(m.model.tag);
     m.model = null;
   }
   function animateMates(dt) {
