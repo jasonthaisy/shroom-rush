@@ -16,6 +16,7 @@ import { createFx } from './fx.js';
 import { PRANKS, IMMUNE, createPrankLooks } from './pranks.js';
 import { makeSky } from './scenery.js';
 import { ITEMS, createItems } from './items.js';
+import { dropShape } from './effects.js';
 import { createUI, PERKS } from './ui.js';
 import { part, makeGun, makeMonster, label, freeLabels } from './models.js';
 import { FUNHOUSE_MODELS } from './funhouse-models.js';
@@ -78,7 +79,7 @@ addEventListener('resize', resize);
 resize();
 
 const ui = createUI();
-const fx = createFx(scene);
+const fx = createFx(scene, (x, z) => game.map.heightAt(x, z));
 const keys = {};
 const mouse = { fire: false, aim: false, clicked: false };
 // dev mode and test keys work only when the game is run on your own computer
@@ -271,20 +272,25 @@ game.hitMonster = (m, dmg, cap, quiet, gun, claimed, bullet) => {
 };
 
 const dropTags = {};   // one label picture per kind of drop, shared by all of them
-function drop(at, item) {
-  const types = Object.keys(POWERUPS);
-  const type = item || types[Math.random() * types.length | 0];
-  const mesh = new THREE.Group();
-  mesh.position.set(at.x, 1 + (at.y || 0), at.z);
-  if (item) {
-    // items are spinning gift boxes in a ring, so they read differently from power-up balls
-    part(mesh, 'box', ITEMS[item].color, 0.7, 0.7, 0.7, 0, 0, 0, { emissive: 0x444444 });
-    part(mesh, 'ring', 0xffffff, 1.3, 1.3, 1.3, 0, 0, 0, { emissive: 0x888888 }).rotation.x = Math.PI / 2;
-  } else part(mesh, 'ball', POWERUPS[type].color, 0.8, 0.8, 0.8, 0, 0, 0, { emissive: 0x444444 });
-  const tag = new THREE.Sprite(dropTags[type] ||= label(item ? ITEMS[item].name : POWERUPS[type].name).material);
+function dropMesh(type) {
+  const info = ITEMS[type] || POWERUPS[type], mesh = new THREE.Group();
+  dropShape(mesh, type, info.color, !!ITEMS[type]);
+  const tag = new THREE.Sprite(dropTags[type] ||= label(info.name).material);
   tag.scale.set(2.6, 0.5, 1);
   tag.position.y = 0.9;
   mesh.add(tag);
+  return mesh;
+}
+// spins, and blinks when it is about to go
+function animateDrop(mesh, life, dt) {
+  mesh.rotation.y += dt * 2;
+  mesh.visible = life > 5 || (life * 5 % 1) > 0.3;
+}
+function drop(at, item) {
+  const types = Object.keys(POWERUPS);
+  const type = item || types[Math.random() * types.length | 0];
+  const mesh = dropMesh(type);
+  mesh.position.set(at.x, 1 + (at.y || 0), at.z);
   scene.add(mesh);
   game.drops.push({ type, mesh, life: item ? 25 : 20, item: !!item });
 }
@@ -300,8 +306,7 @@ function applyPower(type) {
 function updateDrops(dt) {
   game.drops = game.drops.filter(d => {
     d.life -= dt;
-    d.mesh.rotation.y += dt * 2;
-    d.mesh.visible = d.life > 5 || (d.life * 5 % 1) > 0.3;
+    animateDrop(d.mesh, d.life, dt);
     const players = coop.host() ? coop.players() : [game.player];
     const close = x => !x.down && Math.hypot(d.mesh.position.x - x.pos.x, d.mesh.position.z - x.pos.z) < 1.3;
     let near = false;
@@ -763,7 +768,8 @@ const coop = createCoop(game, {
   revive,
   killReward(coins) { game.poofs++; earn(coins); sfx.coin(); },
   power: applyPower,
-  powerColor: type => ITEMS[type]?.color ?? POWERUPS[type].color,
+  dropMesh,
+  animateDrop,
   gotItem: kind => game.items.give(kind),
   itemFx: d => game.items.remote(d),
   toMenu() { setState('menu'); lobby(); },

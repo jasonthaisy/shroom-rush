@@ -1,22 +1,28 @@
 import * as THREE from '../vendor/three.module.js';
 import { mat } from './models.js';
+import { simpleBits, bitLook, flashMesh, tracerMesh, dropletMesh, cloudMesh, poofStar, discard } from './effects.js';
 
-const cube = new THREE.BoxGeometry(1, 1, 1);
-const ball = new THREE.IcosahedronGeometry(0.5, 1);
-const smallStar = new THREE.OctahedronGeometry(0.3);
+const CRUMBS = new Set([0x8a5a30, 0x6a4426, 0xc8c0a8, 0xd8c8a0, 0xc8b080, 0xe8dcc0, 0xbfe8ff]);   // earth, dust and foam: a burst with one of these has no stars
 
-export function createFx(scene) {
+// floorAt: the height of the floor at a spot, where bits bounce
+export function createFx(scene, floorAt) {
   let items = [];
-  const MAX = 700, bits = [cube, ball].map(g => { const m = new THREE.InstancedMesh(g, mat(0xffffff), MAX); m.frustumCulled = false; m.count = 0; m.setColorAt(0, new THREE.Color()); scene.add(m); return { m, list: [] }; });
+  const MAX = 700, bits = simpleBits.map(g => { const m = new THREE.InstancedMesh(g, mat(0xffffff), MAX); m.frustumCulled = false; m.count = 0; m.setColorAt(0, new THREE.Color()); scene.add(m); return { m, list: [] }; });
   const d = new THREE.Object3D(), tint = new THREE.Color();
+  let painted = false;
+  // the sculpted shapes arrive after this is made, so put them on at the start of a game
+  function dress() {
+    bits.forEach(({ m }, k) => Object.assign(m, bitLook(k)));
+    painted = !!bitLook(0);
+  }
   function moveBits(dt) {
     for (const { m, list } of bits) {
       let n = 0;
       for (const p of list) {
         if ((p.life -= dt) <= 0) continue;
-        p.vy -= 12 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += dt * 8;
-        if (p.y < 0.05) { p.y = 0.05; p.vy *= -0.4; p.vx *= 0.8; p.vz *= 0.8; }
-        d.position.set(p.x, p.y, p.z); d.rotation.x = p.r; d.scale.setScalar(p.s * Math.min(1, p.life * 3)); d.updateMatrix();
+        p.vy -= (p.g || 12) * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += dt * 8;
+        if (p.y < p.low) { p.y = p.low; p.vy *= -0.4; p.vx *= 0.8; p.vz *= 0.8; }
+        d.position.set(p.x, p.y, p.z); d.rotation.x = p.r; d.scale.setScalar(p.s * Math.min(1, p.life * (p.g ? 12 : 3))); d.updateMatrix();
         m.setMatrixAt(n, d.matrix); m.setColorAt(n, tint.setHex(p.c)); list[n++] = p;
       }
       list.length = m.count = n;
@@ -29,14 +35,15 @@ export function createFx(scene) {
     return mesh;
   };
   const burst = (pos, colors, count, speed = 5, size = 0.18) => {
+    const round = painted && colors.some(c => CRUMBS.has(c));
+    const floor = floorAt(pos.x, pos.z), low = floor > pos.y ? -Infinity : floor + 0.05;   // inside a wall there is no floor to land on
     for (let k = 0; k < count; k++) {
-      const { list } = bits[k % 2 ? 0 : 1];
+      const { list } = bits[k % 2 && !(round && bits[1].list.length < MAX) ? 0 : 1];
       if (list.length >= MAX) return;
       const f = speed * 1.6;
-      list.push({ x: pos.x, y: pos.y, z: pos.z, vx: (Math.random() - 0.5) * f, vy: Math.random() * 0.8 * f, vz: (Math.random() - 0.5) * f, r: 0, s: size * (0.6 + Math.random() * 0.8), life: 0.5 + Math.random() * 0.5, c: colors[k % colors.length] });
+      list.push({ low, x: pos.x, y: pos.y, z: pos.z, vx: (Math.random() - 0.5) * f, vy: Math.random() * 0.8 * f, vz: (Math.random() - 0.5) * f, r: 0, s: size * (0.6 + Math.random() * 0.8), life: 0.5 + Math.random() * 0.5, c: colors[k % colors.length] });
     }
   };
-  const star = new THREE.OctahedronGeometry(0.5);
   // damage numbers: up to 64 pictures are kept for reuse; past that, the oldest ones not on screen are freed
   const texts = new Map(), MAX_TEXTS = 64;
   function textFor(value, color) {
@@ -66,7 +73,7 @@ export function createFx(scene) {
   }
   function retire(it) {
     scene.remove(it.mesh);
-    if (it.mesh.material?.isMeshBasicMaterial || it.mesh.isSprite) it.mesh.material.dispose();
+    discard(it.mesh.material);
     if (it.text) it.text.users--;
   }
 
@@ -75,7 +82,7 @@ export function createFx(scene) {
     // animate an existing object for a while, then remove it
     play(object, life, update, done) { add(object, life, update); items.at(-1).done = done; },
     flash(pos, color) {
-      const m = new THREE.Mesh(star, mat(color, { emissive: color }));
+      const m = flashMesh(color);
       m.position.copy(pos);
       m.scale.setScalar(0.25 + Math.random() * 0.15);
       m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
@@ -96,9 +103,9 @@ export function createFx(scene) {
     tracer(a, b, color) {
       const len = a.distanceTo(b);
       if (len < 0.5) return;
-      const m = new THREE.Mesh(cube, mat(color, { emissive: color }));
+      const m = tracerMesh(color);
       m.position.copy(a).lerp(b, 0.5);
-      m.scale.set(0.05, 0.05, len);
+      m.scale.z = len;
       m.lookAt(b);
       add(m, 0.06, () => {});
     },
@@ -110,26 +117,30 @@ export function createFx(scene) {
       const count = items.length > 400 ? 2 : 6;
       for (let k = 0; k < count; k++) {
         const bubble = k % 3 === 0, color = [0xffffff, 0xbfe8ff, 0xdff6ff][k % 3];
-        const m = new THREE.Mesh(ball, bubble ? mat(0xcdefff, { transparent: true, opacity: 0.55 }) : mat(color, { emissive: color }));
         const speed = 20 + Math.random() * 12, size = (bubble ? 0.17 : 0.09) * (0.7 + Math.random() * 0.6);
-        m.position.copy(a).addScaledVector(dir, Math.random() * 0.8);
-        m.scale.setScalar(size);
+        const at = a.clone().addScaledVector(dir, Math.random() * 0.8);
         const v = dir.clone().multiplyScalar(speed);
         v.x += (Math.random() - 0.5) * 2; v.y += (Math.random() - 0.5) * 2; v.z += (Math.random() - 0.5) * 2;
-        add(m, Math.max(0.05, len / speed), (it, dt) => { v.y -= 3 * dt; m.position.addScaledVector(v, dt); m.scale.setScalar(size * Math.min(1, it.life * 12)); });
+        const life = Math.max(0.05, len / speed);
+        // the sculpted droplets fly with the other bits (g: they fall slower, and through the floor), so a stream costs no draw calls of its own
+        if (painted && bits[1].list.length < MAX) { bits[1].list.push({ low: -Infinity, x: at.x, y: at.y, z: at.z, vx: v.x, vy: v.y, vz: v.z, r: 0, s: size, life, c: bubble ? 0xcdefff : color, g: 3 }); continue; }
+        const m = dropletMesh(color, bubble);
+        m.position.copy(at);
+        m.scale.setScalar(size);
+        add(m, life, (it, dt) => { v.y -= 3 * dt; m.position.addScaledVector(v, dt); m.scale.setScalar(size * Math.min(1, it.life * 12)); });
       }
     },
     // squash, then a puff of spores and a little star floating up
     poof(pos, color, big) {
       burst(pos, [color, 0xffffff, 0xffe070, 0xff9ac0], big ? 70 : 18, big ? 9 : 5, big ? 0.4 : 0.18);
-      const cloud = new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }));
+      const cloud = cloudMesh();
       cloud.position.copy(pos);
       add(cloud, 0.4, it => {
         const t = 1 - it.life / it.max;
         cloud.scale.setScalar((big ? 6 : 1.6) * (0.4 + t));
         cloud.material.opacity = 0.7 * (1 - t);
       });
-      const star = new THREE.Mesh(smallStar, mat(0xffe040, { emissive: 0x886600 }));
+      const star = poofStar();
       star.position.copy(pos);
       add(star, 0.9, (it, dt) => { star.position.y += dt * 2.2; star.rotation.y += dt * 9; star.scale.setScalar(Math.min(1, it.life * 2)); });
     },
@@ -149,6 +160,6 @@ export function createFx(scene) {
         it.done?.();
       }
     },
-    clear() { items.forEach(retire); items = []; for (const b of bits) b.list.length = b.m.count = 0; },
+    clear() { items.forEach(retire); items = []; for (const b of bits) b.list.length = b.m.count = 0; dress(); },
   };
 }

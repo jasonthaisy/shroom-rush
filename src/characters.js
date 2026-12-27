@@ -5,7 +5,7 @@ import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { makeGun, part } from './models.js';
 import { clone } from '../vendor/utils/SkeletonUtils.js';
 import { HEROES, heroInfo } from './classes.js';
-import { finish, heroPaint } from './sculpted.js';
+import { finish, heroPaint, addGlow } from './sculpted.js';
 
 const SCALE = 2.4;            // model units to game units
 const cache = {};
@@ -74,7 +74,7 @@ export async function loadCharacters() {
     bone('arm-right').add(hand);
     if (h.id === 'rogue' && !painted) westernWear(bone);
     cache[h.id] = {
-      scene, hand, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])),
+      scene, hand, painted, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])),
       armL: bone('arm-left'), armR: bone('arm-right'), head: bone('head'),
     };
   }));
@@ -101,6 +101,28 @@ export function makeHero(id, copy) {
   model.hand.scale.setScalar(1.3 / SCALE / size);
   model.armL.getObjectByName('held')?.removeFromParent();
   return { id: heroInfo(id).id, root, body, hand: model.hand, model };
+}
+
+// Quickfinger's double for the Shadow Dash: herself as a violet shadow, waving at the monsters. There is only ever one, used again
+// for every dash. Without her sculpted file there is none, and abilities.js draws the simple shape.
+let decoy = null;
+export function makeDecoy() {
+  if (!cache.rogue.painted) return null;
+  if (!decoy) {
+    const hero = makeHero('rogue', true), anim = createHeroAnimator(hero);
+    const ghost = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.8 });
+    ghost.onBeforeCompile = s => {
+      addGlow(s);
+      s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.13, 0.75) * (0.3 + dot(diffuseColor.rgb, vec3(0.5))), 0.85);`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.35;');
+    };
+    ghost.customProgramCacheKey = () => 'ghost';
+    hero.root.traverse(o => { if (o.isMesh) { o.material = ghost; o.castShadow = false; } });
+    decoy = { root: hero.root, wave(dt) { anim.cheer(); anim.update(dt, { speed: 0, forward: 0, side: 0, pitch: 0, air: 0, vy: 0, reload: 0 }); hero.body.position.y = 0; } };
+  }
+  decoy.wave(0.3);
+  return decoy;
 }
 
 // ---------- animation ----------

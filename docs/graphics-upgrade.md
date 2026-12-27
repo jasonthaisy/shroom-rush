@@ -206,7 +206,7 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 | 11 | Mansion monsters A | cottonsheep, clockmouse, clownsnuffle, matryoshka ×3, flutterbook (+ grumpy) | done |
 | 12 | Mansion monsters B | gumball, piejester, jackbox, tintock (+ grumpy); their throwables (`lookMesh`, `funhouse.js` 50-75) | done |
 | 13 | Mansion bosses | ticktock, mirage and its clone (+ grumpy) | done |
-| 14 | Items and effects | drops and powerups (`main.js` ~275), `items.js`, `abilities.js`, `pranks.js`, `fx.js`, rockets | not started |
+| 14 | Items and effects | drops and powerups (`main.js` ~275), `items.js`, `abilities.js`, `pranks.js`, `fx.js`, rockets | done |
 | 15 | Final sweep | anything still old-looking, consistency, both maps, full gate, file sizes, README credits | not started |
 | 16 | Guide for future sessions | `CLAUDE.md`, `docs/blender-guide.md`, starter scripts, trial by a fresh agent; see "Batch 16 plan" | not started |
 
@@ -345,6 +345,13 @@ Kept from the original: chime rings hurt up to 0.5 outside their middle line but
 For later: `chimeRing()` in `hazards.js` is one shared ring of constant width for any radius (set `scale`). `face()` can draw on a plate held in front of a dial. Helpers: `facing`, `shape`, `star`, `heart`, `curl`.
 Traps: slanted light painted into a round grid turns blotchy, lay strips on it; a patch with one ring of points sinks into a curved body, use two; three.js uses `Math.random` for ids, so seeded comparisons must filter that.
 
+**Batch 14, done.** `tools/blender/items.py` -> `assets/props/items.glb` (207 KB, twice its target, accepted: 34 pieces), built by `src/effects.js`. Drops, items, all five abilities, pranks, bullets, flashes, flying bits, on both maps. The bench page `items` shows and measures them (`do=cost,use,drops,items,abilities,pranks,fx,floors`).
+Many effects at once (20 drops, all bits, 30 poofs, 10 shots, 5 rockets, one ability; subagent): town 1.6 -> 1.3 ms, 692 -> 371 draw calls, 229k -> 206k triangles; mansion 1.8-1.9 -> 1.3 ms, about 850 -> 409 draw calls, 182k -> 131k. Single pieces that got dearer: gift boxes 172-194 triangles (over the 150 aimed for), turret 140 -> 511, decoy 2,588 -> 3,359, tracer 12 -> 15; accepted.
+Damage of Rain of Arrows and the turret differed in a single seeded run. Over 250 seeds per side it is the same (837 +- 4 against 843 +- 4, 669 +- 8 against 674 +- 8): three.js draws from `Math.random` for its ids, so single seeded runs of two versions cannot be compared.
+Changed beyond looks: co-op guests now see the real drops with label, spin and blinking (they saw plain coloured blobs), for which the host sends one more number per drop; frost nova, arrow rain, decoy, turret and flying bits are drawn on the floor they happen on (in raised or sunken mansion rooms they were hidden or misplaced), what they hit is unchanged; the muzzle flash sits at the end of the barrel, shots start where they did.
+Still code-built: labels. Teammates still do not see bombs in flight, decoys, turrets or arrow rain, as in the original. Batch 15: the Rubber Band Fizz band in `monsters.js` is still a stretched box.
+Traps: `createFx` runs before the prop files load, so sculpted bits are put on in `fx.clear()`; end an effect with `discard(material)` from `effects.js`, never by disposing a whole object.
+
 ## For Jason's play test
 
 (choices made on his behalf, compromises, anything left in the old look, and spots worth a close look)
@@ -363,6 +370,7 @@ Traps: slanted light painted into a round grid turns blotchy, lay strips on it; 
 - Batch 11: Clockmouse has a small clock on its tummy (it was two loose hands), whiskers and a curly tail. Clownsnuffle has clown make-up, a striped hat and a pleated ruff; its honk cone is round with bright rings and denser: clear enough, and not too much? The dolls wear a headscarf with brown hair and painted flowers, and are about 8% narrower. Flutterbook's loose pages reach 0.51 behind it (they reached 0.15) with an unchanged hit area, so shots at the page tips from the side can miss. The sheep has a candy-floss tuft and drooping ears.
 - Batch 12: Gumball's sweet chute is on its back (under the mouth it read as a second mouth). Piejester has blue diamonds, coloured sleeves and floppy horns. Jackbox has gold stars, a pink lid lining and a friendlier clown head. Tintock has brown hair, epaulettes and a feather plume, and still no visible gun, as before. Homing paper planes now look red and yellow for solo players and hosts too (only co-op guests saw a colour before): easy enough to spot on the red carpet? The flying bird has a chick's face.
 - Batch 13: Lord Ticktock wears a gold crown (it was loose floating spikes), has a gold button nose, a night-sky pendulum window, white gloves and a cuckoo house with a heart on its door. Mirage has spiral scrolls, pink gems, slightly larger eyes and a heart on her wooden back. Her glare is a little whiter: clear enough, or too much? Clock hands and chime rings have a dark plum edge: easy to read on the carpet, whose border is gold too? As in the original, a chime ring hurts slightly outside its drawn edge (0.2): say if the drawing should be widened to match.
+- Batch 14: power-ups are a gold coin, a smiling star and an acorn; items are gift boxes with a hint of their content on top. The Spark Coil's shot is a jagged bolt (it was a straight line): wanted? Bigger star-shaped flashes at the barrel: too much on fast guns? The Shadow Dash decoy is a violet, see-through Quickfinger. The picnic blanket has fewer, larger checks; its size is unchanged. In the mansion's raised and sunken rooms you now see ability effects that were hidden under the floor before. Co-op guests see real drops with labels.
 
 ## Original cost of every monster
 

@@ -54,7 +54,9 @@ const eyes = (p, y, z, gap, size = 0.1) => {
 export function makeGun(id) {
   const g = new THREE.Group();
   if (hasProps('gun_' + id)) {
-    prop(g, 'gun_' + id, 0, 0, 0);
+    const { geometry } = prop(g, 'gun_' + id, 0, 0, 0);
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    g.userData.tip = geometry.boundingBox.max.z;   // the end of the barrel
     if (hasProps(`gun_${id}_key_trim`)) g.userData.key = prop(g, `gun_${id}_key_trim`, 0, 0.05, -0.1);   // the popper's wind-up key
     return g;
   }

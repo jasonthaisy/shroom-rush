@@ -1,6 +1,6 @@
 // Held items: rare monster drops you carry (one at a time) and use with F.
 import * as THREE from '../vendor/three.module.js';
-import { part } from './models.js';
+import { blastDome, stickyBomb, squeakyToy, picnicBlanket } from './effects.js';
 import { heroInfo } from './classes.js';
 import { sfx } from './audio.js';
 
@@ -11,20 +11,6 @@ export const ITEMS = {
   feather: { name: 'Wake-up Feather', icon: '🪶', color: 0xfff4c0, weight: 5 },
 };
 const FUSE = 1.6, TOY_TIME = 7, BLANKET_TIME = 12, BLANKET_R = 3.5, SUB = 0.02;
-const shellGeo = new THREE.SphereGeometry(1, 16, 10);
-const blinkOn = new THREE.MeshBasicMaterial({ color: 0xff2020 }), blinkOff = new THREE.MeshBasicMaterial({ color: 0x601010 });
-let checks = null;
-const checkTexture = () => {
-  if (checks) return checks;
-  const c = document.createElement('canvas');
-  c.width = c.height = 8;
-  const x = c.getContext('2d');
-  for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { x.fillStyle = (i + j) % 2 ? '#f4f0e8' : '#d83a3a'; x.fillRect(i, j, 1, 1); }
-  checks = new THREE.CanvasTexture(c);
-  checks.magFilter = THREE.NearestFilter;
-  checks.colorSpace = THREE.SRGBColorSpace;
-  return checks;
-};
 
 export function createItems(game) {
   const it = { held: null, lure: null };
@@ -32,7 +18,7 @@ export function createItems(game) {
 
   const remove = o => { o.mesh.removeFromParent(); o.mat?.dispose(); };
   const shell = (pos, radius, color) => {
-    const s = new THREE.Mesh(shellGeo, new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    const s = blastDome(color);
     s.position.copy(pos);
     game.fx.play(s, 0.45, f => {
       const t = 1 - f.life / f.max;
@@ -45,30 +31,11 @@ export function createItems(game) {
     game.fx.burst(pos.clone(), [0x9ad040, 0xff6040, 0xffe070], 36, 7, 0.28);
     sfx.boom();
   };
-  const toyMesh = () => {
-    const g = new THREE.Group();
-    part(g, 'round', 0xffa0c8, 0.6, 0.5, 0.7, 0, 0, 0);
-    part(g, 'round', 0xffa0c8, 0.4, 0.4, 0.4, 0, 0.38, 0.18);
-    part(g, 'box', 0xff9020, 0.22, 0.09, 0.2, 0, 0.34, 0.42);
-    part(g, 'ball', 0x1a1410, 0.07, 0.07, 0.07, -0.1, 0.46, 0.36);
-    part(g, 'ball', 0x1a1410, 0.07, 0.07, 0.07, 0.1, 0.46, 0.36);
-    g.scale.setScalar(1.4);
-    return g;
-  };
   const blanketAt = (x, z, life, yaw = 0) => {
     const y = game.map.heightAt(x, z) + 0.03;
-    const g = new THREE.Group();
+    const { mesh: g, basket, material } = picnicBlanket();
     g.position.set(x, y, z);
     g.rotation.y = yaw;
-    const material = new THREE.MeshLambertMaterial({ map: checkTexture(), transparent: true });
-    const cloth = new THREE.Mesh(new THREE.BoxGeometry(7, 0.04, 7), material);
-    cloth.receiveShadow = true;
-    g.add(cloth);
-    const basket = new THREE.Group();
-    basket.position.set(1.4, 0.2, -1.2);
-    part(basket, 'box', 0x9a6a30, 0.8, 0.4, 0.55);
-    part(basket, 'ring', 0x7a4a20, 0.6, 0.6, 0.6, 0, 0.3, 0).rotation.x = Math.PI / 2;
-    g.add(basket);
     game.scene.add(g);
     blankets.push({ mesh: g, mat: material, basket, x, z, y, life, heal: 0 });
   };
@@ -95,19 +62,15 @@ export function createItems(game) {
   const throwIt = (kind) => {
     const p = game.player;
     const o = {
-      kind, t: 0, fuse: FUSE, state: 'fly', target: null, off: new THREE.Vector3(), life: TOY_TIME, sq: 0, floor: 0, blink: 0, on: false,
+      kind, t: 0, fuse: FUSE, state: 'fly', target: null, off: new THREE.Vector3(), life: TOY_TIME, sq: 0, floor: 0, wait: 0, on: false,
       pos: new THREE.Vector3(p.pos.x, p.pos.y + 1.6, p.pos.z),
       vel: p.lookDir().multiplyScalar(15).add(new THREE.Vector3(0, 4, 0)),
     };
     if (kind === 'sticky') {
-      o.mesh = new THREE.Group();
-      part(o.mesh, 'ball', 0x9ad040, 0.45, 0.45, 0.45);
-      o.light = part(o.mesh, 'ball', 0xff2020, 0.18, 0.18, 0.18, 0, 0.22, 0);
-      o.light.material = blinkOff;
-      o.light.castShadow = false;
+      Object.assign(o, stickyBomb());
       bombs.push(o);
     } else {
-      o.mesh = toyMesh();
+      o.mesh = squeakyToy();
       toys.push(o);
     }
     o.mesh.position.copy(o.pos);
@@ -141,7 +104,7 @@ export function createItems(game) {
     if (d.kind === 'boom') boomFx(pos);
     else if (d.kind === 'blanket') blanketAt(d.x, d.z, d.life);
     else if (d.kind === 'toy') {
-      const mesh = toyMesh();
+      const mesh = squeakyToy();
       mesh.position.copy(pos);
       game.scene.add(mesh);
       toys.push({ kind: 'squeak', remote: true, state: 'down', mesh, pos, floor: d.y, life: d.life, sq: 0, t: 0 });
@@ -196,11 +159,11 @@ export function createItems(game) {
         else b.target = null;
       }
       b.mesh.position.copy(b.pos);
-      b.blink -= dt;
-      if (b.blink <= 0) {
+      b.wait -= dt;
+      if (b.wait <= 0) {
         b.on = !b.on;
-        b.blink = 0.05 + 0.2 * Math.max(0, b.fuse) / FUSE;
-        b.light.material = b.on ? blinkOn : blinkOff;
+        b.wait = 0.05 + 0.2 * Math.max(0, b.fuse) / FUSE;
+        b.blink(b.on);
         if (b.on) sfx.beep();
       }
       if (b.fuse <= 0) explode(b);
