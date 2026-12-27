@@ -846,3 +846,5 @@ renderer.setAnimationLoop(now => {
   render(dt);
 });
 if (debug) window.game = game;
+window.booted = true;   // see the load-failure screen in index.html
+$('loadfail').classList.add('hidden');

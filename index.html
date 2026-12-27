@@ -84,6 +84,29 @@
   <button id="devstart">Start</button><button id="devclose">Close</button>
 </div>
 
+<div id="loadfail" class="screen hidden"><h2></h2><p></p><button onclick="location.reload()">Reload</button></div>
+<script>
+// Shown when the game can't start, or is very slow to. main.js sets window.booted once it is up and hides this.
+(() => {
+  const show = (title, text) => {
+    if (window.booted) return;
+    const box = document.getElementById('loadfail');
+    box.querySelector('h2').textContent = title;
+    box.querySelector('p').textContent = text;
+    box.classList.remove('hidden');
+  };
+  let failed = false;
+  const fail = why => {
+    failed = true;
+    if (/webgl/i.test(why?.message || '')) show('No 3D graphics', 'Your browser could not start 3D graphics. Turn on hardware acceleration in its settings, then reload.');
+    else show('Shroom Rush could not load', 'Part of the game did not arrive. Check your connection, then reload.');
+  };
+  // capture: a script that fails to download reports only to its own tag
+  addEventListener('error', e => { if (e.error || e.target.tagName === 'SCRIPT') fail(e.error); }, true);
+  addEventListener('unhandledrejection', e => fail(e.reason));
+  setTimeout(() => { if (!failed) show('Still loading…', 'This is taking longer than usual. Keep waiting, or reload to try again.'); }, 20000);
+})();
+</script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

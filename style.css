@@ -66,6 +66,7 @@ button:hover{background:#84734f}
 #netnote{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin:0 0 2px;font-size:18px;color:#8ff0ff;white-space:nowrap;pointer-events:none}
 h1{font-size:52px}
 #sound{z-index:4;background:#14130cf2}
+#loadfail{z-index:6;background:#14130c}
 #sound label{display:flex;align-items:center;gap:12px;font-size:18px;width:min(460px,90vw)}
 #sound label input{flex:1;accent-color:#ffd83d;margin-left:auto;max-width:230px}
 #sound output{width:4ch;text-align:right}
