@@ -1,13 +1,14 @@
 // Scenery sculpted in Blender (assets/props/*.glb, made by the scripts of the same name in tools/blender).
 // town: houses, trees, gates, shops, giant mushrooms. square: fountain, mill, walls, torches, banners, hay, burrows.
+// areas: headstones, lanterns, crystals, rails and cart, pumpkins, scarecrows, pond, snowmen.
 // If a file is missing, hasProps() is false for its pieces and their builders draw the simple version instead.
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { finish, addGlow } from './sculpted.js';
-import { blockOf, tagBlock } from './optimize.js';
+import { BLOCK, blockOf, tagBlock } from './optimize.js';
 
-const FILES = ['town', 'square'];
+const FILES = ['town', 'square', 'areas'];
 const sources = new Map();   // piece -> the shape as it came from Blender
 const shapes = new Map();    // piece + colour -> the shape as the game draws it, shared by every copy
 
@@ -69,5 +70,9 @@ export function bakeProps(group) {
     mesh.castShadow = casts === '1';
     mesh.receiveShadow = true;
     group.add(tagBlock(mesh, block));
+    // where the pieces really stand is often much less than the whole block, so they can be hidden sooner
+    mesh.geometry.computeBoundingSphere();
+    const { center, radius } = mesh.geometry.boundingSphere;
+    if (radius < BLOCK * 0.71) mesh.userData.block = { x: center.x, z: center.z, r: radius };
   }
 }

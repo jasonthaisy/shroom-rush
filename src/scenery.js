@@ -76,10 +76,14 @@ export function fountain(g, x, y, z) {
     return;
   }
   for (const piece of ['fountain', 'fountain_trim']) prop(g, piece, x, y, z);
-  // the water texture lies flat on the pools and runs down the spouts
-  const water = prop(g, 'fountain_water', x, y, z), shape = water.geometry = water.geometry.clone();
+  runWater(prop(g, 'fountain_water', x, y, z), 0.25);
+}
+
+// Lay the scrolling water texture over a piece painted for it: flat on the pools, running down the spouts.
+export function runWater(water, scale) {
+  const shape = water.geometry = water.geometry.clone();
   const { position: p, normal: n } = shape.attributes, uv = [];
-  for (let i = 0; i < p.count; i++) uv.push(...n.getY(i) > 0.95 ? [p.getX(i) * 0.25, p.getZ(i) * 0.25] : [Math.atan2(p.getX(i), p.getZ(i)) * 1.5, p.getY(i) * 0.12]);
+  for (let i = 0; i < p.count; i++) uv.push(...n.getY(i) > 0.95 ? [p.getX(i) * scale, p.getZ(i) * scale] : [Math.atan2(p.getX(i), p.getZ(i)) * 1.5, p.getY(i) * 0.12]);
   shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   water.material = mat(0xffffff, { tex: 'water', emissive: 0x1c4258 });
 }
@@ -244,10 +248,16 @@ export function decorate(scene, props, { grid, colors, blades }) {
   flicker(0);
 
   // mine cart track and a cart of ore
-  for (let x = -74; x <= -24; x += 1.2) part(props, 'box', 0x5a3e24, 0.4, 0.06, 1.7, x, 0.03, -6, { tex: 'planks' });
-  for (const z of [-6.55, -5.45]) part(props, 'box', 0x8a8e96, 51, 0.08, 0.12, -49, 0.1, z);
-  part(props, 'box', 0x6a4a2a, 1.6, 0.8, 1.2, -73.5, 0.7, -6, { tex: 'planks' });
-  for (let k = 0; k < 5; k++) part(props, 'ball', k % 2 ? 0x70e0f0 : 0xc080f0, 0.5, 0.5, 0.5, -74 + k * 0.25, 1.15, -6 + (k % 3 - 1) * 0.3);
+  if (hasProps('rail_trim')) {
+    for (let k = 0, x = -74; x <= -24; x += 1.2, k++) prop(props, 'sleeper_trim', x, 0, -6).rotation.y = (k * 7 % 5 - 2) * 0.03;
+    for (const z of [-6.55, -5.45]) prop(props, 'rail_trim', -49, 0, z).scale.x = 51;
+    for (const piece of ['cart', 'cart_trim', 'cart_ore']) prop(props, piece, -73.5, 0, -6);
+  } else {
+    for (let x = -74; x <= -24; x += 1.2) part(props, 'box', 0x5a3e24, 0.4, 0.06, 1.7, x, 0.03, -6, { tex: 'planks' });
+    for (const z of [-6.55, -5.45]) part(props, 'box', 0x8a8e96, 51, 0.08, 0.12, -49, 0.1, z);
+    part(props, 'box', 0x6a4a2a, 1.6, 0.8, 1.2, -73.5, 0.7, -6, { tex: 'planks' });
+    for (let k = 0; k < 5; k++) part(props, 'ball', k % 2 ? 0x70e0f0 : 0xc080f0, 0.5, 0.5, 0.5, -74 + k * 0.25, 1.15, -6 + (k % 3 - 1) * 0.3);
+  }
 
   // banners on the square walls
   for (const [x, z, turn] of [[-11, -17.9, 0], [11, -17.9, 0], [-11, 17.9, 0], [11, 17.9, 0], [17.9, -11, 1], [17.9, 11, 1], [-17.9, -11, 1], [-17.9, 11, 1]]) {

@@ -193,7 +193,7 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 | # | Batch | Contents (code) | State |
 |---|---|---|---|
 | 1 | Town square and roads | fountain, Old Mill and turning blades, stone walls and battlements, torches and flames, banners, hay bales (`map.js` 160-190, `decorate()` in `scenery.js`), monster entrances: burrow / broken fence with 4 boards (`map.js` ~340, `batchEntrances`) | done |
-| 2a | Town areas: graveyard, mine, pumpkins, pond | graveyard and lanterns, crystal mine, rails and cart, pumpkins and scarecrows, frosty pond and snowmen (`map.js`, `decorate()` in `scenery.js`) | not started |
+| 2a | Town areas: graveyard, mine, pumpkins, pond | graveyard and lanterns, crystal mine, rails and cart, pumpkins and scarecrows, frosty pond and snowmen (`map.js`, `decorate()` in `scenery.js`) | done |
 | 2b | Wheatfield and creek | `wheatfield.js` (windmill, sacks, bales, coop and hens, fence, swaying wheat); `creek.js` (water, bridges, rocks, frogs, reeds, small toadstools, lily pads) | not started |
 | 3 | Moonlit Hollow | `hollow.js`: moon well, caverns, orchard trees, forge, mineshaft, night market | not started |
 | 4 | Ground, sky, small scatter | `textures.js` (the pixel-noise look, used by both maps), ground tiles, water, clouds, mountains, flowers, pebbles, shards | not started |
@@ -218,6 +218,12 @@ Town room is shared out as: batch 1 4k / 5k, batch 2 5k / 6k, batch 3 3k / 4k, b
 Frame times, M5 in normal use (noisy, load about 10), median of 3 rounds at 5 spots: old 5.8 / 4.4 / 4.5 / 4.5 / 5.5 ms, new 5.3 / 4.1 / 4.1 / 4.6 / 5.3 ms. Repeat on a quiet machine in batch 15.
 For later: `fountain(g, x, y, z)` in `scenery.js` is ready for the mansion courtyard (batch 9). `batchEntrances(scene, spawns, g)` also bakes `g` and splits boards per block; the mansion still calls it without `g`. Grass tufts poke up inside open burrows: batch 4 should hide those without changing the random calls.
 
+**Batch 2a, done.** `tools/blender/areas.py` -> `assets/props/areas.glb` (184 KB). Town average now 182 + 49 draw calls, 111.8k colour and 157.3k colour + shadow triangles; no view over 4%. Mansion unchanged.
+For later: batch 3 can reuse `crystals` (colour), `sleeper_trim`, `rail_trim` (1 unit long, set `scale.x`), `cart` + `cart_trim` + `cart_ore` (rails 1.1 apart, the Hollow's are 1.0), `lantern` + `lantern_trim`. `runWater(mesh, scale)` in `scenery.js` puts the scrolling water on any painted piece. `Part.move()` in `kit.py` turns or shifts what was just added.
+Baked scenery is now hidden in the fog by its real extent, not by its whole 40-unit block (`bakeProps`, `cullBlocks`). The square's trim is baked on its own (`map.js`).
+Trap: a piece far from a block's other pieces enlarges the merged mesh, so heavy neighbours are drawn in more views. If one view jumps in cost, look there first.
+Batch 4: old pebbles, flowers and shards now stand out, and some pebbles poke through the pond.
+
 Mansion batches 9 and 10 have to earn their own room by replacing costly old shapes.
 
 ## For Jason's play test
@@ -225,6 +231,7 @@ Mansion batches 9 and 10 have to earn their own room by replacing costly old sha
 (choices made on his behalf, compromises, anything left in the old look, and spots worth a close look)
 
 - Batch 1: hay bales are now round straw rolls lying on their side (they were upright drums); same place, size and collision. The fountain gained a small dish and four falling streams. The mill has doors and lit windows, for looks only.
+- Batch 2a: some headstones and pumpkins have small happy sleeping faces, which is new. Snowmen now look at the pond (they all faced one way) and have scarves and twig arms. The ore cart has wheels. One smiling pumpkin sits inside the Longreach gun stand at (42, -42); that overlap was in the original too.
 
 ## Original cost of every monster
 

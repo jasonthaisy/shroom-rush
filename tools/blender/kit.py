@@ -72,6 +72,14 @@ class Part:
             mid = sum((self.v[i] for i in f), Vector()) / len(f)
             self.f.append(tuple(f) if (b - a).cross(c - a).dot(mid - Vector(away)) >= 0 else tuple(reversed(f)))
 
+    def move(self, start, turn, shift=(0, 0, 0)):
+        """Turn, then shift, everything added since vertex `start`."""
+        for i in range(start, len(self.v)):
+            self.v[i] = turn @ self.v[i] + Vector(shift)
+            if i in self.n:
+                self.n[i] = turn @ self.n[i]
+        return self
+
     # ---- hard-edged shapes ----
     def poly(self, points, out, paint, glow=0.0, tint=None, round_=None):
         """A flat face looking towards `out`. paint(point) -> colour."""

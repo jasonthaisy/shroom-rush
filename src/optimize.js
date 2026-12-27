@@ -96,8 +96,10 @@ export function tagBlock(object, key) {
 }
 // hide whole blocks that are lost in the fog
 export function cullBlocks(blocks, focus, range) {
-  const reach = range + BLOCK * 0.71;
-  for (const o of blocks) o.visible = Math.hypot(o.userData.block.x - focus.x, o.userData.block.z - focus.z) < reach;
+  for (const o of blocks) {
+    const { x, z, r = BLOCK * 0.71 } = o.userData.block;
+    o.visible = Math.hypot(x - focus.x, z - focus.z) < range + r;
+  }
 }
 export function groupByBlock(list, position) {
   const out = new Map();

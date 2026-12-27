@@ -2,7 +2,7 @@ import * as THREE from '../vendor/three.module.js';
 import { part, mat, label, freeLabels } from './models.js';
 import { tex } from './textures.js';
 import { blockOf, tagBlock, groupByBlock, cullBlocks } from './optimize.js';
-import { decorate, house, fountain, wallCell, batchEntrances } from './scenery.js';
+import { bake, decorate, house, fountain, runWater, wallCell, batchEntrances } from './scenery.js';
 import { hasProps, prop, propShape, propPaint, mushroom } from './props.js';
 import { HOLLOW_AREAS, HOLLOW_PATHS, HOLLOW_ROCK, HOLLOW_NAMES, HOLLOW_GATE, HOLLOW_GATES, HOLLOW_SPAWNS, HOLLOW_STATIONS, buildHollow, makeCover } from './hollow.js';
 import { CREEK_AREAS, CREEK_PARTS, CREEK_NAMES, CREEK_GATES, CREEK_SPAWNS, buildCreek } from './creek.js';
@@ -161,14 +161,16 @@ export function buildMap(scene) {
 
   // landmarks and props; block() marks their cells as obstacles
   const block = (x, z, w = 2, d = 2) => set(x - w / 2, x + w / 2, z - d / 2, z + d / 2, PROP);
-  const g = new THREE.Group();
-  scene.add(g);
+  const g = new THREE.Group(), square = new THREE.Group();   // square: walls, fountain and houses in the middle
+  scene.add(g, square);
   const box = (color, sx, sy, sz, x, y, z, extra) => part(g, 'box', color, sx, sy, sz, x, y, z, extra);
-  if (hasProps('wall_top')) for (const [i, j] of walls) wallCell(g, cellMid(i), cellMid(j), (di, dj) => grid[(j + dj) * N + i + di] !== WALL);
-  fountain(g, 0, 0, 0);
+  // sculpted pieces that stand in one spot, turned and leaning together
+  const pieces = (names, x, z, turn = 0, color = undefined, lean = 0) => { for (const n of names) prop(g, n, x, 0, z, color).rotation.set(0, turn, lean); };
+  if (hasProps('wall_top')) for (const [i, j] of walls) wallCell(Math.max(Math.abs(cellMid(i)), Math.abs(cellMid(j))) < 20 ? square : g, cellMid(i), cellMid(j), (di, dj) => grid[(j + dj) * N + i + di] !== WALL);
+  fountain(square, 0, 0, 0);
   block(0, 0, 4, 4);
   for (const [x, z, roof] of [[-11, -11, 0xb04a32], [11, -11, 0x3f7090], [-11, 11, 0x74508f], [11, 11, 0xb04a32]]) {
-    house(g, x, z, roof);
+    house(square, x, z, roof);
     block(x, z, 6, 6);
   }
   // mill
@@ -195,20 +197,33 @@ export function buildMap(scene) {
     block(x, z);
   };
   for (const [x, z, turn] of [[9, -30, 1.4], [11, -30, 0.15], [9, -32, 0.25], [13, -46, 1.2], [-9, -26, 1.9], [14, -38, 0.3]]) hay(x, z, turn, 1.7, 1.4);
-  // graveyard
-  for (let x = 27; x <= 47; x += 5) for (const z of [-11, -7, 9, 13]) {
-    box(0x9a9a94, 1.1, 1.3, 0.35, x, 0.65, z);
-    part(g, 'cyl', 0x9a9a94, 1.1, 0.35, 1.1, x, 1.3, z).rotation.x = Math.PI / 2;
-  }
+  // graveyard: three kinds of headstone, facing the road, each leaning its own way
+  const headstone = (x, z) => {
+    if (!hasProps('grave0')) {
+      box(0x9a9a94, 1.1, 1.3, 0.35, x, 0.65, z);
+      part(g, 'cyl', 0x9a9a94, 1.1, 0.35, 1.1, x, 1.3, z).rotation.x = Math.PI / 2;
+      return;
+    }
+    const n = Math.abs(x * 3 + z * 5);
+    pieces(['', '_trim'].map(t => `grave${(x + Math.abs(z)) % 3}${t}`), x, z, (z < 0 ? 0 : Math.PI) + (n % 5 - 2) * 0.09, undefined, (n % 7 - 3) * 0.025);
+  };
+  for (let x = 27; x <= 47; x += 5) for (const z of [-11, -7, 9, 13]) headstone(x, z);
   for (const [x, z] of [[25, -15], [51, -15], [25, 15], [51, 15]]) {
-    box(0x3c3428, 0.3, 3, 0.3, x, 1.5, z);
-    box(0xffc850, 0.7, 0.8, 0.7, x, 3.2, z, { emissive: 0xaa7700 });
+    if (hasProps('lantern')) pieces(['lantern', 'lantern_trim'], x, z, x * z * 0.01);
+    else {
+      box(0x3c3428, 0.3, 3, 0.3, x, 1.5, z);
+      box(0xffc850, 0.7, 0.8, 0.7, x, 3.2, z, { emissive: 0xaa7700 });
+    }
     block(x, z);
   }
   // crystal mine
-  for (const [x, z, c2] of [[-31, -11, 0x70e0f0], [-45, -9, 0xc080f0], [-37, 11, 0x70e0f0], [-51, 7, 0xc080f0], [-25, 13, 0x80f0a0], [-49, -15, 0x80f0a0]]) {
-    part(g, 'ball', 0x5e564e, 2.4, 1.4, 2.4, x, 0.4, z);
+  const crystals = (x, z, c2, rock) => {
+    if (hasProps('crystals')) { pieces(['crystals'], x, z, (x * z % 7) * 0.1, c2); return; }
+    part(g, rock, 0x5e564e, 2.4, 1.4, 2.4, x, 0.4, z);
     for (let k = 0; k < 3; k++) part(g, 'cone', c2, 0.6, 2.4 - k * 0.5, 0.6, x + (k - 1) * 0.6, 1.4 - k * 0.2, z, { emissive: 0x223344 }).rotation.z = (1 - k) * 0.35;
+  };
+  for (const [x, z, c2] of [[-31, -11, 0x70e0f0], [-45, -9, 0xc080f0], [-37, 11, 0x70e0f0], [-51, 7, 0xc080f0], [-25, 13, 0x80f0a0], [-49, -15, 0x80f0a0]]) {
+    crystals(x, z, c2, 'ball');
     block(x, z);
   }
   // giant grove mushrooms
@@ -222,26 +237,40 @@ export function buildMap(scene) {
   // pumpkin patch
   for (let x = 26; x <= 58; x += 8) for (let z = -58; z <= -26; z += 8) {
     const big = (x + z) % 3 === 0;
-    part(g, 'round', 0xe8802a, big ? 2 : 1.2, big ? 1.5 : 0.9, big ? 2 : 1.2, x, big ? 0.7 : 0.42, z);
-    part(g, 'cyl', 0x5a8a30, 0.2, 0.5, 0.2, x, big ? 1.55 : 0.95, z);
+    if (hasProps('pumpkin')) {
+      const kind = big ? 'pumpkin' : 'pumpkin_small', asleep = big && x % 16 === 10;   // some of the big ones have a face, turned to the gates
+      pieces([kind, `${kind}_trim`, ...asleep ? ['pumpkin_face_trim'] : []], x, z, asleep ? -0.8 + (z % 3) * 0.2 : x * 2 + z);
+    } else {
+      part(g, 'round', 0xe8802a, big ? 2 : 1.2, big ? 1.5 : 0.9, big ? 2 : 1.2, x, big ? 0.7 : 0.42, z);
+      part(g, 'cyl', 0x5a8a30, 0.2, 0.5, 0.2, x, big ? 1.55 : 0.95, z);
+    }
     if (big) block(x, z);
   }
   for (const [x, z] of [[34, -36], [52, -52]]) {
-    box(0x6a4a2a, 0.25, 2.6, 0.25, x, 1.3, z);
-    box(0x6a4a2a, 2, 0.2, 0.2, x, 1.9, z);
-    box(0xa83830, 0.9, 1, 0.5, x, 1.7, z);
-    part(g, 'round', 0xe8c070, 0.8, 0.8, 0.8, x, 2.6, z);
-    part(g, 'cone', 0x8a6a30, 1.4, 0.6, 1.4, x, 3.1, z);
+    if (hasProps('scarecrow')) pieces(['scarecrow', 'scarecrow_trim'], x, z, -0.7);
+    else {
+      box(0x6a4a2a, 0.25, 2.6, 0.25, x, 1.3, z);
+      box(0x6a4a2a, 2, 0.2, 0.2, x, 1.9, z);
+      box(0xa83830, 0.9, 1, 0.5, x, 1.7, z);
+      part(g, 'round', 0xe8c070, 0.8, 0.8, 0.8, x, 2.6, z);
+      part(g, 'cone', 0x8a6a30, 1.4, 0.6, 1.4, x, 3.1, z);
+    }
     block(x, z);
   }
   // frosty pond with snow friends
-  part(g, 'cyl', 0x9ad4f0, 20, 0.06, 20, -42, 0.04, 42, { tex: 'water' });
+  if (hasProps('pond_water')) {
+    pieces(['pond_trim'], -42, 42);
+    runWater(prop(g, 'pond_water', -42, 0, 42), 0.1);
+  } else part(g, 'cyl', 0x9ad4f0, 20, 0.06, 20, -42, 0.04, 42, { tex: 'water' });
   for (const [x, z] of [[-26, 26], [-58, 30], [-30, 58], [-56, 56]]) {
-    part(g, 'round', 0xf4f8ff, 2, 1.8, 2, x, 0.8, z);
-    part(g, 'round', 0xf4f8ff, 1.3, 1.3, 1.3, x, 2.1, z);
-    part(g, 'cone', 0xf08830, 0.25, 0.7, 0.25, x, 2.1, z + 0.85).rotation.x = Math.PI / 2;
-    for (const s of [-1, 1]) part(g, 'round', 0x201820, 0.18, 0.2, 0.12, x + s * 0.24, 2.35, z + 0.6);
-    part(g, 'cyl', 0x3a3a48, 0.8, 0.6, 0.8, x, 2.95, z);
+    if (hasProps('snowman')) pieces(['snowman', 'snowman_trim'], x, z, Math.atan2(-42 - x, 42 - z), x === -58 || x === -30 ? 0x4f9fd8 : 0xe0504a);   // watching the pond
+    else {
+      part(g, 'round', 0xf4f8ff, 2, 1.8, 2, x, 0.8, z);
+      part(g, 'round', 0xf4f8ff, 1.3, 1.3, 1.3, x, 2.1, z);
+      part(g, 'cone', 0xf08830, 0.25, 0.7, 0.25, x, 2.1, z + 0.85).rotation.x = Math.PI / 2;
+      for (const s of [-1, 1]) part(g, 'round', 0x201820, 0.18, 0.2, 0.12, x + s * 0.24, 2.35, z + 0.6);
+      part(g, 'cyl', 0x3a3a48, 0.8, 0.6, 0.8, x, 2.95, z);
+    }
     block(x, z);
   }
   // extra scenery for the longer arms of the map
@@ -252,13 +281,9 @@ export function buildMap(scene) {
     part(g, 'dome', c2, 6, 4, 6, x, h, z);
     block(x, z);
   }
-  for (let x = 57; x <= 67; x += 5) for (const z of [-11, 11]) {
-    box(0x9a9a94, 1.1, 1.3, 0.35, x, 0.65, z);
-    part(g, 'cyl', 0x9a9a94, 1.1, 0.35, 1.1, x, 1.3, z).rotation.x = Math.PI / 2;
-  }
+  for (let x = 57; x <= 67; x += 5) for (const z of [-11, 11]) headstone(x, z);
   for (const [x, z, c2] of [[-63, -11, 0xc080f0], [-69, 11, 0x70e0f0]]) {
-    part(g, 'round', 0x5e564e, 2.4, 1.4, 2.4, x, 0.4, z);
-    for (let k = 0; k < 3; k++) part(g, 'cone', c2, 0.6, 2.4 - k * 0.5, 0.6, x + (k - 1) * 0.6, 1.4 - k * 0.2, z, { emissive: 0x223344 }).rotation.z = (1 - k) * 0.35;
+    crystals(x, z, c2, 'round');
     block(x, z);
   }
 
@@ -374,6 +399,9 @@ export function buildMap(scene) {
     scene.add(hole);
     return s;
   });
+  // the square's trim is joined on its own, so a view past the square need not draw it
+  for (const o of [...square.children]) if (o.castShadow) g.add(o);
+  bake(square);
   map.setBoards = batchEntrances(scene, map.spawns, g);   // bakes the scenery in g as well
   scene.traverse(o => { if (o.userData.block) blocks.push(o); });
 
