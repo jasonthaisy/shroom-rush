@@ -8,7 +8,8 @@ import { tex } from './textures.js';
 import { tagBlock, blockOf, cullBlocks, groupByBlock } from './optimize.js';
 import { bake, batchEntrances, fountain } from './scenery.js';
 import { prop as piece, hasProps } from './props.js';
-import { hasMansion, paintFloors, paintWalls, paintCeilings, paintStairs, railTop, joined, gateParts, clockParts, furnish } from './mansion-shell.js';
+import { hasMansion, paintFloors, paintWalls, paintCeilings, paintStairs, paintLedges, railTop, joined, gateParts, clockParts, furnish } from './mansion-shell.js';
+import * as made from './mansion-rooms.js';
 import { roomSight, isPart } from './mansion-sight.js';
 import { sfx } from './audio.js';
 import { CELL, N, HALF, FLOOR, SOLID, WALL, GATE, PROP, toCell, cellMid } from './map.js';
@@ -111,6 +112,7 @@ let candy = null, tent = null;
 
 export function buildMansion(scene) {
   const sculpted = hasMansion();                 // without the Blender file: the simple look
+  const dressed = made.hasRooms();               // the same for the furniture of basement, shaft, Big Top and bunker
   const size = N * N;
   const grid = new Uint8Array(size).fill(SOLID);
   const H = new Float32Array(size);             // floor height
@@ -608,13 +610,17 @@ export function buildMansion(scene) {
   // basement: glowing lanterns set into the maze pillars
   for (let c2 = 1; c2 < MAZE.cols; c2++) for (let r = 1; r < MAZE.rows; r++) if ((c2 + r) % 2 === 0) {
     const x = cellMid(toCell(fx(4 * c2))), z = cellMid(toCell(fz(4 * r)));
-    part(rooms[1], 'ball', [0x9af0c0, 0xffb0e0, 0xa8d0ff][(c2 + r) % 3], 1.3, 1.3, 1.3, x, CELLAR + 3.0, z, glow(0x446655));
+    const color = [0x9af0c0, 0xffb0e0, 0xa8d0ff][(c2 + r) % 3];
+    if (dressed) made.pillarLamps(rooms[1], x, CELLAR + 3, z, color, (a, b) => grid[K(toCell(x) + a, toCell(z) + b)] === FLOOR);
+    else part(rooms[1], 'ball', color, 1.3, 1.3, 1.3, x, CELLAR + 3.0, z, glow(0x446655));
   }
   // Pendulum Shaft: lintel over the foyer window, brass lamps, clock faces and wall gears
-  part(rooms[4], 'box', 0xc8955a, 4, 3, 14, 30, 13.5, 15, { tex: 'planks' });
+  if (dressed) made.shaftWindow(rooms[4], UPPER + 1.2);
+  else part(rooms[4], 'box', 0xc8955a, 4, 3, 14, 30, 13.5, 15, { tex: 'planks' });
   const gear = (parent, r, x, y, z, rotY, color, teeth = 10) => {
     const c = new THREE.Group();
     c.position.set(x, y, z); c.rotation.y = rotY;
+    if (dressed) { parent.add(c); return made.cog(c, r, color, teeth); }
     const spin = new THREE.Group();
     c.add(spin);
     part(spin, 'cyl', color, r * 1.8, 0.5, r * 1.8, 0, 0, 0).rotation.x = Math.PI / 2;
@@ -635,9 +641,10 @@ export function buildMansion(scene) {
   const shaftGears = new THREE.Group();
   scene.add(shaftGears);
   const spinners = [];
+  const near = (o, x, z, r) => { Object.assign(tagBlock(o, blockOf(x, z)).userData.block, { x, z, r }); return o; };   // for things that move: lost in the fog by themselves, not by their block
   for (const [x, y, z, face, r, rate] of [[53.6, 9, 12, -1, 3, 0.35], [53.6, 8, 48, -1, 2.6, -0.4], [53.6, 9, 78, -1, 3.2, 0.3], [32.4, 9, 30, 1, 2.8, -0.35]]) {
     const spin = gear(shaftGears, r, x, y, z, face * Math.PI / 2, brass[spinners.length % 3], 10);
-    tagBlock(spin.parent, blockOf(x, z));
+    near(spin.parent, x, z, 4);
     spinners.push({ spin, rate });
   }
   for (const [x, y, z, face, r, color] of [[53.6, 11, 31, -1, 1.6, 0xb88830], [53.6, 5, 64, -1, 1.8, 0xd0a040], [53.6, 4, 96, -1, 2.2, 0xe0b850], [38.4, 4, 66, 1, 1.5, 0xd0a040], [38.4, 10, 50, 1, 2, 0xb88830], [38.4, 3, 92, 1, 1.8, 0xd0a040], [32.4, UPPER + 2.4, 9.3, 1, 1.5, 0xb88830]]) gear(rooms[4], r, x, y, z, face * Math.PI / 2, color, 8);
@@ -645,6 +652,7 @@ export function buildMansion(scene) {
   for (const [x, y, z, face, r] of [[53.6, 7, 36, -1, 1.8], [53.6, 8, 70, -1, 1.8], [38.4, 8, 76, 1, 1.8], [32.4, 11, 6, 1, 1.4], [32.4, 9, 3, 1, 1.5]]) clockFace(rooms[4], r, x, y, z, face * Math.PI / 2, [z % 5, z % 7 + 1]);
   // brass lamps along both walls of the hall
   for (const [x, z, h] of [[33, 8, UPPER], [33, 32, UPPER], [53, 6, UPPER], [53, 34, UPPER], [53, 62, 0], [38.8, 62, 0], [53, 92, CELLAR], [38.8, 100, CELLAR], [38.8, 86, CELLAR]]) {
+    if (dressed) { piece(rooms[4], 'shaftlamp', x, h, z); continue; }
     part(rooms[4], 'cyl', 0x6a4a20, 0.22, 2.6, 0.22, x, h + 1.3, z);
     part(rooms[4], 'ball', 0xffd890, 0.9, 1.0, 0.9, x, h + 3.0, z, glow(0xaa7722));
   }
@@ -655,13 +663,17 @@ export function buildMansion(scene) {
     const low = heightAt(46, z) + 1.1, L = SHAFT_CEIL - low;
     const root = new THREE.Group();
     root.position.set(46, SHAFT_CEIL, z);
-    tagBlock(root, blockOf(46, z));
+    near(root, 46, z, 9);
     const swing = new THREE.Group();
     root.add(swing);
-    part(root, 'cyl', 0xb88830, 2.4, 0.6, 2.4, 0, 0, 0).rotation.x = Math.PI / 2;
-    part(swing, 'cyl', 0xd0a040, 0.28, L - 1.2, 0.28, 0, -L / 2, 0);
-    part(swing, 'ball', 0xe0b850, 2.8, 2.8, 2.8, 0, -L, 0, glow(0x553a10));
-    for (const s of [1, -1]) clockFace(swing, 1.0, 0, -L, s * 1.2, s > 0 ? 0 : Math.PI, [n + 1, n * 2 + 3]);
+    const hands = [n + 1, n * 2 + 3];
+    if (dressed) made.pendulum(root, swing, L, hands);
+    else {
+      part(root, 'cyl', 0xb88830, 2.4, 0.6, 2.4, 0, 0, 0).rotation.x = Math.PI / 2;
+      part(swing, 'cyl', 0xd0a040, 0.28, L - 1.2, 0.28, 0, -L / 2, 0);
+      part(swing, 'ball', 0xe0b850, 2.8, 2.8, 2.8, 0, -L, 0, glow(0x553a10));
+      for (const s of [1, -1]) clockFace(swing, 1.0, 0, -L, s * 1.2, s > 0 ? 0 : Math.PI, hands);
+    }
     shaftGears.add(root);
     pendulums.push({ swing, z, L, max: Math.asin(6.5 / L), phi: n * Math.PI / 2, cool: 0, dir: 0 });
   }
@@ -672,21 +684,24 @@ export function buildMansion(scene) {
     const x0 = -HALF + i * CELL + 0.05, z0 = -HALF + j * CELL + 0.05, x1 = x0 + CELL - 0.1, z1 = z0 + CELL - 0.1;
     return Math.min(heightAt(x0, z0), heightAt(x1, z0), heightAt(x0, z1), heightAt(x1, z1));
   };
+  const ledges = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const k = K(i, j);
-    if (zone[k] !== 5 || !isFloor(k) || rampId[k]) continue;
+    if (zone[k] !== 5 || !isFloor(k) || rampId[k] || (dressed && springId[k])) continue;
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       if (i + a < 0 || j + b < 0 || i + a >= N || j + b >= N) continue;
       const n = K(i + a, j + b);
       if (zone[n] !== 5 || !isFloor(n)) continue;
       const low = cellLow(i + a, j + b), topY = springId[k] ? H[k] - 1.4 : H[k] - 0.02;
       if (topY - low < 0.05) continue;
+      if (dressed) { ledges.push([cellMid(i) + a, cellMid(j) + b, a, b, low, topY]); continue; }
       const along = a === 0;   // the face runs along x when the neighbour is north or south
       const w = springId[k] ? bigPads[springId[k] - 1].size : CELL;   // a small pad's pillar is only as wide as the pad
       part(rooms[5], 'box', (i + j) % 2 ? 0xd8283c : 0xfff0d8, along ? w : 0.12, topY - low, along ? 0.12 : w,
         cellMid(i) + a * (w / 2 - 0.06), (topY + low) / 2, cellMid(j) + b * (w / 2 - 0.06), { tex: 'noise' });
     }
   }
+  if (dressed) paintLedges(rooms[5], ledges);
   // Big Top tunnels (monsters only): a dark arched hole set in the wall face, framed like a circus drum. Purely visual, the wall behind stays solid.
   // Each mouth: [x, z] of the floor cell in front, [nx, nz] pointing out of the wall into the room, and the wall plane's position.
   const mouth = ([x, z, nx, nz, wx, wz]) => ({ x, z, nx, nz, wx, wz, cell: toCell(z) * N + toCell(x) });
@@ -695,6 +710,7 @@ export function buildMansion(scene) {
     { a: mouth([-73, 55, 0, -1, -73, 56]), b: mouth([-81, 97, 1, 0, -82, 97]) },      // pit 2 south wall <-> the bottom room's west wall
   ];
   for (const t of tunnels) for (const mo of [t.a, t.b]) {
+    if (dressed) { piece(rooms[5], 'tunnel_trim', mo.wx + mo.nx * 0.004, heightAt(mo.x, mo.z), mo.wz + mo.nz * 0.004).rotation.y = Math.atan2(mo.nx, mo.nz); continue; }
     const grp = new THREE.Group();
     grp.position.set(mo.wx + mo.nx * 0.14, heightAt(mo.x, mo.z), mo.wz + mo.nz * 0.14);
     grp.rotation.y = Math.atan2(mo.nx, mo.nz);   // local +z points out into the room
@@ -715,25 +731,29 @@ export function buildMansion(scene) {
     const grp = new THREE.Group();
     grp.position.set(pad.x, pad.top, pad.z);
     grp.scale.set(pad.scale, 1, pad.scale);   // smaller pads shrink in x and z only
-    const coil = new THREE.Group();
+    const coil = new THREE.Group(), drum = new THREE.Group();
     coil.position.y = -1.4;
-    for (let r = 0; r < 5; r++) part(coil, 'ring', 0xc8d0e0, 1.1, 1.1, 1.1, 0, 0.1 + r * 0.2, 0).rotation.x = Math.PI / 2;
-    part(coil, 'cyl', 0x9aa4b8, 0.18, 1, 0.18, 0, 0.5, 0);
-    const drum = new THREE.Group();
-    part(drum, 'box', 0xd8283c, 1.9, 0.4, 1.9, 0, -0.2, 0);
-    part(drum, 'cyl', 0xfff0d8, 1.6, 0.06, 1.6, 0, 0.0, 0);
-    part(drum, 'cyl', 0xd8283c, 0.8, 0.08, 0.8, 0, 0.02, 0);
+    if (dressed) made.springPad(grp, coil, drum, pad.top - CELLAR, (toCell(pad.x) + toCell(pad.z)) % 2 ? 0xe03a50 : 0xfff0d8);
+    else {
+      for (let r = 0; r < 5; r++) part(coil, 'ring', 0xc8d0e0, 1.1, 1.1, 1.1, 0, 0.1 + r * 0.2, 0).rotation.x = Math.PI / 2;
+      part(coil, 'cyl', 0x9aa4b8, 0.18, 1, 0.18, 0, 0.5, 0);
+      part(drum, 'box', 0xd8283c, 1.9, 0.4, 1.9, 0, -0.2, 0);
+      part(drum, 'cyl', 0xfff0d8, 1.6, 0.06, 1.6, 0, 0.0, 0);
+      part(drum, 'cyl', 0xd8283c, 0.8, 0.08, 0.8, 0, 0.02, 0);
+    }
     grp.add(coil, drum);
     pad.coil = coil; pad.drum = drum;
-    bigFx.add(tagBlock(grp, blockOf(pad.x, pad.z)));
+    bigFx.add(near(grp, pad.x, pad.z, 2));
   }
   // bunting across the tent and a few coloured spotlight beams
-  for (const z of [-50, -30, -10, 8, 26, 46, 64, 82, 98]) for (let f = 0; f < 13; f++) {
+  for (const z of [-50, -30, -10, 8, 26, 46, 64, 82, 98]) if (dressed) piece(rooms[5], 'bunting_trim', -70, BIGTOP_CEIL, z);
+  else for (let f = 0; f < 13; f++) {
     const x = -82 + f * 2, y = BIGTOP_CEIL - 1.2 - Math.sin((f / 12) * Math.PI) * 1.4;
     part(rooms[5], 'cone', [0xff5f8f, 0xffd24a, 0x6fc8ff, 0xfff0d8][f % 4], 0.9, 1.1, 0.12, x, y, z).rotation.z = Math.PI;
     if (f % 4 === 0) part(rooms[5], 'cyl', 0x3a2a40, 0.06, 0.8, 0.06, x, BIGTOP_CEIL - 0.4, z);
   }
   for (const [x, z, color] of [[-70, -49, 0xff7a7a], [-70, -21, 0x7ad0ff], [-70, 7, 0xffe27a], [-70, 35, 0xc08aff], [-70, 63, 0xff7a7a], [-70, 96, 0x7ad0ff]]) {
+    if (dressed) { near(made.spotlight(rooms[5], bigFx, x, BIGTOP_CEIL, z, color), x, z, 5); continue; }
     const beam = part(scene, 'cone', color, 9, 15, 9, x, BIGTOP_CEIL - 7.5, z, { transparent: true, opacity: 0.1, depthWrite: false, emissive: color });
     beam.rotation.x = Math.PI;
     beam.castShadow = beam.receiveShadow = false;
@@ -742,38 +762,46 @@ export function buildMansion(scene) {
   // Bunker: timber arches over the cave, hanging lanterns, crates, sandbags and rock lumps (props are blocking cells; the middle lanes stay clear)
   const rock = seeded(11), timber = [0x7a5230, 0x6a4626];
   for (const [n, x] of [-79, -56, -44, -32, -20, -10, 8, 20, 32].entries()) {
+    const lz = 138 + (n % 4) * 2;
+    if (dressed) { made.caveArch(rooms[6], x, CELLAR, n % 2 ? undefined : lz); continue; }
     for (const z of [128.35, 151.65]) part(rooms[6], 'box', timber[n % 2], 0.6, 6.4, 0.6, x, CELLAR + 3.2, z, { tex: 'planks' });
     part(rooms[6], 'box', timber[(n + 1) % 2], 0.55, 0.55, 24, x, CELLAR + 6.3, 140, { tex: 'planks' });
     for (const z of [129.2, 150.8]) part(rooms[6], 'box', timber[n % 2], 0.4, 0.4, 2.2, x, CELLAR + 5.6, z, { tex: 'planks' }).rotation.x = z < 140 ? -0.7 : 0.7;
     if (n % 2 === 0) {   // a lantern on a cord
-      const lz = 138 + (n % 4) * 2;
       part(rooms[6], 'cyl', 0x2a2018, 0.05, 1.2, 0.05, x, CELLAR + 5.65, lz);
       part(rooms[6], 'cyl', 0x3a2a1a, 0.5, 0.12, 0.5, x, CELLAR + 4.95, lz);
       part(rooms[6], 'ball', 0xffc060, 0.62, 0.7, 0.62, x, CELLAR + 4.6, lz, glow(0xaa6a10));
     }
   }
   for (const [x0, x1, z] of [[-76, -64, 127.2], [40, 52, 127.2], [-4, 2, 127.2]]) {   // a timber frame at each passage mouth
+    if (dressed) { made.caveDoor(rooms[6], x0, x1, CELLAR, z); continue; }
     for (const x of [x0 + 0.4, x1 - 0.4]) part(rooms[6], 'box', 0x6a4626, 0.55, 6.2, 0.55, x, CELLAR + 3.1, z, { tex: 'planks' });
     part(rooms[6], 'box', 0x7a5230, x1 - x0, 0.55, 0.6, (x0 + x1) / 2, CELLAR + 5.9, z, { tex: 'planks' });
   }
   const crate = (x, z, sz = 2) => {
-    part(rooms[6], 'box', 0xa07038, sz, sz * 0.95, sz, x, CELLAR + sz * 0.475, z, { tex: 'planks' });
-    for (const y of [0.18, 0.78]) part(rooms[6], 'box', 0x5a3a1c, sz * 1.04, sz * 0.1, sz * 1.04, x, CELLAR + sz * y, z);
+    if (dressed) made.crate(rooms[6], x, CELLAR, z, sz, 0, { '-21': 'shrooms_trim', '31': 'potions_trim', '-67': 'fruits_trim' }[x]);
+    else part(rooms[6], 'box', 0xa07038, sz, sz * 0.95, sz, x, CELLAR + sz * 0.475, z, { tex: 'planks' });
+    if (!dressed) for (const y of [0.18, 0.78]) part(rooms[6], 'box', 0x5a3a1c, sz * 1.04, sz * 0.1, sz * 1.04, x, CELLAR + sz * y, z);
     prop(x, z, sz, sz, sz * 0.95);
   };
   const sandbags = (x, z, w) => {
-    for (let b = 0; b < w / 2; b++) for (const [dy, off] of [[0.4, 0], [1.05, 0.5]]) part(rooms[6], 'round', b % 2 ? 0xb89a60 : 0xa88a54, 2.1, 0.9, 1.7, x - w / 2 + 1 + b * 2 + off * (b < w / 2 - 1 ? 1 : 0), CELLAR + dy, z, { tex: 'noise' });
+    if (dressed) made.sandbags(rooms[6], x, CELLAR, z, w);
+    else for (let b = 0; b < w / 2; b++) for (const [dy, off] of [[0.4, 0], [1.05, 0.5]]) part(rooms[6], 'round', b % 2 ? 0xb89a60 : 0xa88a54, 2.1, 0.9, 1.7, x - w / 2 + 1 + b * 2 + off * (b < w / 2 - 1 ? 1 : 0), CELLAR + dy, z, { tex: 'noise' });
     prop(x, z, w, 2, 1.5);
   };
   const lump = (x, z) => {
-    part(rooms[6], 'ball', 0x6a5e50, 4.4, 2.8, 4.2, x, CELLAR + 1.0, z, { tex: 'stone' });
-    part(rooms[6], 'ball', 0x7a6c58, 2.4, 2.0, 2.6, x + 0.8, CELLAR + 2.1, z - 0.4, { tex: 'stone' });
-    part(rooms[6], 'ball', 0x5e5246, 2.0, 1.6, 2.2, x - 1.3, CELLAR + 0.6, z + 1.2, { tex: 'stone' });
+    if (dressed) made.boulders(rooms[6], x, CELLAR, z);
+    else {
+      part(rooms[6], 'ball', 0x6a5e50, 4.4, 2.8, 4.2, x, CELLAR + 1.0, z, { tex: 'stone' });
+      part(rooms[6], 'ball', 0x7a6c58, 2.4, 2.0, 2.6, x + 0.8, CELLAR + 2.1, z - 0.4, { tex: 'stone' });
+      part(rooms[6], 'ball', 0x5e5246, 2.0, 1.6, 2.2, x - 1.3, CELLAR + 0.6, z + 1.2, { tex: 'stone' });
+    }
     prop(x, z, 4, 4, 2.4);
   };
   for (const [x, z] of [[-35, 131], [-21, 131], [31, 131], [-67, 151], [-35, 151], [25, 151], [-83 + 3, 151]]) crate(x, z);
   crate(-47, 131); crate(-47, 133);
-  part(rooms[6], 'box', 0xb88444, 1.4, 1.3, 1.4, -47, CELLAR + 2.6, 132, { tex: 'planks' });   // a small crate balanced on the pair
+  if (dressed) made.crate(rooms[6], -47, CELLAR + 1.93, 132, 1.4, 0.3);
+  else part(rooms[6], 'box', 0xb88444, 1.4, 1.3, 1.4, -47, CELLAR + 2.6, 132, { tex: 'planks' });   // a small crate balanced on the pair
   sandbags(21, 131, 6); sandbags(1, 151, 6); sandbags(-58, 131, 4);
   for (const [x, z] of [[-50, 150], [44, 150], [-80, 146], [-28, 130], [14, 130]]) lump(x, z);
   // loose stones, dirt mounds and little hanging roots (decoration only)
@@ -781,14 +809,18 @@ export function buildMansion(scene) {
     const x = -80 + rock() * 132, z = 129 + rock() * 22, k = K(toCell(x), toCell(z));
     if (grid[k] !== FLOOR) continue;
     const r = 0.25 + rock() * 0.5;
-    part(rooms[6], 'ball', [0x6a5e50, 0x7a6a56, 0x5a4a38][n % 3], r * 1.6, r, r * 1.3, x, CELLAR + r * 0.3, z, { tex: 'stone' });
+    if (dressed) made.stone(rooms[6], x, CELLAR, z, r, n);
+    else part(rooms[6], 'ball', [0x6a5e50, 0x7a6a56, 0x5a4a38][n % 3], r * 1.6, r, r * 1.3, x, CELLAR + r * 0.3, z, { tex: 'stone' });
   }
   for (let n = 0; n < 26; n++) {
     const x = -80 + rock() * 132, z = 129 + rock() * 22;
-    part(rooms[6], 'cone', 0x5a4028, 0.5 + rock() * 0.5, 1 + rock() * 1.4, 0.5 + rock() * 0.5, x, BUNKER_CEIL - 0.6, z, { tex: 'noise' }).rotation.x = Math.PI;
+    const w = 0.5 + rock() * 0.5, h = 1 + rock() * 1.4, d = 0.5 + rock() * 0.5;
+    if (dressed) made.root(rooms[6], x, BUNKER_CEIL, z, w, 0.6 + h / 2, d, n);
+    else part(rooms[6], 'cone', 0x5a4028, w, h, d, x, BUNKER_CEIL - 0.6, z, { tex: 'noise' }).rotation.x = Math.PI;
   }
   for (const [x, z] of [[-80.6, 140], [54.6 - 0.6, 138], [-30, 128.4], [10, 128.4], [-10, 151.6], [30, 151.6]]) {   // dirt mounds heaped against the walls
-    part(rooms[6], 'ball', 0x7c5430, 2.6, 1.3, 2.6, x, CELLAR + 0.2, z, { tex: 'noise' });
+    if (dressed) made.mound(rooms[6], x, CELLAR, z);
+    else part(rooms[6], 'ball', 0x7c5430, 2.6, 1.3, 2.6, x, CELLAR + 0.2, z, { tex: 'noise' });
   }
   // grass and carpets are in the floor colours; everything above is still, so merge it
   if (!sculpted) bake(g);
@@ -814,7 +846,8 @@ export function buildMansion(scene) {
   const wallSpawn = (x, z, h, face, gap, window) => addSpawn(x, z, h, (s, grp) => {
     grp.rotation.y = face;
     if (sculpted) {
-      piece(grp, window ? 'window_trim' : 'hole_trim', 0, 0, -gap);
+      const canvas = dressed && zone[K(toCell(x), toCell(z))] === 5;
+      piece(grp, window ? 'window_trim' : canvas ? 'tentflap_trim' : 'hole_trim', 0, 0, -gap);
       for (let b = 0; b < 4; b++) {
         const board = piece(grp, 'plank', 0, (window ? 2.3 : 0.6) + b * 0.62, -gap + 0.45);
         board.rotation.z = (b % 2 ? 1 : -1) * 0.07;
@@ -835,7 +868,8 @@ export function buildMansion(scene) {
   // a burrow in the floor with boards laid across
   const floorSpawn = (x, z, h) => addSpawn(x, z, h, (s, grp) => {
     if (sculpted && hasProps('burrow_trim')) {   // the town's
-      piece(grp, 'burrow_trim', 0, 0, 0).rotation.y = x + z;
+      if (dressed && zone[K(toCell(x), toCell(z))] === 5) piece(grp, 'trapdoor_trim', 0, 0, 0);
+      else piece(grp, 'burrow_trim', 0, 0, 0).rotation.y = x + z;
       for (let b = 0; b < 4; b++) {
         const board = piece(grp, 'board', 0, 0.36 + b * 0.04, -0.65 + b * 0.43);
         board.rotation.y = (b % 2 ? 1 : -1) * 0.12;
@@ -928,19 +962,24 @@ export function buildMansion(scene) {
       }
       const now = Date.now() / 1000; for (const p of pendulums) p.swing.rotation.z = pendAngle(p, now); for (const s of spinners) s.spin.rotation.z = t * s.rate; water.offset.set(Math.sin(t * 0.5) * 0.15, t * 0.08 % 1); },
     zone, wallTop: k => top[k],
-    // painted walls are thin: hold the camera a little off them, or it looks through
+    // painted walls are thin, and so are the edges of the Big Top's landings and the open sides of its stairs (which all run
+    // along z): hold the camera a little off them, or it looks through
     offWall(eye) {
       if (!sculpted) return;
-      const at = (x, z) => { const k = K(toCell(x), toCell(z)); return grid[k] === SOLID || (grid[k] === WALL && eye.y < top[k] + 0.2); };
-      if (at(eye.x, eye.z)) return;
+      const at = (x, z, stairs) => {
+        const k = K(toCell(x), toCell(z));
+        if (grid[k] === FLOOR) return zone[k] === 5 && !springId[k] && (stairs || !rampId[k]) && eye.y < heightAt(x, z);
+        return grid[k] === SOLID || (grid[k] === WALL && eye.y < top[k] + 0.2);
+      };
+      if (at(eye.x, eye.z, true)) return;
       for (const s of [-CLEAR, CLEAR]) {
-        if (at(eye.x + s, eye.z)) eye.x = Math.round((eye.x + s) / CELL) * CELL - s;
+        if (at(eye.x + s, eye.z, true)) eye.x = Math.round((eye.x + s) / CELL) * CELL - s;
         if (at(eye.x, eye.z + s)) eye.z = Math.round((eye.z + s) / CELL) * CELL - s;
       }
     },
     cull(focus, range, eye = focus) {
       const x = roomAt(eye.x, eye.z) < 0 ? focus : eye;   // over a wall the camera is still in the player's room
-      sight = eye.y > (zone[K(toCell(x.x), toCell(x.z))] === 2 ? 11.5 : ceilingAt(x.x, x.z) - 0.1) ? null : roomSight(roomAt(x.x, x.z), blockOf(x.x, x.z));   // from up there one looks over the walls
+      sight = eye.y > (zone[K(toCell(x.x), toCell(x.z))] === 2 ? 11.5 : ceilingAt(x.x, x.z) - 0.1) ? null : roomSight(roomAt(x.x, x.z), blockOf(x.x, x.z), x.x, x.z);   // from up there one looks over the walls
       cullBlocks(blocks, focus, range);
       for (const o of blocks) if (o.visible && hidden(o.userData.block)) o.visible = false;
       for (const o of gates) if (!o.open) o.mesh.visible = !hidden(o.block);

@@ -25,8 +25,8 @@ const SIGHT = {
   '4|0,2': '012345678efghijklmnotyzDEF',
   '4|1,-1': '01234789abcdefghijklmnopqvDEF',
   '4|1,0': '01234789abcdefghijklmnopqDEF',
-  '4|1,1': '023789acdefghijklmnoptDEF',
-  '4|1,2': '12345678efghijklmnostyzBDEF',
+  '4|1,1': '0123789acdefghijklmnoptzDEF',
+  '4|1,2': '12345678efghijklmnostyzABDEF',
   '5|-2,-1': '01234679abcdefghilmnpqrstuvwxyABC',
   '5|-2,-2': '0123679abcdefghilmpqrstuvwxyAB',
   '5|-2,0': '024569abcdefpqrstuvwxyABC',
@@ -47,7 +47,12 @@ const SIGHT = {
 };
 const LETTERS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', parts = Object.keys(SIGHT);
 const views = new Map(parts.map(part => [part, new Set([...SIGHT[part]].map(c => parts[LETTERS.indexOf(c)]))]));
-// the parts in view from a spot, or null if it is not known (then draw everything). The Big Top (5) is so tall and open that
-// checks kept finding one more small gap to look through, so from there nothing is hidden.
-export const roomSight = (room, block) => room !== 5 && views.get(`${room}|${block}`) || null;
+// the strip west of x = -80 is drawn with the blocks beside it
+for (const set of views.values()) for (const part of [...set]) if (part.includes('|-3,')) set.add(part.replace('|-3,', '|-2,'));
+// The Big Top (5) is tall and open: checks kept finding one more small gap to look through, so near its ends nothing is hidden.
+// Between z = -42 and 88, though, its east wall is closed up to the tent. The ways out lie at z < -46 and z > 96, and what is seen
+// through them lies further out still, so the rest of the house between z = -40 and 80 is out of sight for certain.
+const tent = new Set(parts.filter(part => part[0] === '5' || !['-1', '0', '1'].includes(part.split(',')[1])));
+// the parts in view from a spot, or null if it is not known (then draw everything)
+export const roomSight = (room, block, x, z) => (room !== 5 ? views.get(`${room}|${block}`) : x < -58 && z > -42 && z < 88 ? tent : null) || null;
 export const isPart = part => views.has(part);

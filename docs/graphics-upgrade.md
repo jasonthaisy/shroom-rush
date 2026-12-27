@@ -202,7 +202,7 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 | 7 | Guns | all 14 in `makeGun()`: acorn, bramble, ironbark, thunder, longreach, bubble, honey, spark, drill, comet, popper (spinning `userData.key`), pinwheel, tripop, seltzer | done |
 | 8 | Heroes | 5 classes, shield, arrow (see Hero contract). Upgrade approved by Jason 2026-12-26. Finish and check one hero first, then use it as the pattern for the other four | done |
 | 9 | Mansion rooms A | walls, floors, stairs, gates, entrances, foyer, courtyard, library | done |
-| 10 | Mansion rooms B | basement maze, Pendulum Shaft, Big Top, Bunker | not started |
+| 10 | Mansion rooms B | basement maze, Pendulum Shaft, Big Top, Bunker | done |
 | 11 | Mansion monsters A | cottonsheep, clockmouse, clownsnuffle, matryoshka ×3, flutterbook (+ grumpy) | not started |
 | 12 | Mansion monsters B | gumball, piejester, jackbox, tintock (+ grumpy); their throwables (`lookMesh`, `funhouse.js` 50-75) | not started |
 | 13 | Mansion bosses | ticktock, mirage and its clone (+ grumpy) | not started |
@@ -313,6 +313,14 @@ For later: put props into `rooms[n]` (1 basement, 4 shaft, 5 Big Top, 6 bunker):
 When floors, walls or ceilings move: run `sight` with `rays=3e8`, `tools/bench/sight.py <workdir> fresh`, then `views=6000` with several seeds (also `open=0`), each followed by `sight.py`, until nothing is new. The table is tested by sampling, not proven.
 Traps: piece names are shared by all prop files, and a second one silently replaces the first (check for duplicates, compare town rows with the last commit). Collision `prop()` and `rnd()` calls are shared by both looks: keep their order. Something seen only from inside can float when the menu looks in from outside: look at the menu picture too.
 
+**Batch 10, done.** `tools/blender/mansion_b.py` -> `assets/props/mansion_b.glb` (212 KB, 30 pieces), placed by `src/mansion-rooms.js`: furniture of Basement, Pendulum Shaft, Big Top and Bunker.
+Mansion average, against the original: 316 + 133 -> 97 + 46 draw calls, 52.0k -> 33.9k colour and 86.7k -> 47.6k colour + shadow triangles; no tour view over 4%. Town unchanged.
+Inside each room (2,116 views at step 5, one run per side, subagent), colour + shadow triangles: Basement 89.8k -> 40.5k, Shaft 81.4k -> 44.3k, Big Top 81.5k -> 25.0k, Bunker 58.2k -> 26.1k; no view over 4%. A finer grid (3,228 views) has one: Big Top [-61, -47, heading 2] 8,984 -> 9,642 colour triangles, accepted because it is a cheap view. This closes the item open after batch 9.
+Frame times, M5 fairly quiet, 3 alternating rounds, 4 headings at (0, 36), median per frame: old 1.4-1.5 ms, new 0.9-1.1.
+Compared as numbers by the subagent, same at the same clock time: pendulums, spring pads, bob hits, a pad jump. Wall gears turn at the same speed but start at another angle in each run, for looks only.
+Hiding is not perfectly clean: in the last picture tests 1-4 of 6,000 random views still differed, nearly all by 1-9 pixels of 480 x 270, once by 105 where the camera ends up under the Big Top stairs and looks out of the house, as in the original.
+For later: `near(o, x, z, r)` in `mansion.js` hides a moving thing by its own spot. The tour page takes `?rooms=bigtop,shaft&step=6` and `?now=1.7e12`. Unlit or thin outer walls facing the sun leak a line of light along the floor: add a second skin 0.2 behind.
+
 ## For Jason's play test
 
 (choices made on his behalf, compromises, anything left in the old look, and spots worth a close look)
@@ -327,6 +335,7 @@ Traps: piece names are shared by all prop files, and a second one silently repla
 - Batch 7: the Bubble Blaster's tank and the seltzer bottle are painted, opaque glass (they were see-through). The Honey Cannon's ball is a dripping beehive, the Acorn Pistol is a real acorn, the Pinwheel Barrage has paper sails (it does not spin, as before), the popper's key is a brass butterfly. The seltzer still floats a little above its counter, as in the original.
 - Batch 8: Thornguard's eyes show through a gold-framed visor (it was an empty dark slot), with a short blue cape, thorned shoulders and a gold star. Arrowleaf has a quiver, a leafy collar and a leaf in the hair. Starcaller smiles slightly (it was a frown), with a night-blue collar and a star on the back. Quickfinger has two pigtails instead of a wide bob. Tinker's face is a dark screen with glowing eyes, with a copper boiler and a spanner on the back. The shield is blue with gold thorns. Heroes no longer darken in the shade of buildings, like the new monsters.
 - Batch 9: ghost and lollipop wallpaper with icing along the top, a swirl-lollipop ceiling and a heart-and-star carpet in the foyer; a moon-and-star ceiling, ghosts, mushrooms and candles between the books in the library. The courtyard walls are cream plaster with roses, also where the red tent wall used to reach the grass, and its cobbled path is a round ring. Gates have a heart-shaped lock. A wall now closes the empty opening above each cellar stair. Painted walls are thin, so the camera keeps 0.36 off them: try aiming with your back to a wall. From a few spots pale emptiness still shows over low walls, as in the original. Rooms out of sight are not drawn: watch for anything popping in at doors and stairs.
+- Batch 10: Basement: mushroom lanterns hang on up to two sides of every other maze pillar (the old glowing balls were buried inside the pillars). Shaft: the window has bars and a scalloped beam; the bob is a round clock case of the same size. Big Top: spotlight beams hang from stage lamps and widen downwards (the old cones were widest at the ceiling), entrances are trap doors and tent flaps, landings have a fringe; pad posts have cut corners while their collision stays square; the camera keeps off landing edges and open stairs. Bunker: the walls are earth with stones (they looked like planks), with fruit and potions on three crates and glowing mushrooms by the boulders: is it bright enough?
 
 ## Original cost of every monster
 

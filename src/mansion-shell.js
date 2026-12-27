@@ -55,6 +55,8 @@ function piles() {
   };
 }
 const WHITE = new THREE.Color(1, 1, 1);
+// the house reaches one cell into the blocks west of x = -80: not worth meshes of their own, so it joins the next ones (see mansion-sight.js)
+const homeBlock = (x, z) => blockOf(Math.max(x, -80), z);
 const grow = 0.01;   // floors and walls overlap by a hair, so no gap can shine through
 
 // ---------- floors ----------
@@ -78,7 +80,7 @@ export function paintFloors(groups, { zone, isFloor, kind, height, fountain }) {
     const [w, h] = garden ? [8, 8] : SIZE[pattern] || [8, 8], [ox, oz] = { carpet: [-6, 0], rug: [20, -20] }[name] || [0, 0];
     // the rug reaches a little into the next block, but stays one mesh
     const at = (x, z) => [x, y, z, (x - ox) / w, (oz - z) / h, 1.05];
-    out.square(material, name === 'rug' ? '0,-1' : blockOf(-HALF + i * CELL, -HALF + j * CELL), zone[k], [0, 1, 0], [at(x0, z1), at(x1, z1), at(x1, z0), at(x0, z0)], WHITE);
+    out.square(material, name === 'rug' ? '0,-1' : homeBlock(-HALF + i * CELL, -HALF + j * CELL), zone[k], [0, 1, 0], [at(x0, z1), at(x1, z1), at(x1, z0), at(x0, z0)], WHITE);
   }
   out.build(groups, false);
 }
@@ -104,7 +106,7 @@ export function paintWalls(groups, { grid, zone, base, top, shelf, rail, low, is
       return list;
     };
     const lay = (first, count, [y0, y1, style, room]) => {
-      const [i, j] = first, l = count * CELL, block = room === OUT ? null : blockOf(cellMid(i + dx), cellMid(j + dz)), group = groups[room];
+      const [i, j] = first, l = count * CELL, block = room === OUT ? null : homeBlock(cellMid(i + dx), cellMid(j + dz)), group = groups[room];
       const x = cellMid(i) + dx * CELL / 2 - along[0] * CELL / 2, z = cellMid(j) + dz * CELL / 2 - along[1] * CELL / 2;
       const [w, h] = SIZE[style.kind], start = along[0] ? x : z, short = y1 - y0 < 1.5 && style.top;   // a low rail shows the panels only
       const isRail = rail[j * N + i];
@@ -116,7 +118,10 @@ export function paintWalls(groups, { grid, zone, base, top, shelf, rail, low, is
       for (let n = 0; n + 1 < cuts.length; n++) {
         const [a, b] = flip ? [cuts[n], cuts[n + 1]] : [cuts[n + 1], cuts[n]];
         const at = ([s, light], y) => [x + along[0] * s, y, z + along[1] * s, (flip ? 1 : -1) * (start + s) / w, v(y), light * LIGHT[side]];
-        out.square(material, block, room, [dx, 0, dz], [at(a, y0 - grow), at(b, y0 - grow), at(b, y1), at(a, y1)], WHITE);
+        const corners = [at(a, y0 - grow), at(b, y0 - grow), at(b, y1), at(a, y1)];
+        out.square(material, block, room, [dx, 0, dz], corners, WHITE);
+        // the sunny side of the tent gets a second skin inside the wall: behind a single one a line of light leaks in along the floor
+        if (room === 5 && (dx < 0 || dz < 0)) out.square(material, block, room, [dx, 0, dz], corners.map(([x, y, z, ...rest]) => [x - dx * 0.2, y, z - dz * 0.2, ...rest]), WHITE);
       }
       // mouldings
       if (room === OUT) return;
@@ -216,6 +221,16 @@ export function paintStairs(groups, ramps, open) {
     }
   }
   out.build(groups, false);
+}
+// The upright faces under the edges of a landing, one per cell: [x, z, dx, dz, low, high], with (x, z) on the face and (dx, dz) looking away from it.
+export function paintLedges(group, faces) {
+  const out = piles();
+  for (const [x, z, dx, dz, low, high] of faces) {
+    const at = (s, y) => { const a = x + dz * s, b = z - dx * s; return [a, y, b, (dz * a - dx * b) / 4, (y + 4) / 8, LIGHT[SIDES.findIndex(d => d[0] === dx && d[1] === dz)] * (y < high ? 0.8 : 1)]; };
+    out.square(painted('tentWall'), blockOf(x + dx, z + dz), 0, [dx, 0, dz], [at(-CELL / 2, low), at(CELL / 2, low), at(CELL / 2, high), at(-CELL / 2, high)], WHITE);
+    if (high - low > 2) prop(group, 'fringe_trim', x + dx * 0.004, high, z + dz * 0.004).rotation.y = Math.atan2(dx, dz);
+  }
+  out.build([group], true);
 }
 // the icing on top of a stair rail: [x, z, length, height], along z
 export function railTop(g, x, z, length, y) {
