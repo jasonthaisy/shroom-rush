@@ -200,7 +200,7 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 | 5 | Town monsters A | bramble, piglet, snowdrop, stump (+ grumpy). Extends `makeSculpted` with ears, arms, tail | done |
 | 6 | Town monsters B | jelly, jellykid, slime ×3, kingslime, puffbee, peekamole (+ grumpy); their throwables: puddles, snowball, thorn, snow wall | done |
 | 7 | Guns | all 14 in `makeGun()`: acorn, bramble, ironbark, thunder, longreach, bubble, honey, spark, drill, comet, popper (spinning `userData.key`), pinwheel, tripop, seltzer | done |
-| 8 | Heroes | 5 classes, shield, arrow (see Hero contract). Upgrade approved by Jason 2026-12-26. Finish and check one hero first, then use it as the pattern for the other four | not started |
+| 8 | Heroes | 5 classes, shield, arrow (see Hero contract). Upgrade approved by Jason 2026-12-26. Finish and check one hero first, then use it as the pattern for the other four | done |
 | 9 | Mansion rooms A | walls, floors, stairs, gates, entrances, foyer, courtyard, library | not started |
 | 10 | Mansion rooms B | basement maze, Pendulum Shaft, Big Top, Bunker | not started |
 | 11 | Mansion monsters A | cottonsheep, clockmouse, clownsnuffle, matryoshka ×3, flutterbook (+ grumpy) | not started |
@@ -298,6 +298,13 @@ Shops beyond the fog are no longer drawn, counter guns throw a shadow only withi
 For later: grip at the origin, barrel along +z. `tools/bench/pages/guns.js` shows every gun in the hand and on a counter. Helpers in `guns.py`: `spin`, `loft`, `band`, `bore`, `star`, `leaf`, `grip`, `knobbly`. The muzzle flash starts 0.6 in front of the hand for every gun, halfway along the long barrels, as it always did (batch 14).
 Traps: a `bend` that scales the whole point also moves it along the axis; `lathe` can turn a hollow cone inside out, use a flat `bore` plate; rings round a barrel need as many sides as the barrel.
 
+**Batch 8, done.** `tools/blender/heroes.py` -> `assets/characters/hero-{guard,ranger,mage,rogue,tinker,shield,arrow}.glb` (596 KB together). In play on both maps, on the class cards and for co-op copies. Skeletons and the six used clips are still Kenney's; Kenney's own models are the fallback per file and are only downloaded then.
+One mesh each instead of 2 (Quickfinger 9). Triangles: guard 780 -> 2,014 (14 over budget, accepted), ranger 749 -> 1,941, mage 926 -> 1,949, rogue 974 -> 1,993, tinker 870 -> 1,985, shield 160 -> 266, arrow 58 -> 34; the same again in the shadow pass.
+**The tour hides the hero**, so its averages miss this: each hero in view adds about 1.0-1.2k triangles per pass and saves a draw call per pass (Quickfinger 8 + 6). In the mansion that is another 2% colour, and more with shadows: batches 9 and 10 must make room for it. Frame times not measured for this batch.
+Known: Thornguard is about 18% wider than before (helmet hinges, cape), hit areas untouched. Arrowleaf's arrows touch the hair while sprinting. Boots leave the floor by 2-5 cm at the top of a step.
+For later: `on(joint)` in `heroes.py` ties shapes to one bone or a mix; `grid`, `shell`, `blob`, `star`, `spike`, `weld` there are reusable. `heroPaint` in `sculpted.js` is for models with open undersides. The Shadow Dash decoy is still the old purple shape (batch 14).
+Traps: import and export clips at 30 fps; delete the actions after each hero, or the next gets `.001` names; `bpy.data.actions` is a new object on every access; rims that turn inwards must be oriented as one skin (`grid`); crisp colour borders need two rows of points almost on top of each other; in the bench dispose of a sitting player before drawing class cards.
+
 Mansion batches 9 and 10 have to earn their own room by replacing costly old shapes.
 
 ## For Jason's play test
@@ -312,6 +319,7 @@ Mansion batches 9 and 10 have to earn their own room by replacing costly old sha
 - Batch 5: Bramblecap has five or six extra small thorns, and laughs like King Truffle, as does Snowdrop (both had a tiny "o" mouth). Snuffle's cheeks sit beside its snout and its hooves are darker. Snowdrop has a striped woolly hat, ice buttons, mitten thumbs and a cream stripe in the scarf. Stump has tree rings, a knot on its back, rounded roots and leafy hands.
 - Batch 6: slimes are a flowing bell with a wavy hem (they were a dome on a flat ring); they and King Slime laugh and have painted bubbles, and King Slime's crown has a red lining. Jellybun has two small paws and is a little less see-through. Puffbee has little feet and two-lobed wings. Peekamole has claws, a stubby tail and a small smile, and its daisy pokes out of the moving mound, so it is easier to spot. Bomb marks have a yellow rim and wedges, puddles a shiny rim at their true edge, thorns are spiky burrs.
 - Batch 7: the Bubble Blaster's tank and the seltzer bottle are painted, opaque glass (they were see-through). The Honey Cannon's ball is a dripping beehive, the Acorn Pistol is a real acorn, the Pinwheel Barrage has paper sails (it does not spin, as before), the popper's key is a brass butterfly. The seltzer still floats a little above its counter, as in the original.
+- Batch 8: Thornguard's eyes show through a gold-framed visor (it was an empty dark slot), with a short blue cape, thorned shoulders and a gold star. Arrowleaf has a quiver, a leafy collar and a leaf in the hair. Starcaller smiles slightly (it was a frown), with a night-blue collar and a star on the back. Quickfinger has two pigtails instead of a wide bob. Tinker's face is a dark screen with glowing eyes, with a copper boiler and a spanner on the back. The shield is blue with gold thorns. Heroes no longer darken in the shade of buildings, like the new monsters.
 
 ## Original cost of every monster
 

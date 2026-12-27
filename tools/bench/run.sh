@@ -9,7 +9,7 @@ D=$W/$SIDE; mkdir -p "$D"
 case $SIDE in
   old) [ -d "$D/src" ] || git -C "$REPO" archive 9f872fc | tar -x -C "$D"; PORT=8121;;
   new) for f in assets src vendor style.css; do ln -sfn "$REPO/$f" "$D/$f"; done; cp "$REPO/index.html" "$D/index.html"; PORT=8122;;
-  miss) mkdir -p "$D/assets"; for f in src vendor style.css; do ln -sfn "$REPO/$f" "$D/$f"; done; ln -sfn "$REPO/assets/characters" "$D/assets/characters"; ln -sfn "$REPO/assets/icon" "$D/assets/icon"; cp "$REPO/index.html" "$D/index.html"; PORT=8123;;
+  miss) mkdir -p "$D/assets"; for f in src vendor style.css; do ln -sfn "$REPO/$f" "$D/$f"; done; [ -L "$D/assets/characters" ] && rm "$D/assets/characters"; mkdir -p "$D/assets/characters"; for f in "$REPO"/assets/characters/*; do case $f in */hero-*) ;; *) ln -sfn "$f" "$D/assets/characters/${f##*/}";; esac; done; ln -sfn "$REPO/assets/icon" "$D/assets/icon"; cp "$REPO/index.html" "$D/index.html"; PORT=8123;;
   *) echo "side must be old, new or miss"; exit 2;;
 esac
 cp "$HERE/pages/$PAGE.js" "$D/_$PAGE.js"

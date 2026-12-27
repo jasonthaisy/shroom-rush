@@ -388,6 +388,32 @@ def check(model, name, part):
         seen.add(key)
 
 
+blender = lambda p: Vector((p[0], -p[2], p[1]))   # from game space
+
+
+def blender_mesh(name, part, scale=1, pivot=Vector(), slim=True):
+    """A checked Part as a painted Blender mesh, measured from its pivot."""
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata([blender(v - pivot) * scale for v in part.v], [], part.f)
+    if mesh.validate():
+        print(f'{name}: Blender had to repair this mesh')
+    col = mesh.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT')
+    glow = None if slim and not any(part.g) else mesh.attributes.new('_GLOW', 'FLOAT_VECTOR', 'POINT')
+    tint = None if slim and not any(part.t) else mesh.attributes.new('_TINT', 'FLOAT', 'POINT')
+    for i, (c, g, t) in enumerate(zip(part.c, part.g, part.t)):
+        c = linear(c)
+        col.data[i].color = (*c, part.see.get(i, 1))
+        if glow:
+            glow.data[i].vector = tuple(v * g for v in c)
+        if tint:
+            tint.data[i].value = t
+    mesh.color_attributes.active_color = mesh.color_attributes['Color']
+    mesh.shade_smooth()
+    mesh.materials.append(preview_material())
+    mesh.normals_split_custom_set_from_vertices([blender(n) for n in part.normals()])
+    return mesh
+
+
 def build(model, parts, place=(0, 0, 0), slim=False):
     """slim leaves out glow and tint where a mesh has none, for a smaller file. parts: name -> (Part or None, parent name or None, pivot in game space). Objects are called <model>__<name>."""
     for name, (part, _, _) in parts.items():   # before anything old is removed
@@ -405,29 +431,11 @@ def build(model, parts, place=(0, 0, 0), slim=False):
     box = bpy.data.collections.new(model)
     scene.collection.children.link(box)
     made, pivots = {}, {}
-    blender = lambda p: Vector((p[0], -p[2], p[1]))
     for name, (part, parent, pivot) in parts.items():
         full, pivot = f'{model}__{name}', Vector(pivot)
         mesh = None
         if part:
-            mesh = bpy.data.meshes.new(full)
-            mesh.from_pydata([blender(v - pivot) for v in part.v], [], part.f)
-            if mesh.validate():
-                print(f'{full}: Blender had to repair this mesh')
-            col = mesh.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT')
-            glow = None if slim and not any(part.g) else mesh.attributes.new('_GLOW', 'FLOAT_VECTOR', 'POINT')
-            tint = None if slim and not any(part.t) else mesh.attributes.new('_TINT', 'FLOAT', 'POINT')
-            for i, (c, g, t) in enumerate(zip(part.c, part.g, part.t)):
-                c = linear(c)
-                col.data[i].color = (*c, part.see.get(i, 1))
-                if glow:
-                    glow.data[i].vector = tuple(v * g for v in c)
-                if tint:
-                    tint.data[i].value = t
-            mesh.color_attributes.active_color = mesh.color_attributes['Color']
-            mesh.shade_smooth()
-            mesh.materials.append(preview_material())
-            mesh.normals_split_custom_set_from_vertices([blender(n) for n in part.normals()])
+            mesh = blender_mesh(full, part, 1, pivot, slim)
         o = bpy.data.objects.new(full, mesh)
         box.objects.link(o)
         if parent:

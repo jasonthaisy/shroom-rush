@@ -25,6 +25,10 @@ const softEdge = more => s => {
 };
 paint.onBeforeCompile = softEdge('');
 paint.customProgramCacheKey = () => 'sculpted';
+// the same for heroes, whose hair and capes are open underneath: both sides throw the shadow, or it would have holes
+export const heroPaint = new THREE.MeshLambertMaterial({ vertexColors: true, shadowSide: THREE.DoubleSide });
+heroPaint.onBeforeCompile = paint.onBeforeCompile;
+heroPaint.customProgramCacheKey = paint.customProgramCacheKey;
 // and one for see-through bodies: clearest in the middle, denser towards the outline
 const jelly = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true });
 jelly.onBeforeCompile = softEdge('\n      diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + edge * edge * 0.4));');
