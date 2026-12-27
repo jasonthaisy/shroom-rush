@@ -128,6 +128,11 @@ export function makeSky() {
     m.scale.set(22, h, 22);
     sky.add(m);
   }
+  // clouds and mountains never move: one mesh per colour
+  const by = new Map();
+  for (const m of sky.children.slice(1)) { m.updateMatrix(); const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix); if (!by.has(m.material)) by.set(m.material, []); by.get(m.material).push(...g.attributes.position.array); }
+  sky.children.length = 1;
+  for (const [material, pos] of by) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sky.add(new THREE.Mesh(g, material)); }
   return sky;
 }
 

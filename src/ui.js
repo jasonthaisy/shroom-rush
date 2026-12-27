@@ -17,6 +17,7 @@ export const PERKS = {
 
 export function createUI() {
   let msgTime = 0, hitTime = 0, shownItem = null, shownPerks = null;
+  const tiles = { c: document.createElement('canvas') };
   const mini = $('minimap').getContext('2d');
   const text = (id, v) => { const el = $(id); if (el.textContent !== String(v)) el.textContent = v; };
 
@@ -134,14 +135,14 @@ export function createUI() {
       mini.rotate(player.yaw - Math.PI);
       mini.scale(k, k);
       mini.translate(-player.pos.x, -player.pos.z);
-      // only the tiles near you
-      const ci = Math.floor((player.pos.x + HALF) / CELL), cj = Math.floor((player.pos.z + HALF) / CELL);
-      for (let j = Math.max(0, cj - 26); j < Math.min(N, cj + 26); j++) for (let i = Math.max(0, ci - 26); i < Math.min(N, ci + 26); i++) {
-        const t = map.grid[j * N + i];
-        if (t !== FLOOR && t !== GATE && t !== PROP) continue;
-        mini.fillStyle = t === FLOOR ? '#9a8c68' : t === GATE ? '#e0902c' : '#5c5240';
-        mini.fillRect(-HALF + i * CELL, -HALF + j * CELL, CELL + 0.1, CELL + 0.1);
+      let open = 0; for (const x of map.gates) if (x.open) open++;
+      if (tiles.map !== map || tiles.open !== open) {   // repaint only for a new map or an opened gate
+        Object.assign(tiles, { map, open }); tiles.c.width = tiles.c.height = N;
+        const x = tiles.c.getContext('2d');
+        for (let k = 0; k < N * N; k++) { const t = map.grid[k]; if (t !== FLOOR && t !== GATE && t !== PROP) continue; x.fillStyle = t === FLOOR ? '#9a8c68' : t === GATE ? '#e0902c' : '#5c5240'; x.fillRect(k % N, k / N | 0, 1, 1); }
       }
+      mini.imageSmoothingEnabled = false;
+      mini.drawImage(tiles.c, -HALF, -HALF, N * CELL, N * CELL);
       const dot = (x, z, c, r) => { mini.fillStyle = c; mini.beginPath(); mini.arc(x, z, r, 0, 7); mini.fill(); };
       for (const s of map.stations) if (s.z > -80 || !map.gates[0].sealed) dot(s.x, s.z, '#7ae0ff', 1.3);
       for (const d of g.drops) dot(d.mesh.position.x, d.mesh.position.z, d.item ? '#' + ITEMS[d.type].color.toString(16).padStart(6, '0') : '#70ff70', d.item ? 1.7 : 1.2);

@@ -145,6 +145,8 @@ function newGame() {
   game.player.equip('acorn');
   const start = game.map.start;
   if (start) { game.player.pos.set(start.x, game.map.heightAt(start.x, start.z), start.z); game.player.yaw = start.yaw; }
+  world.updateMatrixWorld(true);
+  world.traverse(o => { if (o.userData.block && !o.children.length) o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; });
   applyLook(game.map.look || TOWN_LOOK);
   setTrack(game.mapId === 'mansion' ? 'mansion' : 'town');
   game.map.updateFlow(game.player.pos.x, game.player.pos.z);
