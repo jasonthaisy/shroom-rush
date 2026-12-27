@@ -1,5 +1,7 @@
 # Graphics upgrade ledger
 
+**Finished 2026-12-27. To make or change an asset, read `docs/blender-guide.md`. This file is history; some of its early statements were overtaken by later batches.**
+
 Single source of truth for the Blender asset upgrade. Goal: noticeably better looking, same frame rate as today.
 Audited 2026-12-26 at commit 9f872fc (three.js r160, Blender 5.3.1). Line numbers refer to that commit.
 
@@ -208,7 +210,7 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 | 13 | Mansion bosses | ticktock, mirage and its clone (+ grumpy) | done |
 | 14 | Items and effects | drops and powerups (`main.js` ~275), `items.js`, `abilities.js`, `pranks.js`, `fx.js`, rockets | done |
 | 15 | Final sweep | anything still old-looking, consistency, both maps, full gate, file sizes, README credits | done |
-| 16 | Guide for future sessions | `CLAUDE.md`, `docs/blender-guide.md`, starter scripts, trial by a fresh agent; see "Batch 16 plan" | not started |
+| 16 | Guide for future sessions | `CLAUDE.md`, `docs/blender-guide.md`, starter scripts, trial by a fresh agent; see "Batch 16 plan" | done |
 
 ## Coordinator notes
 
@@ -222,7 +224,7 @@ How Jason wants it run (his brief of 2026-12-26):
 
 Finish line: every batch committed, 16 included, batch 15 has swept both maps, all checks and frame times pass on the final version (repeat the town timing on a quiet Mac). Then give him: a short summary with before and after numbers per map; a play-test checklist per map (what is new, where, which wave or area, quick ways to late waves with Dev mode in README.md); everything under "For Jason's play test"; the list of commits.
 
-Working files, temporary (a reboot can clear them), in /private/tmp/claude-501/s/924066687874/scratchpad: `briefs/common.md` (every subagent), `briefs/monsters.md` (every monster batch), one `briefs/batchN.md` each (all written); `verify.sh` (tour on both maps and play on old, new and miss, in parallel), `timing.sh town|mansion`, `sheet.sh out.png columns width pictures...`, `monsters.sh kind,kind` (kinds, check, stomp on both sides, then crowd timing in the mansion).
+Working files during the upgrade, temporary; the useful ones are now in `tools/bench`: `briefs/common.md` (every subagent), `briefs/monsters.md` (every monster batch), one `briefs/batchN.md` each (all written); `verify.sh` (tour on both maps and play on old, new and miss, in parallel), `timing.sh town|mansion`, `sheet.sh out.png columns width pictures...`, `monsters.sh kind,kind` (kinds, check, stomp on both sides, then crowd timing in the mansion).
 
 ## Batch 16 plan: guide for future sessions
 
@@ -372,6 +374,10 @@ Known and accepted: three of 3,996 views inside the Big Top are over 4% in colou
 Still code-built, on purpose: sky, mountains, stars, motes, smoke, painted floors, walls and ceilings, window glass, labels, damage numbers, chime rings, and the simple look used when a file is missing.
 Traps: removing all files at once hides bugs, remove one at a time; shadow shapes need a hollowed underside and the same colour format as the piece they join; coarse camera grids miss single costly views (`rooms=<area>&step=2`); in test pages `render()` alone moves neither monsters nor co-op, call `step()`.
 
+**Batch 16, done.** `CLAUDE.md` (rules, loaded in every session), `docs/blender-guide.md` (ten steps, style, recipes, limits, traps, checks), three style pictures, `tools/blender/run.py` and two template scripts, `tools/bench/recheck.sh`, `missing.sh`, `timing.sh`, `sheet.sh` and five more test pages. `kit.py` now refuses to build in any other scene than "Shroom Rush".
+Trial: a fresh agent with only `CLAUDE.md` and the guide built a signpost (865 triangles) and a teapot monster (2,925) in a separate copy of the repo, both as good as their neighbours, without a Blender error. What it stumbled over is corrected: where and when to place a new solid prop, the last-commit comparison, `TYPES` explained, `pieces` with `kinds=`, clearer collision lines in `recheck.sh`. The trial assets were not kept.
+Overtaken statements in this file: the export section (materials are shared, no UVs), heroes are one painted mesh, no shared atlas was made, pine and oak have 66 and 70 triangles.
+
 ## For Jason's play test
 
 (choices made on his behalf, compromises, anything left in the old look, and spots worth a close look)
@@ -439,7 +445,7 @@ import runpy, io, contextlib, traceback
 f = io.StringIO()
 try:
     with contextlib.redirect_stdout(f):   # hides the exporter's log
-        runpy.run_path('/Users/jasonsy/Documents/shroom-rush/tools/blender/NAME.py')
+        runpy.run_path('REPO/tools/blender/NAME.py')
 except Exception: print(traceback.format_exc()[-1500:])
 print([l for l in f.getvalue().splitlines() if 'bytes' in l])   # triangle counts and file size
 ```

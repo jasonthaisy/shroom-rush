@@ -1,4 +1,4 @@
-"""Small modelling kit for Shroom Rush monsters and props. Runs inside Blender (see docs/graphics-upgrade.md).
+"""Small modelling kit for Shroom Rush monsters and props. Runs inside Blender (see docs/blender-guide.md).
 
 Shapes are described in GAME space: x = the model's left, y = up, z = the way it faces, ground at y = 0.
 Colour is painted into the vertices: `color` (sRGB 0-1), `glow` (light it gives off by itself, as a share of its colour)
@@ -377,7 +377,9 @@ def preview_material():
 
 
 def check(model, name, part):
-    """Blender itself crashes on malformed faces, so stop here with an error instead."""
+    """Blender itself crashes on malformed faces, so stop here with an error instead. The same if the wrong scene is open: the other ones are the user's."""
+    if bpy.context.scene.name != 'Shroom Rush':
+        raise RuntimeError(f'the open scene is "{bpy.context.scene.name}", not "Shroom Rush": use tools/blender/run.py')
     seen = set()
     for k, f in enumerate(part.f):
         key = frozenset(f)
