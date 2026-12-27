@@ -6,6 +6,7 @@
 // nature: flowers, pebbles and crystal shards on the ground.
 // hazards: what the town monsters throw or leave behind (see hazards.js).
 // shots: what the mansion monsters throw (see lookMesh in funhouse.js).
+// bossfx: the hands and rings of Tick-Tock's attacks (see hazards.js), and Mirage's shine (see finishMirage in funhouse-models.js).
 // guns: one piece per gun, called gun_<id> (see makeGun in models.js).
 // mansion_a: the mansion's mouldings, stairs, gates and entrances, and its foyer, courtyard and library (see mansion-shell.js).
 // mansion_b: the furniture of its basement, shaft, Big Top and bunker (see mansion-rooms.js).
@@ -16,7 +17,7 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { finish, addGlow } from './sculpted.js';
 import { BLOCK, blockOf, tagBlock } from './optimize.js';
 
-const FILES = ['town', 'square', 'areas', 'fields', 'hollow', 'nature', 'hazards', 'shots', 'guns', 'mansion_a', 'mansion_b'];
+const FILES = ['town', 'square', 'areas', 'fields', 'hollow', 'nature', 'hazards', 'shots', 'bossfx', 'guns', 'mansion_a', 'mansion_b'];
 const sources = new Map();   // piece -> the shape as it came from Blender
 const shapes = new Map();    // piece + colour -> the shape as the game draws it, shared by every copy
 

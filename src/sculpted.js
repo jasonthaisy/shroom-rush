@@ -7,8 +7,8 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { DOLL_PAINT } from './funhouse-models.js';
 
 const FILES = ['puffcap', 'king', 'bramble', 'piglet', 'snowdrop', 'stump', 'jelly', 'slime', 'kingslime', 'puffbee', 'peekamole',
-  'cottonsheep', 'clockmouse', 'clownsnuffle', 'matryoshka', 'flutterbook', 'gumball', 'piejester', 'jackbox', 'tintock'];
-const SIZES = { jelly: ['jellykid'], slime: ['slimemid', 'slimekid'], matryoshka: ['matryoshkamid', 'matryoshkakid'] };   // smaller ones that share a file and its shapes
+  'cottonsheep', 'clockmouse', 'clownsnuffle', 'matryoshka', 'flutterbook', 'gumball', 'piejester', 'jackbox', 'tintock', 'ticktock', 'mirage'];
+const SIZES = { jelly: ['jellykid'], slime: ['slimemid', 'slimekid'], matryoshka: ['matryoshkamid', 'matryoshkakid'], mirage: ['mirageclone'] };   // others that share a file and its shapes
 const DUSK = new THREE.Color(0xa890c8);   // grumpy twins: the same deeper, duskier shade as the code-built ones
 const kits = new Map();                   // monster type -> pieces shared by every monster of that type
 
@@ -72,6 +72,7 @@ export function finish(source, shade, clear = seeThrough(source), dyes = null) {
 
 // Bodies with a `shadow` piece throw the shadow of that simple shape; for other pieces it is called `cap_shadow` and so on.
 // It waits at the end of the piece's own mesh, outside the range that is normally drawn, so it costs no draw call.
+// Arms without such a shape throw no shadow if the body has one: they are part of the body's.
 function castSimple(renderer, object, camera, shadowCamera, geometry) {
   const { simple } = geometry.userData;
   geometry.setDrawRange(simple, geometry.index.count - simple);
@@ -144,11 +145,12 @@ export function makeSculpted(id) {
   const lips = pieces(['lips'], { visible: !grumpy });
   const [cone] = pieces(['cone'], { parent: root, visible: false });   // the honk's reach
   if (cone) cone.material = sound;
-  const fun = Object.fromEntries(['key', 'balls', 'lid', 'crank', 'spring', 'head'].map(name => [name, pieces([name], { shadow: name === 'lid' || name === 'head' })[0]]));   // what funhouse.js moves
+  const fun = Object.fromEntries(['key', 'balls', 'lid', 'crank', 'spring', 'head', 'min', 'hour', 'pend', 'door', 'bird'].map(name => [name, pieces([name], { shadow: name === 'lid' || name === 'head' })[0]]));   // what funhouse.js moves
   if (fun.head) fun.head.visible = fun.spring.visible = false;   // until the box opens
-  pieces(['glass']);   // after the balls inside it
+  if (fun.bird) fun.bird.visible = false;   // until the cuckoo calls
+  pieces(['glass']);   // after what is inside it
   return {
-    root, body, cap, ears: pieces(EARS, { shadow: !kit.ear_R?.small }), arms: pieces(ARMS, solid), wings: pieces(WINGS, solid), tail: pieces(['tail'])[0] || null,
+    root, body, cap, ears: pieces(EARS, { shadow: !kit.ear_R?.small }), arms: pieces(ARMS, { shadow: !kit.shadow || !!kit.arm_R_shadow }), wings: pieces(WINGS, solid), tail: pieces(['tail'])[0] || null,
     feet: pieces(FEET, { parent: root }), mound: pieces(['mound'], { parent: root, visible: false, shadow: true })[0] || null,   // the heap of earth over a digger
     eyes: { open: pieces(['eyes_open']), shut: pieces(['eyes_shut'], hidden), ko: pieces(grumpy ? ['eyes_ko'] : ['eyes_ko', 'mouth_ko'], hidden), lips },
     fun: { ...fun, cone, bells: pieces(['bell_R', 'bell_L'], { parent: cap }) },

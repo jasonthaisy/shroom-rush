@@ -1,5 +1,6 @@
 // What the town monsters throw or leave on the ground: snowballs, thorns, snow walls, sticky puddles, buried bombs and
 // the red ring under a stomp. Sculpted in tools/blender/town_monsters_b.py (assets/props/hazards.glb), with the simple shapes as fallback.
+// The hands and rings of Grandpa Tick-Tock come from tools/blender/mansion_bosses.py (assets/props/bossfx.glb).
 // Only looks: how far each one reaches is decided in monsters.js.
 import * as THREE from '../vendor/three.module.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
@@ -42,6 +43,35 @@ export function warnRing(radius) {
     propShape('warnmark').clone().scale(radius / 7, 1, 1).rotateY(-at(k) + Math.PI / 2).translate(Math.cos(at(k)) * radius, 0, Math.sin(at(k)) * radius))));
   ring.add(new THREE.Mesh(ringShapes.get(radius), propPaint));
   return ring;
+}
+
+// ---------- Grandpa Tick-Tock's attacks ----------
+// a hand sweeping round at shin height: a bar 1 long to stretch along z, and its point
+const barGeo = new THREE.BoxGeometry(0.5, 0.5, 1).translate(0, 0, 0.5), tipGeo = new THREE.ConeGeometry(0.4, 0.7, 6).rotateX(Math.PI / 2);
+const handMat = new THREE.MeshLambertMaterial({ color: 0xf0c040, emissive: 0x7a5200 });
+export function clockHand() {
+  const painted = hasProps('tick_bar') && hasProps('tick_tip'), pivot = new THREE.Group();
+  const bar = painted ? new THREE.Mesh(propShape('tick_bar'), propPaint) : new THREE.Mesh(barGeo, handMat);
+  const tip = painted ? new THREE.Mesh(propShape('tick_tip'), propPaint) : new THREE.Mesh(tipGeo, handMat);
+  pivot.add(bar, tip);
+  return { pivot, bar, tip };
+}
+
+// A chime ring: scale it to its radius. It reaches from 0.5 inside to 0.3 outside of that at any size, so the shape
+// is drawn at radius 10 and the shader keeps only each point's distance from there.
+const ringGeo = new THREE.RingGeometry(9.5, 10.3, 64).rotateX(-Math.PI / 2);
+const ringMat = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false });
+ringMat.onBeforeCompile = s => {
+  s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `float size = length(modelMatrix[0].xyz), reach = length(position.xz);
+    vec3 transformed = vec3(position.xz / reach * max(0.01, size + reach - 10.0) / size, 0.0).xzy;`);
+};
+ringMat.customProgramCacheKey = () => 'chime';
+export function chimeRing() {
+  const painted = hasProps('tick_ring');
+  ringMat.vertexColors = painted;
+  ringMat.color.setHex(painted ? 0xffffff : 0xffd860);
+  ringMat.opacity = painted ? 1 : 0.85;
+  return new THREE.Mesh(painted ? propShape('tick_ring') : ringGeo, ringMat);
 }
 
 // ---------- in the air, and the wall ----------

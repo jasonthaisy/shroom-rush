@@ -205,7 +205,7 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 | 10 | Mansion rooms B | basement maze, Pendulum Shaft, Big Top, Bunker | done |
 | 11 | Mansion monsters A | cottonsheep, clockmouse, clownsnuffle, matryoshka ×3, flutterbook (+ grumpy) | done |
 | 12 | Mansion monsters B | gumball, piejester, jackbox, tintock (+ grumpy); their throwables (`lookMesh`, `funhouse.js` 50-75) | done |
-| 13 | Mansion bosses | ticktock, mirage and its clone (+ grumpy) | not started |
+| 13 | Mansion bosses | ticktock, mirage and its clone (+ grumpy) | done |
 | 14 | Items and effects | drops and powerups (`main.js` ~275), `items.js`, `abilities.js`, `pranks.js`, `fx.js`, rockets | not started |
 | 15 | Final sweep | anything still old-looking, consistency, both maps, full gate, file sizes, README credits | not started |
 | 16 | Guide for future sessions | `CLAUDE.md`, `docs/blender-guide.md`, starter scripts, trial by a fresh agent; see "Batch 16 plan" | not started |
@@ -337,6 +337,14 @@ Fixed on the way: the host drew homing planes cream while guests saw them reddis
 For later: any piece can have its own simple shadow, `<piece>_shadow`. Pieces called `balls`, `lid`, `crank`, `spring`, `head`, `glass`, `bell_R/L` are picked up by the loader. Helpers: `globe80`, `dart`, `star`, `pie`, `ribbon`, `boxy`, `metal`, `cloth`.
 Traps: flat shapes vanish when seen head-on (planes are closed wedges with raised wings); mark what must stay white on grumpy twins `tint=0`.
 
+**Batch 13, done.** `tools/blender/mansion_bosses.py` -> `assets/monsters/{ticktock,mirage}.glb` (204 / 231 KB; Mirage's clone uses the same file) and `assets/props/bossfx.glb` (28 KB: clock hands, chime ring, mirror shine). Boss waves of the mansion. All monsters of both maps are now sculpted.
+Triangles, plain: Ticktock 5,491 -> 4,188, Mirage 10,422 -> 6,300, clone 10,398 -> 6,276; meshes 14 / 10 / 9 -> 13 / 9 / 8. One rise: colour triangles during Ticktock's 3.6 s chime, 5,699 -> 5,916 (painted ring edges); with shadows it is lower.
+Frame times, M5: whole fights, median, 1.5-1.7 -> 1.0-1.1 ms (subagent); 100 bosses in view 4.7-4.9 -> 3.0-3.1 ms, every kind faster in every round (coordinator).
+Fights replayed by the subagent with the same random numbers: attacks, positions, hits and timing identical frame by frame, with and without the Blender files. Mirage and clone: 0 pixels differ over 9 poses x 4 directions once her round floor shadow is off; that shadow is her "tell" in the original and stays. The old game leaked 33 shapes per round of fights, the new one none.
+Kept from the original: chime rings hurt up to 0.5 outside their middle line but are drawn only to 0.3.
+For later: `chimeRing()` in `hazards.js` is one shared ring of constant width for any radius (set `scale`). `face()` can draw on a plate held in front of a dial. Helpers: `facing`, `shape`, `star`, `heart`, `curl`.
+Traps: slanted light painted into a round grid turns blotchy, lay strips on it; a patch with one ring of points sinks into a curved body, use two; three.js uses `Math.random` for ids, so seeded comparisons must filter that.
+
 ## For Jason's play test
 
 (choices made on his behalf, compromises, anything left in the old look, and spots worth a close look)
@@ -354,6 +362,7 @@ Traps: flat shapes vanish when seen head-on (planes are closed wedges with raise
 - Batch 10: Basement: mushroom lanterns hang on up to two sides of every other maze pillar (the old glowing balls were buried inside the pillars). Shaft: the window has bars and a scalloped beam; the bob is a round clock case of the same size. Big Top: spotlight beams hang from stage lamps and widen downwards (the old cones were widest at the ceiling), entrances are trap doors and tent flaps, landings have a fringe; pad posts have cut corners while their collision stays square; the camera keeps off landing edges and open stairs. Bunker: the walls are earth with stones (they looked like planks), with fruit and potions on three crates and glowing mushrooms by the boulders: is it bright enough?
 - Batch 11: Clockmouse has a small clock on its tummy (it was two loose hands), whiskers and a curly tail. Clownsnuffle has clown make-up, a striped hat and a pleated ruff; its honk cone is round with bright rings and denser: clear enough, and not too much? The dolls wear a headscarf with brown hair and painted flowers, and are about 8% narrower. Flutterbook's loose pages reach 0.51 behind it (they reached 0.15) with an unchanged hit area, so shots at the page tips from the side can miss. The sheep has a candy-floss tuft and drooping ears.
 - Batch 12: Gumball's sweet chute is on its back (under the mouth it read as a second mouth). Piejester has blue diamonds, coloured sleeves and floppy horns. Jackbox has gold stars, a pink lid lining and a friendlier clown head. Tintock has brown hair, epaulettes and a feather plume, and still no visible gun, as before. Homing paper planes now look red and yellow for solo players and hosts too (only co-op guests saw a colour before): easy enough to spot on the red carpet? The flying bird has a chick's face.
+- Batch 13: Lord Ticktock wears a gold crown (it was loose floating spikes), has a gold button nose, a night-sky pendulum window, white gloves and a cuckoo house with a heart on its door. Mirage has spiral scrolls, pink gems, slightly larger eyes and a heart on her wooden back. Her glare is a little whiter: clear enough, or too much? Clock hands and chime rings have a dark plum edge: easy to read on the carpet, whose border is gold too? As in the original, a chime ring hurts slightly outside its drawn edge (0.2): say if the drawing should be widened to match.
 
 ## Original cost of every monster
 

@@ -23,7 +23,7 @@ import * as THREE from '../vendor/three.module.js';
 import { sfx } from './audio.js';
 import { DOLL_PAINT } from './funhouse-models.js';
 import { part } from './models.js';
-import { snowball, thornball } from './hazards.js';
+import { chimeRing, clockHand, snowball, thornball } from './hazards.js';
 import { hasProps, propPaint, propShape } from './props.js';
 import { WALK_SPEED } from './player.js';
 
@@ -456,25 +456,17 @@ function tickArena(rig) {
   if (rig.arena) return rig.arena;
   const group = new THREE.Group();
   rig.root.add(group);
-  const barGeo = new THREE.BoxGeometry(0.5, 0.5, 1);
-  barGeo.translate(0, 0, 0.5);
-  const handMat = new THREE.MeshLambertMaterial({ color: 0xf0c040, emissive: 0x7a5200 });
   const hands = [0, 1].map(() => {
-    const pivot = new THREE.Group(), bar = new THREE.Mesh(barGeo, handMat);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.7, 6).rotateX(Math.PI / 2), handMat);
-    pivot.add(bar, tip);
-    pivot.position.y = TICK.shin;
-    pivot.visible = false;
-    group.add(pivot);
-    return { pivot, bar, tip };
+    const hand = clockHand();
+    hand.pivot.position.y = TICK.shin;
+    hand.pivot.visible = false;
+    group.add(hand.pivot);
+    return hand;
   });
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd860, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
   const rings = [0, 1, 2].map(() => {
-    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.2, 8), ringMat);
-    mesh.rotation.x = -Math.PI / 2;
+    const mesh = chimeRing();
     mesh.position.y = 0.1;
     mesh.visible = false;
-    mesh.userData.r = -1;
     group.add(mesh);
     return mesh;
   });
@@ -513,13 +505,8 @@ function tickAnimate(m, dt, look, rig, fun, body) {
   // chime rings
   const radii = st === 'chime' ? tickRings(e) : [0, 0, 0];
   A.rings.forEach((mesh, i) => {
-    const r = radii[i];
-    mesh.visible = r > 0;
-    if (r > 0 && Math.abs(mesh.userData.r - r) > 0.03) {
-      mesh.geometry.dispose();
-      mesh.geometry = new THREE.RingGeometry(Math.max(0.01, r - TICK.band), r + TICK.band * 0.6, Math.min(64, 16 + Math.ceil(r * 4)));
-      mesh.userData.r = r;
-    }
+    mesh.visible = radii[i] > 0;
+    if (mesh.visible) mesh.scale.setScalar(radii[i]);
   });
   if (st === 'chime') {
     const due = Math.min(TICK.rings, Math.floor(e / TICK.bong) + 1);
@@ -637,7 +624,7 @@ function mirageAnimate(m, dt, rig, fun, body) {
   if (!on) return;
   const k = glare ? Math.min(1, (MIR.glare - m.stateT) / 0.2) : Math.min(1, (MIR.cue - m.stateT) / MIR.cue);
   fun.sheenMat.color.setHex(glare ? 0xffffff : 0xa8ecff);
-  fun.sheenMat.opacity = glare ? (0.42 + 0.14 * Math.sin(m.age * 28)) * k : 0.1 + 0.22 * k * (0.5 + 0.5 * Math.sin(m.age * 18));
+  fun.sheenMat.opacity = glare ? (0.5 + 0.14 * Math.sin(m.age * 28)) * k : 0.1 + 0.22 * k * (0.5 + 0.5 * Math.sin(m.age * 18));
   fun.streak.visible = glare;
   fun.streak.position.x = ((m.age * 1.7) % 1) * 1.3 - 0.65;
   fun.sparks.forEach((sp, i) => {
