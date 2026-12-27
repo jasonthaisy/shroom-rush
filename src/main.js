@@ -6,7 +6,7 @@ import { loadCharacters } from './characters.js';
 import { createCoop, MAX_PLAYERS } from './coop.js';
 import { heroInfo, HEROES } from './classes.js';
 import { createPlayer } from './player.js';
-import { createMonsters, damageScale } from './monsters.js';
+import { createMonsters, damageScale, TYPES } from './monsters.js';
 import { createWaves, POWERUPS } from './waves.js';
 import { GLARE_BACK, REFLECT_CAP } from './funhouse.js';
 import { GUNS, newGun, fire } from './weapons.js';
@@ -15,7 +15,8 @@ import { PRANKS, IMMUNE, createPrankLooks } from './pranks.js';
 import { makeSky } from './scenery.js';
 import { ITEMS, createItems } from './items.js';
 import { createUI, PERKS } from './ui.js';
-import { part, makeGun, label, freeLabels } from './models.js';
+import { part, makeGun, makeMonster, label, freeLabels } from './models.js';
+import { FUNHOUSE_MODELS } from './funhouse-models.js';
 import { initAudio, suspendAudio, toggleMute, sfx, volumes, setVolume, setTrack } from './audio.js';
 
 const canvas = document.getElementById('view');
@@ -115,6 +116,26 @@ function buildStations(map) {
   }
 }
 
+// Building and drawing a monster type for the first time takes long enough to feel (Mirage most of all). So each type
+// of the chosen map is drawn once, far too small to see, one type per frame while the menu or the first countdown is up.
+const warmed = new Set();
+let warming = [], warmRig = null;
+function warmMap() {
+  const funhouse = t => FUNHOUSE_MODELS.has(t.replace('g-', '')) || t.endsWith('cottonsheep');
+  warming = Object.keys(TYPES).filter(t => !warmed.has(t) && funhouse(t) === (game.mapId === 'mansion'));
+}
+function warmNext() {
+  if (warmRig) { scene.remove(warmRig); warmRig = null; }
+  const type = warming.shift();
+  if (!type) return;
+  warmed.add(type);
+  warmRig = makeMonster(type).root;
+  warmRig.traverse(o => { o.visible = true; });   // also the pieces that only show now and then
+  warmRig.scale.setScalar(1e-4);
+  camera.getWorldDirection(warmRig.position).multiplyScalar(3).add(camera.position);
+  scene.add(warmRig);
+}
+
 function newGame() {
   if (world) {
     // free the old map's graphics memory (shared shapes are simply re-uploaded)
@@ -152,6 +173,7 @@ function newGame() {
   setTrack(game.mapId === 'mansion' ? 'mansion' : 'town');
   game.map.updateFlow(game.player.pos.x, game.player.pos.z);
   game.player.update(0.001, {}, game.map, false);
+  warmMap();
 }
 
 // Choosing a map builds it right away (it takes a blink) and shows it behind the menu.
@@ -598,6 +620,7 @@ function render(dt = 0) {
   sun.intensity = shown.sun - dusk * 1.5;
   if (look.sky) for (const [material, base] of skyColors) material.color.copy(base).multiply(tint.setRGB(1 - dusk * 0.8, 1 - dusk * 0.8, 1 - dusk * 0.55));
   game.map.animate(clock, game.state === 'paused' ? 0 : dt, focus);
+  warmNext();
   renderer.shadowMap.needsUpdate = !(shadowTick++ & 1);
   renderer.render(scene, camera);
 }
