@@ -341,7 +341,7 @@ def shrine():
     """Perk shrine: a leafy stone cup holding a glossy orb in the perk's colour."""
     g = Part(0)
     g.box((0, 0.2, 0), (1.8, 0.4, 1.8), stone(0.4), bevel=0.09, skip=('-y',))
-    g.lathe([(0.78, 0.4), (0.62, 0.56), (0.36, 0.72), (0.3, 1.05), (0.44, 1.32), (0.66, 1.5), (0.68, 1.6), (0.5, 1.6)], 12, lambda p, t, a: mix(STONE_DARK, mix(STONE, STONE_LIGHT, smooth(1.1, 1.6, p.y)), smooth(0.3, 0.9, p.y) * 0.7 + 0.3 * smooth(1.2, 1.6, p.y)), away=(0, 1.0, 0))
+    g.lathe([(0.78, 0.4), (0.62, 0.56), (0.36, 0.72), (0.3, 1.05), (0.44, 1.32), (0.66, 1.5), (0.68, 1.6), (0.5, 1.6), (0.0, 1.54)], 12, lambda p, t, a: mix(STONE_DARK, mix(STONE, STONE_LIGHT, smooth(1.1, 1.6, p.y)), smooth(0.3, 0.9, p.y) * 0.7 + 0.3 * smooth(1.2, 1.6, p.y)), away=(0, 1.0, 0))
     for k in range(6):   # leaves folded over the rim
         a = k / 6 * TAU
         o, s = Vector((math.sin(a), 0, math.cos(a))), Vector((math.cos(a), 0, -math.sin(a)))

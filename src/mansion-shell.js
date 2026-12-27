@@ -275,7 +275,7 @@ export function furnish(groups, { CX, CZ, UPPER, flowers }) {
   for (const z of [10, 26, 42]) for (const s of [-1, 1]) prop(foyer, 'lollilamp', s * 7.5, 0, z, s > 0 ? 0xff7aa8 : 0x7ad0ff);
   for (const [n, [x, z]] of [[-45, -45], [-13, -45], [-45, -13], [-13, -13]].entries()) both(court, 'hedge', x, UPPER, z, n % 2 * Math.PI);
   for (const [n, [x, z]] of [[-37, -47], [-21, -47], [-37, -11], [-21, -11]].entries()) both(court, 'topiary', x, UPPER, z, n * 1.3);
-  for (const [n, [x, z, color]] of flowers.entries()) { const m = prop(court, 'flower_trim', x, UPPER, z, color); m.rotation.y = n * 2.4; m.scale.setScalar(1.7 + n % 3 * 0.25); }
+  for (const [n, [x, z, color]] of flowers.entries()) { for (const piece of ['flower_trim', 'flower_back_trim']) { const m = prop(court, piece, x, UPPER, z, color); m.rotation.y = n * 2.4; m.scale.setScalar(1.7 + n % 3 * 0.25); } }
   for (const [x, z] of [[-53, -53], [-5, -53], [-53, -7], [-5, -7]]) prop(court, 'gardenlamp', x, UPPER, z);
   for (const [n, [x, z]] of [[8, -52], [50, -8]].entries()) prop(library, 'globe', x, UPPER, z).rotation.y = n * 2.5;
   for (const [x, z] of [[24, -44], [46, -44], [24, -24], [46, -24], [16, -8], [40, -8]]) prop(library, 'readinglamp', x, UPPER, z);

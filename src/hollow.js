@@ -1,7 +1,7 @@
 // Moonlit Hollow: the second half of the world, hidden until wave 10 is cleared.
 import * as THREE from '../vendor/three.module.js';
 import { part } from './models.js';
-import { hasProps, prop, mushroom } from './props.js';
+import { hasProps, prop, leafPaint, mushroom } from './props.js';
 import { bake, runWater } from './scenery.js';
 
 export const HOLLOW_AREAS = {
@@ -128,7 +128,7 @@ export function buildHollow(scene, house, block) {
   }
   buildMineshaft([corner(), corner(), corner()], block);
   buildMarket(corner(), block);
-  corners.forEach(bake);
+  corners.forEach(group => bake(group));
 }
 
 // a crystal cluster on a rock base
@@ -279,6 +279,7 @@ export function makeCover(scene) {
       const tree = prop(cover, 'pine', x, 0, -77 - Math.abs(x % 2) * 0.4);
       tree.rotation.y = x;
       tree.scale.setScalar(1.12);
+      tree.material = leafPaint;
       prop(cover, 'bush', x, 0, -76.6).rotation.y = x * 0.4;
       continue;
     }

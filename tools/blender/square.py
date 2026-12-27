@@ -209,7 +209,9 @@ def mill():
             t.poly([(x - 0.02, 0.15, 3.21), (x + 0.02, 0.15, 3.21), (x + 0.02, 2.0, 3.21), (x - 0.02, 2.0, 3.21)], (0, 0, 1), rgb(0x5c2e1e))
         rows = [[t._vert((x, y, z), mix(STONE if z > 3 else STONE_DARK, STONE_LIGHT, smooth(0.2, 2.2, y) if z > 3 else 0.3), 0, 0) for x, y in arch(r, 0, 6)] for r, z in ((0.95, 2.6), (0.93, 3.34), (0.68, 3.34), (0.66, 3.15))]
         t._faces([[a[i], a[i + 1], b[i + 1], b[i]] for a, b in zip(rows[:3], rows[1:3]) for i in range(8)], (0, 1.0, 2.4))
-        t._faces([[rows[2][i], rows[2][i + 1], rows[3][i + 1], rows[3][i]] for i in range(8)], (0, 1.0, 9))
+        for i in range(8):   # the inner edge looks at the door
+            at = (t.v[rows[2][i]] + t.v[rows[2][i + 1]]) / 2
+            t._faces([[rows[2][i], rows[2][i + 1], rows[3][i + 1], rows[3][i]]], (at.x * 5, 1.2 + (at.y - 1.2) * 5, 3.2))
         t.box((0, 0.1, 3.42), (1.8, 0.2, 0.6), stone(0.2), bevel=0.05, skip=('-y',))
         t.ball((0.42, 1.1, 3.25), (0.15, 0.15, 0.15), 5, 2, lambda p, k, a: mix(GOLD, GOLD_LIGHT, k), glow=0.2)
         turned(t, start, a)
@@ -224,7 +226,7 @@ def mill():
         p = line[i].lerp(line[i + 1], k - i) + Vector((-d.y, d.x, 0)) * lift
         return p.x, p.y
     red = rgb(0xb8452f)
-    g.lathe([on(v) for v in (0, 0.3, 0.6, 1)] + [(3.46, 6.76), (2.3, 6.95)], seg, lambda p, k, a: mix(rgb(0x6a2a22), red, 0.3) if k < 0.7 else WOOD_DARK if k > 0.9 else WOOD, away=(0, 7.6, 0))
+    g.lathe([on(v) for v in (0, 0.3, 0.6, 1)] + [(on(1)[0] * 1.02 + 0.05, on(1)[1] + 0.07), (3.46, 6.76), (2.3, 6.95)], seg, lambda p, k, a: mix(rgb(0x6a2a22), red, 0.3) if k < 0.7 else WOOD_DARK if k > 0.9 else WOOD, away=(0, 7.6, 0))
     rows = ((0.16, 6), (0.37, 9), (0.58, 12), (0.79, 15), (1.0, 18))
     v0 = 0.0
     for row, (v1, n) in enumerate(rows):

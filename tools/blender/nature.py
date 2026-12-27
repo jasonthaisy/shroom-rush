@@ -38,6 +38,16 @@ def flower():
     return g
 
 
+def flower_back():
+    """The undersides of the petals, for flowers that stand near eye level in the mansion. The town draws its flowers from both sides."""
+    whole, g = flower(), Part(0)
+    for f in whole.f[:15]:   # the petals come first
+        g._faces([[g._vert(whole.v[i], tuple(c * 0.8 for c in whole.c[i]), 0.05, 1) for i in f]], whole.v[f[0]] + UP)
+    for i in range(len(g.v)):
+        g.n[i] = UP
+    return g
+
+
 def pebble(seed, size, seg):
     """A smooth, slightly lopsided stone, open underneath."""
     rnd = random.Random(seed)
@@ -75,7 +85,7 @@ def shard():
 
 
 def run():
-    pieces = {'flower_trim': flower(), 'pebble0_trim': pebble(3, (0.17, 0.13, 0.14), 7), 'pebble1_trim': pebble(8, (0.13, 0.1, 0.17), 6), 'shard_trim': shard()}
+    pieces = {'flower_trim': flower(), 'flower_back_trim': flower_back(), 'pebble0_trim': pebble(3, (0.17, 0.13, 0.14), 7), 'pebble1_trim': pebble(8, (0.13, 0.1, 0.17), 6), 'shard_trim': shard()}
     parts = {'root': (None, None, (0, 0, 0))}
     parts.update({n: (p, 'root', (0, 0, 0)) for n, p in pieces.items()})
     made = build('nature', parts, (0, 100, 0), slim=True)

@@ -120,8 +120,9 @@ def cellarlamp():
 
 
 # ---------- Pendulum Shaft ----------
-def cog(teeth):
-    """A brass cogwheel of radius 1 (1.13 with its teeth) on a wall, turning about its middle; 0.5 thick. Tinted by the game."""
+def cog(teeth, both=False):
+    """A brass cogwheel of radius 1 (1.13 with its teeth), turning about its middle; 0.5 thick. Tinted by the game.
+    It hangs on a wall and has no back; `both`: seen from two sides, as in the foyer window."""
     g = Part(1)
     lo, main, hi = (0.52, 0.34, 0.3), (0.86, 0.76, 0.66), (1, 1, 1)
     edge = []
@@ -130,9 +131,19 @@ def cog(teeth):
             edge.append(((t + d) / teeth * TAU, r))
     at = lambda a, r, z: Vector((math.sin(a) * r, math.cos(a) * r, z))
     n, m = len(edge), teeth
-    back = [g._vert(at(a, r, -0.25), lo, 0.02, None) for a, r in edge]
-    rim = [g._vert(at(a, r - 0.05, 0.25), mix(main, lo, 0.55), 0.05, None) for a, r in edge]
-    g._faces([[back[k], back[(k + 1) % n], rim[(k + 1) % n], rim[k]] for k in range(n)], (0, 0, 0))
+    rims = [[g._vert(at(a, r - d, z), mix(main, lo, m_), 0.05, None) for a, r in edge] for z, d, m_ in (((-0.25, 0.05, 0.55), (0, 0, 0.8), (0.25, 0.05, 0.55)) if both else ((-0.25, 0, 1), (0.25, 0.05, 0.55)))]
+    for back, rim in zip(rims, rims[1:]):
+        g._faces([[back[k], back[(k + 1) % n], rim[(k + 1) % n], rim[k]] for k in range(n)], (0, 0, 0))
+    for side in range(2 if both else 1):
+        start = len(g.v)
+        cog_front(g, edge, m, at, lo, main, hi)
+        if side:
+            g.move(start, turn(math.pi, 'Y'))
+    return g
+
+
+def cog_front(g, edge, teeth, at, lo, main, hi):
+    n, m = len(edge), teeth
     face = [g._vert(at(a, r - 0.05, 0.25), hi if r > 1 else mix(main, hi, 0.45), 0.1, None) for a, r in edge]
     ring = [g._vert(at((k + 0.5) / m * TAU, 0.6, 0.25), mix(main, lo, 0.4), 0.06, None) for k in range(m)]
     for i in face + ring:
@@ -145,13 +156,16 @@ def cog(teeth):
     deep = [g._vert(at((k + 0.5) / m * TAU, 0.66, -0.1), rgb(0x3e2016), 0, 0) for k in range(m)]
     mid = g._vert((0, 0, -0.1), rgb(0x7a4628), 0, 0)
     g._faces([[deep[k], deep[(k + 1) % m], mid] for k in range(m)], (0, 0, -9))
+    lip = [[g._vert(at((k + 0.5) / m * TAU, r, z), mix(main, lo, 0.85), 0.02, None) for k in range(m)] for r, z in ((0.66, -0.1), (0.6, 0.25))]
+    for k in range(m):   # the wall of the hollow looks inwards
+        a = (k + 1) / m * TAU
+        g._faces([[lip[0][k], lip[0][(k + 1) % m], lip[1][(k + 1) % m], lip[1][k]]], at(a, 2, 0))
     for k in range(5):   # spokes
         a, side = k / 5 * TAU, Vector((math.cos(k / 5 * TAU), -math.sin(k / 5 * TAU), 0))
         g.poly([at(a, 0.2, 0.2) - side * 0.12, at(a, 0.2, 0.2) + side * 0.12, at(a, 0.63, 0.2) + side * 0.08, at(a, 0.63, 0.2) - side * 0.08], FRONT, lambda p: mix(main, hi, 0.5 + p.y), 0.06)
     s = len(g.v)
     g.lathe([(0.32, 0.16), (0.28, 0.32), (0.2, 0.35), (0, 0.42)], 7, lambda p, k, a: mix(PINK_DARK, PINK, k) if k > 0.5 else mix(GOLD, GOLD_LIGHT, k), glow=0.1, tint=0, away=(0, 0, 0))
     g.move(s, turn(math.pi / 2, 'X'))
-    return g
 
 
 def pivot():
@@ -224,6 +238,7 @@ def lintel():
     for k in range(7):   # scallops along its lower edge
         x, c = (k - 3) * 2.0, RED if k % 2 else ICING
         g.poly([(x - 0.98, -1.4, 2.04), (x - 0.8, -1.72, 2.05), (x - 0.35, -1.92, 2.05), (x + 0.35, -1.92, 2.05), (x + 0.8, -1.72, 2.05), (x + 0.98, -1.4, 2.04)], FRONT, lambda p: mix(mix(c, PINK_DARK, 0.4), c, smooth(-1.5, -1.9, p.y)), 0.05)
+        g.poly([(x - 0.98, -1.4, 2.03), (x - 0.8, -1.72, 2.04), (x - 0.35, -1.92, 2.04), (x + 0.35, -1.92, 2.04), (x + 0.8, -1.72, 2.04), (x + 0.98, -1.4, 2.03)], (0, 0, -1), lambda p: mix(c, PINK_DARK, 0.35), 0.05)   # and from the foyer
     return g
 
 
@@ -273,6 +288,7 @@ def padcap():
     """The head of a post: a golden plate with a scalloped cloth under it. Its top is y = 0."""
     g = Part(0)
     prism(g, [(0.9, 0.24, -0.34), (1.0, 0.26, -0.2), (1.0, 0.26, -0.06), (0.93, 0.25, 0.0)], lambda i, corner, side: mix(GOLD_DARK, GOLD_LIGHT, (0.1, 0.5, 1.0, 0.8)[i]), glow=0.07, top=True)
+    g.poly([(x, -0.34, z) for x, z in ((-0.66, 0.9), (0.66, 0.9), (0.9, 0.66), (0.9, -0.66), (0.66, -0.9), (-0.66, -0.9), (-0.9, -0.66), (-0.9, 0.66))], -UP, GOLD_DARK, 0.03)   # seen from the ground
     for k in range(4):
         s = len(g.v)
         for j in range(3):
@@ -561,7 +577,7 @@ def cavemound():
 
 
 def run():
-    pieces = {'cellarlamp_trim': cellarlamp(), 'cog10': cog(10), 'cog8': cog(8), 'pendpivot': pivot(), 'pendbob': bob(), 'pendrod': rod(), 'shaftlamp': shaftlamp(),
+    pieces = {'cellarlamp_trim': cellarlamp(), 'cog10': cog(10), 'cog8': cog(8), 'cog8_window': cog(8, both=True), 'pendpivot': pivot(), 'pendbob': bob(), 'pendrod': rod(), 'shaftlamp': shaftlamp(),
               'lintel': lintel(), 'windowbars_trim': windowbars(), 'padpost': padpost(), 'padfoot': padfoot(), 'padcap': padcap(), 'padcoil_trim': padcoil(), 'paddrum': paddrum(),
               'fringe_trim': fringe(), 'tunnel_trim': tunnel(), 'bunting_trim': bunting(), 'spotlight_trim': spotlight(), 'lightbeam_trim': lightbeam(), 'trapdoor_trim': trapdoor(), 'tentflap_trim': flap(),
               'cavepost': cavepost(), 'cavelog': cavelog(), 'logstrap_trim': logstrap(), 'cavecrate': cavecrate(), 'sandbag': sandbag(), 'caverock': caverock(),

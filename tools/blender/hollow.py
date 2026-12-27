@@ -174,7 +174,7 @@ def orblamp():
         o = Vector((math.sin(a), 0, math.cos(a)))
         ribbon(t, [o * r + Vector((0, y, 0)) for r, y in ((0.16, 2.78), (0.37, 2.94), (0.42, 3.2), (0.52, 3.36))], 0.17, lambda p: mix(POST_DARK, POST, smooth(2.7, 3.3, p.y)), o + Vector((0, -0.4, 0)), 0.05, 0.3)
     start = len(g.v)
-    g.lathe([(0.4, 3.45), (0.2, 3.66), (0.07, 3.9), (0.0, 4.02)], 8, lambda p, k, a: mix(rgb(0x4a3f86), rgb(0x9a86d8), smooth(3.4, 3.95, p.y)), glow=0.08, away=(0, 3.6, 0))
+    g.lathe([(0.0, 3.5), (0.4, 3.45), (0.2, 3.66), (0.07, 3.9), (0.0, 4.02)], 8, lambda p, k, a: mix(rgb(0x4a3f86), rgb(0x9a86d8), smooth(3.4, 3.95, p.y)), glow=0.08, away=(0, 3.6, 0))
     for i in range(start, len(g.v)):   # the tip droops
         g.v[i].x += 0.12 * smooth(3.6, 4.02, g.v[i].y) ** 2
     return g, t
@@ -448,6 +448,8 @@ def stall():
     for s in (-1, 1):   # gable ends
         x = s * (W / 2 - 0.02)
         g.poly([(x, 2.8, -1.5), (x, 2.8, 1.5), (x, 3.0, 0.78), (x, 3.36, 0), (x, 3.0, -0.78)], (s, 0, 0), grey(0.8), 0.12, 1)
+        i = x - s * 0.03   # seen from under the awning
+        g.poly([(i, 2.8, -1.5), (i, 2.8, 1.5), (i, 3.0, 0.78), (i, 3.36, 0), (i, 3.0, -0.78)], (-s, 0, 0), grey(0.5), 0.1, 1)
         blob(t, (s * 2.05, 3.4, 0), (0.26, 0.26, 0.26), 5, 3, lambda p, k, a: mix(GOLD_DARK, GOLD_LIGHT, k), glow=0.12)
     t.sweep([(0, 3.3, 0), (0, 2.82, 0)], (0, 0, 1), 0.04, 0.04, IRON, caps=False)
     lantern_ball(t, (0, 2.63, 0), (0.36, 0.38, 0.36), 7, 4, 0.85)

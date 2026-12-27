@@ -7,6 +7,7 @@ try{const T0=performance.now();while(!window.game||!window.booted){if(performanc
  const grid=()=>{let h=0,n=0;for(let x=-139;x<140;x+=2)for(let z=-139;z<140;z+=2){const s=g.map.solidAt(x,z)?1:0;n+=s;h=(h*31+s)>>>0;}return n+':'+h;};
  const start=()=>{g.newGame();g.setState('playing');g.waves.empty=true;g.waves.active=true;for(let i=0;i<20;i++)g.render(.016);};
  const mem=[];for(let i=0;i<4;i++){start();mem.push([I.memory.geometries,I.memory.textures]);}out.mem=mem;
+ for(const map of['town','mansion']){g.mapId=map;start();g.render(0);g.scene.traverse(o=>{if(o.isMesh&&![].concat(o.material).every(m=>m?.isMaterial))out.errors.push('a mesh without a real material is invisible: '+map+' '+(o.name||o.geometry.type));});}g.mapId='town';start();
  out.grid=grid();out.gates=g.map.gates.length;out.sealed=g.map.gates.filter(x=>x.sealed).length;
  const all=g.map.gates.filter(x=>!x.sealed&&!x.open),before=all.map(x=>!!x.mesh.parent);for(const x of all)g.map.openGate(x);
  out.opened=all.length;out.shownBefore=before.every(Boolean);out.goneAfter=all.every(x=>!x.mesh.parent);out.gridOpen=grid();

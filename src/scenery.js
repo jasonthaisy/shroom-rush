@@ -2,11 +2,11 @@ import * as THREE from '../vendor/three.module.js';
 import { part, mat } from './models.js';
 import { blockOf, tagBlock, groupByBlock, solidMaterial, blank, pour, toGeometry } from './optimize.js';
 import { N, CELL, HALF, FLOOR, toCell } from './map.js';
-import { hasProps, prop, propShape, propPaint, bakeProps, softDots } from './props.js';
+import { hasProps, prop, propShape, propPaint, leafPaint, bakeProps, softDots } from './props.js';
 import { inWater } from './creek.js';
 
 // Merge a group of still meshes into one mesh per material, to save draw calls.
-export function bake(group) {
+export function bake(group, paint) {
   group.updateMatrixWorld(true);
   const sets = new Map(), meshes = [], noise = mat(0xffffff).map;
   group.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.material !== propPaint) meshes.push(o); });
@@ -23,7 +23,7 @@ export function bake(group) {
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(tagBlock(mesh, s.block));
   }
-  bakeProps(group);
+  bakeProps(group, paint);
 }
 
 // Monster entrances: the still parts join the baked scenery, the boards become one instanced mesh per material.
@@ -294,7 +294,7 @@ export function decorate(scene, props, { grid, colors, blades, bare }) {
     scatter(spots.shard, [0.5, 0.9], lay('shard_trim', () => undefined));
     for (const [kind, color] of [['red', 0xf2584e], ['yellow', 0xffd23e], ['white', 0xfffaf4]]) scatter(spots[kind], [0.8, 0.5], lay('flower_trim', () => color));
     scatter(spots.pebble, [0.5, 1], lay(k => `pebble${k % 2}_trim`, (z, hex) => c.setHex(hex).lerp(white, 0.42).getHex()));   // stones take after their ground
-    bakeProps(small);
+    bakeProps(small, leafPaint);
   } else {
     scatter(spots.shard, [0.5, 0.9], copies(new THREE.ConeGeometry(0.14, 0.55, 4), mat(0x80d8e8), 0.2));
     for (const [kind, color] of [['red', 0xe0524a], ['yellow', 0xf4d040], ['white', 0xf0ecf8]]) scatter(spots[kind], [0.8, 0.5], copies(new THREE.OctahedronGeometry(0.12), mat(color), 0.22));

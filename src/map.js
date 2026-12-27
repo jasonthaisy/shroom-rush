@@ -3,7 +3,7 @@ import { part, mat, label, freeLabels } from './models.js';
 import { groundTex, GROUND_TONE } from './textures.js';
 import { blockOf, tagBlock, groupByBlock, cullBlocks } from './optimize.js';
 import { bake, decorate, moonlit, house, fountain, runWater, wallCell, batchEntrances } from './scenery.js';
-import { hasProps, prop, propShape, propPaint, mushroom } from './props.js';
+import { hasProps, prop, propShape, propPaint, leafPaint, mushroom } from './props.js';
 import { HOLLOW_AREAS, HOLLOW_PATHS, HOLLOW_ROCK, HOLLOW_NAMES, HOLLOW_GATE, HOLLOW_GATES, HOLLOW_SPAWNS, HOLLOW_STATIONS, buildHollow, makeCover } from './hollow.js';
 import { CREEK_AREAS, CREEK_PARTS, CREEK_NAMES, CREEK_GATES, CREEK_SPAWNS, buildCreek } from './creek.js';
 import { WHEAT_AREAS, WHEAT_NAMES, WHEAT_GATES, WHEAT_SPAWNS, buildWheatfield } from './wheatfield.js';
@@ -223,7 +223,7 @@ export function buildMap(scene) {
     // every tree gets its own size, turn and shade of green
     const grown = (d, x, z, k) => { const s = 0.85 + (k % 5) * 0.09; d.position.set(x, 0, z); d.rotation.y = k; d.scale.set(s, s * (0.95 + (k % 3) * 0.07), s); };
     const leaf = new THREE.Color(), green = (k, z) => moonlit(leaf.setRGB(0.88 + (k * 7 % 5) * 0.06, 0.9 + (k * 3 % 4) * 0.05, 0.85 + (k * 5 % 6) * 0.05), z);
-    inst(propShape('pine'), propPaint, pines, grown, green);
+    inst(propShape('pine'), leafPaint, pines, grown, green);
     inst(propShape('oak'), propPaint, oaks, grown, green);
   } else {
     const leaves = { tex: 'leaves' };

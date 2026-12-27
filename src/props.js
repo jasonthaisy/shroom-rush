@@ -26,6 +26,12 @@ const shapes = new Map();    // piece + colour -> the shape as the game draws it
 export const propPaint = new THREE.MeshLambertMaterial({ vertexColors: true });
 propPaint.onBeforeCompile = addGlow;
 propPaint.customProgramCacheKey = () => 'prop';
+// the same for thin leaves and petals, which are seen from behind too
+export const leafPaint = propPaint.clone();
+leafPaint.onBeforeCompile = addGlow;
+leafPaint.customProgramCacheKey = propPaint.customProgramCacheKey;
+leafPaint.side = THREE.DoubleSide;
+leafPaint.shadowSide = THREE.BackSide;   // shadows as before
 
 export async function loadProps() {
   const loader = new GLTFLoader();
@@ -73,7 +79,7 @@ export function mushroom(g, x, z, h, color, size = 1, spots = true) {
 }
 
 // Join the still props of a group per map block: one mesh that throws shadows, one with the trim.
-export function bakeProps(group) {
+export function bakeProps(group, paint = propPaint) {
   const blocks = new Map();
   group.updateMatrixWorld(true);
   group.traverse(o => {
@@ -84,7 +90,7 @@ export function bakeProps(group) {
   });
   for (const [key, meshes] of blocks) {
     const copies = meshes.map(m => { m.removeFromParent(); return m.geometry.clone().applyMatrix4(m.matrixWorld); });
-    const mesh = new THREE.Mesh(mergeGeometries(copies), propPaint);
+    const mesh = new THREE.Mesh(mergeGeometries(copies), paint);
     const [block, casts] = key.split('|');
     mesh.castShadow = casts === '1';
     mesh.receiveShadow = true;

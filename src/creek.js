@@ -1,7 +1,7 @@
 // Toadstool Creek: a shallow creek lane from the Mushroom Grove round the Lantern Graveyard to the Pumpkin Patch.
 import * as THREE from '../vendor/three.module.js';
 import { part, mat } from './models.js';
-import { hasProps, prop, mushroom, softDots } from './props.js';
+import { hasProps, prop, mushroom, softDots, leafPaint } from './props.js';
 import { bake, runWater } from './scenery.js';
 import { tagBlock, groupByBlock } from './optimize.js';
 
@@ -170,7 +170,7 @@ export function buildCreek(scene, g, block) {
   }
   inst('step_trim', new THREE.CylinderGeometry(0.42, 0.5, 0.2, 7), mat(0x8a8a7e, { tex: 'stone' }), stones, (d, s) => { d.position.set(s.x, 0.1, s.z); d.scale.set(s.s, 1, s.s); });
 
-  bake(low);
+  bake(low, leafPaint);
 
   // fireflies drifting over the lane
   const flies = [];

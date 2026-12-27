@@ -277,6 +277,7 @@ tools/bench/run.sh "$W" new sight 'views=6000&seed=5' && python3 tools/bench/sig
 | Painted light is blotchy, or a checked pattern becomes slanted stripes | colours blend along the diagonals of the faces | lay thin strips on top instead, or use the stripes on purpose, as the template's cap does |
 | A colour border is blurred | colour blends between rows of points | two rows almost on top of each other, or two separate shapes |
 | A paper-thin thing vanishes seen from its edge | it has no thickness | a closed wedge |
+| Something is invisible from behind, through a window or a gate | only faces that look at the camera are drawn, and it was built without a back because it "hangs on a wall" | `backs` page (see Checks). Give it a back (`clock()` in `mansion_a.py`) or two fronts (`cog(both=True)` in `mansion_b.py`). Thin plants outdoors: draw them with `leafPaint`, which costs no triangles |
 | Slits at eye level, or a look inside | hidden faces were left out too eagerly | check from a low camera and from behind; big props need closed shells, because the camera can get into roofs |
 | Opaque things show through a see-through body | they are drawn behind it | leave them out, or paint them on. Add inner shapes before outer ones |
 | Something floats when seen from outside, in the menu | it was only checked from inside the room | look at the menu picture too |
@@ -334,6 +335,7 @@ tools/bench/run.sh "$W" new sight 'views=6000&seed=5' && python3 tools/bench/sig
 | Monster | `faces`, `kinds`, `check`, `stomp` | size within 5%, no more meshes, shadow meshes or triangles than before, all faces work, a crowd of 100 is no dearer |
 | Mansion boss | also `bosses` | the same numbers as `old`; Mirage and her clone without one differing pixel |
 | Prop | `pieces`, `tour` with pictures | cost per view; `cam=name,x,y,z,lookx,looky,lookz` adds your own pictures |
+| Anything flat, hollow or on a wall | `backs` | `backs.png` shows no large red spot: red is where a player can see a missing back |
 | Moving things of the mansion | `moves` | the same numbers as `old`, except `gear` (random start angle) |
 | Gun / hero / item, effect | `guns` / `heroes` / `items` | no errors; pictures |
 | Anything a co-op guest sees | `guest` with `local` | the guest sees what the host sees |
@@ -346,6 +348,7 @@ tools/bench/missing.sh "$W"                                # every file missing 
 tools/bench/timing.sh "$W" town                            # frame times, 3 rounds; let nothing else run. Also: mansion
 tools/bench/timing.sh "$W" mansion cottonsheep,gumball     # the same with 100 monsters in view
 tools/bench/run.sh "$W" new guest 'local&map=mansion&kinds=clockmouse,g-gumball'
+WAIT=110 tools/bench/run.sh "$W" new backs 'map=mansion&step=8'      # missing backs, half a minute; the town with step=12, one area with area=shaft&step=4
 python3 tools/bench/compare.py "$W/recheck/town-1"         # all views of one tour that are over the limit
 python3 tools/bench/names.py                               # piece names, no name twice
 ```

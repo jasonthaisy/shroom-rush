@@ -647,7 +647,7 @@ export function buildMansion(scene) {
     near(spin.parent, x, z, 4);
     spinners.push({ spin, rate });
   }
-  for (const [x, y, z, face, r, color] of [[53.6, 11, 31, -1, 1.6, 0xb88830], [53.6, 5, 64, -1, 1.8, 0xd0a040], [53.6, 4, 96, -1, 2.2, 0xe0b850], [38.4, 4, 66, 1, 1.5, 0xd0a040], [38.4, 10, 50, 1, 2, 0xb88830], [38.4, 3, 92, 1, 1.8, 0xd0a040], [32.4, UPPER + 2.4, 9.3, 1, 1.5, 0xb88830]]) gear(rooms[4], r, x, y, z, face * Math.PI / 2, color, 8);
+  for (const [x, y, z, face, r, color] of [[53.6, 11, 31, -1, 1.6, 0xb88830], [53.6, 5, 64, -1, 1.8, 0xd0a040], [53.6, 4, 96, -1, 2.2, 0xe0b850], [38.4, 4, 66, 1, 1.5, 0xd0a040], [38.4, 10, 50, 1, 2, 0xb88830], [38.4, 3, 92, 1, 1.8, 0xd0a040], [32.4, UPPER + 2.4, 9.3, 1, 1.5, 0xb88830]]) gear(rooms[4], r, x, y, z, face * Math.PI / 2, color, dressed && z === 9.3 ? '8_window' : 8);   // the one in the foyer window has two fronts
   // clock faces on the walls (stopped at different times)
   for (const [x, y, z, face, r] of [[53.6, 7, 36, -1, 1.8], [53.6, 8, 70, -1, 1.8], [38.4, 8, 76, 1, 1.8], [32.4, 11, 6, 1, 1.4], [32.4, 9, 3, 1, 1.5]]) clockFace(rooms[4], r, x, y, z, face * Math.PI / 2, [z % 5, z % 7 + 1]);
   // brass lamps along both walls of the hall

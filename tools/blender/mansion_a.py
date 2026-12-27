@@ -40,13 +40,13 @@ def twist(part, rows, stripes, turn, look, plump=0.0, glow=0.0, at=(0, 0, 0)):
             part._faces([[a[k], a[k + 1], b[k + 1], b[k]] for k in range(len(across) - 1)], Vector((at.x, y, at.z)))
 
 
-def strip(part, profile, paint, glow=0.0, x0=-0.5, x1=0.5, ends=False, tint=None):
-    """A moulding along x: a profile of (y, z), every edge crisp. paint(share along the profile) -> colour."""
+def strip(part, profile, paint, glow=0.0, x0=-0.5, x1=0.5, ends=False, tint=None, hollow=False):
+    """A moulding along x: a profile of (y, z), every edge crisp. paint(share along the profile) -> colour. hollow: the profile curves inwards and runs upwards."""
     n = len(profile) - 1
     mid = Vector((0, sum(p[0] for p in profile) / (n + 1), sum(p[1] for p in profile) / (n + 1)))
     for k, ((y0, z0), (y1, z1)) in enumerate(zip(profile, profile[1:])):
         out = Vector((0, z0 - z1, y1 - y0))
-        if out.dot(Vector((0, (y0 + y1) / 2, (z0 + z1) / 2)) - mid) < 0:
+        if not hollow and out.dot(Vector((0, (y0 + y1) / 2, (z0 + z1) / 2)) - mid) < 0:
             out = -out
         c = [paint(k / n), paint((k + 1) / n)]
         ids = [part._vert(p, q, glow, tint) for p, q in (((x0, y0, z0), c[0]), ((x1, y0, z0), c[0]), ((x1, y1, z1), c[1]), ((x0, y1, z1), c[1]))]
@@ -150,7 +150,7 @@ def skirting():
 
 def cornice():
     """The dark wooden cornice of the Library (y = 0 is the ceiling)."""
-    return strip(Part(0), [(-0.75, 0.0), (-0.62, 0.12), (-0.4, 0.14), (-0.2, 0.36), (0.0, 0.4)], lambda k: mix(rgb(0x4a2a1c), rgb(0xc08a54), smooth(0, 1, k)))
+    return strip(Part(0), [(-0.75, 0.0), (-0.62, 0.12), (-0.4, 0.14), (-0.2, 0.36), (0.0, 0.4)], lambda k: mix(rgb(0x4a2a1c), rgb(0xc08a54), smooth(0, 1, k)), hollow=True)
 
 
 def step():
@@ -233,6 +233,7 @@ def clock():
     face = [g._vert((math.sin(k / seg * TAU) * 0.9, math.cos(k / seg * TAU) * 0.9, 0.18), mix(rgb(0xf0cfa8), rgb(0xfff2d8), smooth(-0.9, 0.6, math.cos(k / seg * TAU))), 0.06, 0) for k in range(seg)]
     mid = g._vert((0, 0, 0.19), rgb(0xfffaec), 0.08, 0)
     g._faces([[face[k], face[(k + 1) % seg], mid] for k in range(seg)], (0, 0, -3))
+    g.poly([(x, y, 0.0) for x, y in ring(seg, 1.12)], (0, 0, -1), mix(GOLD_DARK, rgb(0x6a3e24), 0.45), 0.03)   # its back: seen through gates and on the pendulums
     for h in range(12):   # sweets at 12, 3, 6 and 9, drops between
         a = h / 12 * TAU
         r = 0.1 if h % 3 == 0 else 0.05
@@ -312,7 +313,10 @@ def window():
             d = (b - a).normalized()
             o = Vector((-d.y, d.x))
             rows.append([g._vert((x + o.x * s, y + o.y * s, h), mix(lo, hi, c), 0.02, 0) for s, h, c in ((-0.02, 0.04, 0), (0.05, z, 0.6), (w - 0.05, z, 1), (w, 0.0, 0.2))])
-        g._faces([[a[k], a[k + 1], b[k + 1], b[k]] for a, b in zip(rows, rows[1:]) for k in range(3)], (0, 3, -2))
+        g._faces([[a[k], a[k + 1], b[k + 1], b[k]] for a, b in zip(rows, rows[1:]) for k in (1, 2)], (0, 3, -2))
+        for a, b in zip(rows, rows[1:]):   # the inner edge looks at the glass
+            at = g.v[a[0]]
+            g._faces([[a[0], a[1], b[1], b[0]]], (at.x * 5, 3 + (at.y - 3) * 5, 0.1))
     frame(arch, 0.34, 0.32, rgb(0x5a3220), rgb(0xd69a5c))
     for w, h, x, y in ((0.13, 2.7, 0, 3.25), (3.2, 0.13, 0, 3.0)):
         g.box((x, y, 0.13), (w, h, 0.14), lambda p, n: mix(rgb(0x7a4a2c), rgb(0xd69a5c), 1 if n.z > 0.5 or n.y > 0.5 else 0.2), skip=('-z',))
@@ -381,6 +385,8 @@ def lollilamp():
     for s in (-1, 1):   # a bow under the sweet
         g.poly([(0, 2.86, 0.09), (s * 0.36, 3.06, 0.13), (s * 0.36, 2.72, 0.13)], (0, 0, 1), GOLD_LIGHT, 0.08)
         g.poly([(0, 2.86, -0.09), (s * 0.36, 3.06, -0.13), (s * 0.36, 2.72, -0.13)], (0, 0, -1), GOLD, 0.08)
+        for (x0, y0, z0), (x1, y1, z1), out in (((0, 2.86, 0.09), (0.36, 3.06, 0.13), (0, 1, 0)), ((0.36, 2.72, 0.13), (0, 2.86, 0.09), (0, -1, 0)), ((0.36, 3.06, 0.13), (0.36, 2.72, 0.13), (s, 0, 0))):
+            g.poly([(s * x0, y0, z0), (s * x1, y1, z1), (s * x1, y1, -z1), (s * x0, y0, -z0)], out, GOLD, 0.08)
     return g
 
 
