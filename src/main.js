@@ -648,6 +648,9 @@ function render(dt = 0) {
   game.map.animate(clock, game.state === 'paused' ? 0 : dt, focus);
   warmNext();
   renderer.shadowMap.needsUpdate = !(shadowTick++ & 1);
+  // three.js moves a skeleton at most once per frame number, and the shadow pass already counts as the next number. Without
+  // a new one, the frame after each shadow redraw would show the heroes where they were a frame ago: they shake when strafing.
+  renderer.info.render.frame++;
   renderer.render(scene, camera);
 }
 Object.assign(game, { step, render, newGame, setState, give, swap, reload, nearby, drop, prankMe: prank });
