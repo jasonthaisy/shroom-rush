@@ -1,6 +1,7 @@
 // Toadstool Creek: a shallow creek lane from the Mushroom Grove round the Lantern Graveyard to the Pumpkin Patch.
 import * as THREE from '../vendor/three.module.js';
 import { part, mat } from './models.js';
+import { hasProps, mushroom } from './props.js';
 import { tagBlock, groupByBlock } from './optimize.js';
 
 // an L-shaped lane, 12 wide, in three overlapping rectangles
@@ -51,6 +52,7 @@ export function buildCreek(scene, g, block) {
 
   // giant toadstools: the tall ones block a cell
   for (const [x, z, h, c] of BIG) {
+    if (hasProps()) { mushroom(g, x, z, h, c); block(x, z); continue; }
     part(g, 'cyl', 0xf0e4c8, 1.5, h, 1.5, x, h / 2, z);
     part(g, 'dome', c, 6, 4, 6, x, h, z);
     for (let k = 0; k < 5; k++) {

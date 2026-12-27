@@ -4,6 +4,7 @@ import { buildMansion } from './mansion.js';
 import { createAbility } from './abilities.js';
 import { loadCharacters } from './characters.js';
 import { loadSculpted } from './sculpted.js';
+import { loadProps, hasProps, prop } from './props.js';
 import { createCoop, MAX_PLAYERS } from './coop.js';
 import { heroInfo, HEROES } from './classes.js';
 import { createPlayer } from './player.js';
@@ -92,7 +93,8 @@ function buildStations(map) {
   for (const s of map.stations) {
     const g = s.mesh;
     if (s.type === 'gun') {
-      part(g, 'box', 0x6b4a2a, 2.2, 1.0, 0.8, 0, 0.5, 0);
+      if (hasProps()) prop(g, 'counter', 0, 0, 0, GUNS[s.gun].color);
+      else part(g, 'box', 0x6b4a2a, 2.2, 1.0, 0.8, 0, 0.5, 0);
       const gun = makeGun(s.gun);
       gun.scale.setScalar(1.8);
       gun.rotation.y = Math.PI / 2;
@@ -100,15 +102,21 @@ function buildStations(map) {
       g.add(gun);
       s.title = `${GUNS[s.gun].name} · ${s.cost}`;
     } else if (s.type === 'chest') {
-      part(g, 'box', 0x7a4a22, 2.2, 1.0, 1.3, 0, 0.5, 0);
-      part(g, 'cyl', 0x8c5a2a, 1.3, 2.2, 1.3, 0, 1.0, 0).rotation.z = Math.PI / 2;
-      for (const x of [-0.8, 0.8]) part(g, 'box', 0xe0b840, 0.2, 1.75, 1.4, x, 0.8, 0);
+      if (hasProps()) prop(g, 'chest', 0, 0, 0);
+      else {
+        part(g, 'box', 0x7a4a22, 2.2, 1.0, 1.3, 0, 0.5, 0);
+        part(g, 'cyl', 0x8c5a2a, 1.3, 2.2, 1.3, 0, 1.0, 0).rotation.z = Math.PI / 2;
+        for (const x of [-0.8, 0.8]) part(g, 'box', 0xe0b840, 0.2, 1.75, 1.4, x, 0.8, 0);
+      }
       s.title = `Mystery Chest · ${s.cost}`;
     } else {
       const c = PERKS[s.perk].color;
-      part(g, 'box', 0x8d877a, 1.8, 0.6, 1.8, 0, 0.3, 0);
-      part(g, 'cyl', 0x8d877a, 0.8, 1.0, 0.8, 0, 1.0, 0);
-      part(g, 'ball', c, 1.0, 1.0, 1.0, 0, 2.0, 0, { emissive: 0x222222 });
+      if (hasProps()) prop(g, 'shrine', 0, 0, 0, c);
+      else {
+        part(g, 'box', 0x8d877a, 1.8, 0.6, 1.8, 0, 0.3, 0);
+        part(g, 'cyl', 0x8d877a, 0.8, 1.0, 0.8, 0, 1.0, 0);
+        part(g, 'ball', c, 1.0, 1.0, 1.0, 0, 2.0, 0, { emissive: 0x222222 });
+      }
       s.title = `${s.name.split(' (')[0]} · ${s.cost}`;
     }
     const tag = label(s.title);
@@ -810,7 +818,7 @@ for (const id of ['quit', 'tomenu']) document.getElementById(id).onclick = () =>
   lobby();
 };
 
-await Promise.all([loadCharacters(), loadSculpted()]);
+await Promise.all([loadCharacters(), loadSculpted(), loadProps()]);
 ui.heroes();
 newGame();
 ui.show('menu');

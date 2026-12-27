@@ -2,12 +2,13 @@ import * as THREE from '../vendor/three.module.js';
 import { part, mat } from './models.js';
 import { blockOf, tagBlock, groupByBlock, solidMaterial, blank, pour, toGeometry } from './optimize.js';
 import { N, CELL, HALF, FLOOR, toCell } from './map.js';
+import { hasProps, prop, propShape, propPaint, bakeProps } from './props.js';
 
 // Merge a group of still meshes into one mesh per material, to save draw calls.
 export function bake(group) {
   group.updateMatrixWorld(true);
   const sets = new Map(), meshes = [], noise = mat(0xffffff).map;
-  group.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); });
+  group.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.material !== propPaint) meshes.push(o); });
   for (const m of meshes) {
     const e = m.matrixWorld.elements, block = blockOf(e[12], e[14]);
     const material = m.material.transparent ? m.material : solidMaterial(m.material.map || noise);
@@ -21,6 +22,7 @@ export function bake(group) {
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(tagBlock(mesh, s.block));
   }
+  bakeProps(group);
 }
 
 // Monster entrances: the still parts join the baked scenery, the boards become one instanced mesh per material.
@@ -66,6 +68,7 @@ function prism() {
 
 // timber-framed cottage, 5.6 wide
 export function house(g, x, z, roofColor) {
+  if (hasProps()) { prop(g, 'house', x, 0, z); prop(g, 'house_trim', x, 0, z, roofColor); return; }
   const box = (c, sx, sy, sz, dx, y, dz, extra) => part(g, 'box', c, sx, sy, sz, x + dx, y, z + dz, extra);
   const beam = 0x5a3a22;
   box(0x8d877a, 5.9, 0.7, 5.9, 0, 0.35, 0, { tex: 'stone' });
@@ -154,10 +157,10 @@ export function decorate(scene, props, { grid, colors, blades }) {
     } else if (rnd() < 0.14) spots.pebble.push(at());
     if (hex === 0x6e5c4c && rnd() < 0.12) spots.shard.push(at());
   }
-  const scatter = (geo, color, list, y, sizes) => {
+  const scatter = (geo, material, list, y, sizes) => {
     const d = new THREE.Object3D();
     for (const [block, spotsHere] of groupByBlock(list, s => [s[0], s[1]])) {
-      const m = new THREE.InstancedMesh(geo, mat(color), spotsHere.length);
+      const m = new THREE.InstancedMesh(geo, material, spotsHere.length);
       spotsHere.forEach(([x, z], k) => {
         d.position.set(x, y, z);
         d.rotation.y = rnd() * 6;
@@ -174,12 +177,13 @@ export function decorate(scene, props, { grid, colors, blades }) {
   const blades3 = [blade(0.45, 0), blade(-0.4, 1.1), blade(0.1, 2.3)];
   const tuft = new THREE.BufferGeometry();
   for (const k of ['position', 'normal', 'uv']) tuft.setAttribute(k, new THREE.Float32BufferAttribute(blades3.flatMap(b => [...b.toNonIndexed().attributes[k].array]), k === 'uv' ? 2 : 3));
-  scatter(tuft, 0x6d9440, spots.tuft, 0, [0.6, 0.7]);
-  scatter(new THREE.ConeGeometry(0.14, 0.55, 4), 0x80d8e8, spots.shard, 0.2, [0.5, 0.9]);
-  scatter(new THREE.OctahedronGeometry(0.12), 0xe0524a, spots.red, 0.22, [0.8, 0.5]);
-  scatter(new THREE.OctahedronGeometry(0.12), 0xf4d040, spots.yellow, 0.22, [0.8, 0.5]);
-  scatter(new THREE.OctahedronGeometry(0.12), 0xf0ecf8, spots.white, 0.22, [0.8, 0.5]);
-  scatter(new THREE.IcosahedronGeometry(0.16, 0), 0x8a8478, spots.pebble, 0.03, [0.5, 1]);
+  if (hasProps()) scatter(propShape('tuft'), propPaint, spots.tuft, 0, [0.6, 0.7]);
+  else scatter(tuft, mat(0x6d9440), spots.tuft, 0, [0.6, 0.7]);
+  scatter(new THREE.ConeGeometry(0.14, 0.55, 4), mat(0x80d8e8), spots.shard, 0.2, [0.5, 0.9]);
+  scatter(new THREE.OctahedronGeometry(0.12), mat(0xe0524a), spots.red, 0.22, [0.8, 0.5]);
+  scatter(new THREE.OctahedronGeometry(0.12), mat(0xf4d040), spots.yellow, 0.22, [0.8, 0.5]);
+  scatter(new THREE.OctahedronGeometry(0.12), mat(0xf0ecf8), spots.white, 0.22, [0.8, 0.5]);
+  scatter(new THREE.IcosahedronGeometry(0.16, 0), mat(0x8a8478), spots.pebble, 0.03, [0.5, 1]);
 
   // torches beside each gateway and lamp posts along the roads
   const flames = [];

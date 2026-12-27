@@ -1,0 +1,68 @@
+// Town landmarks sculpted in Blender (assets/props/town.glb, made by tools/blender/town.py): houses, trees, gates, shops
+// and giant mushrooms. If the file is missing, hasProps() is false and every builder draws its simple version instead.
+import * as THREE from '../vendor/three.module.js';
+import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
+import { finish, addGlow } from './sculpted.js';
+import { blockOf, tagBlock } from './optimize.js';
+
+const sources = new Map();   // piece -> the shape as it came from Blender
+const shapes = new Map();    // piece + colour -> the shape as the game draws it, shared by every copy
+
+// painted colours and a little glow; no texture to look up
+export const propPaint = new THREE.MeshLambertMaterial({ vertexColors: true });
+propPaint.onBeforeCompile = addGlow;
+propPaint.customProgramCacheKey = () => 'prop';
+
+export async function loadProps() {
+  try {
+    const { scene } = await new GLTFLoader().loadAsync('assets/props/town.glb');
+    scene.traverse(o => { if (o.isMesh) sources.set(o.name.split('__').pop(), o.geometry); });
+  } catch (error) { console.warn('No sculpted town, using the simple one', error); }
+}
+export const hasProps = () => sources.size > 0;
+
+// the shape of a piece; `color` fills the parts meant to vary (roof, cap, cloth, orb)
+export function propShape(name, color) {
+  const key = `${name}|${color ?? ''}`;
+  if (!shapes.has(key)) shapes.set(key, finish(sources.get(name), color === undefined ? null : new THREE.Color(color)));
+  return shapes.get(key);
+}
+
+const FLAT = /trim|spots/;   // small details throw no shadow
+export function prop(parent, name, x, y, z, color) {
+  const mesh = new THREE.Mesh(propShape(name, color), propPaint);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = !FLAT.test(name);
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+// a giant mushroom of any height; `size` widens the cap and stem (1 = a cap 6 across)
+export function mushroom(g, x, z, h, color, size = 1, spots = true) {
+  prop(g, 'stem', x, 0, z).scale.set(size, h, size);
+  prop(g, 'cap', x, h, z, color).scale.setScalar(size);
+  prop(g, 'gills', x, h, z).scale.setScalar(size);
+  if (spots) prop(g, 'spots', x, h, z).scale.setScalar(size);
+}
+
+// Join the still props of a group per map block: one mesh that throws shadows, one with the trim.
+export function bakeProps(group) {
+  const blocks = new Map();
+  group.updateMatrixWorld(true);
+  group.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.material !== propPaint) return;
+    const e = o.matrixWorld.elements, key = `${blockOf(e[12], e[14])}|${o.castShadow ? 1 : 0}`;
+    if (!blocks.has(key)) blocks.set(key, []);
+    blocks.get(key).push(o);
+  });
+  for (const [key, meshes] of blocks) {
+    const copies = meshes.map(m => { m.removeFromParent(); return m.geometry.clone().applyMatrix4(m.matrixWorld); });
+    const mesh = new THREE.Mesh(mergeGeometries(copies), propPaint);
+    const [block, casts] = key.split('|');
+    mesh.castShadow = casts === '1';
+    mesh.receiveShadow = true;
+    group.add(tagBlock(mesh, block));
+  }
+}

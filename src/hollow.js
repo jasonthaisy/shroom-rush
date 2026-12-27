@@ -1,6 +1,7 @@
 // Moonlit Hollow: the second half of the world, hidden until wave 10 is cleared.
 import * as THREE from '../vendor/three.module.js';
 import { part } from './models.js';
+import { hasProps, prop, mushroom } from './props.js';
 
 export const HOLLOW_AREAS = {
   hollow: [-30, 30, -132, -82, 0x55557a],
@@ -130,8 +131,11 @@ function buildMarket(g, block) {
   const glow = (color) => ({ emissive: color });
   const wood = { tex: 'planks' };
   // pavilion
-  part(g, 'cyl', 0xf0e4c8, 2.4, 5, 2.4, 124, 2.5, -118);
-  part(g, 'dome', 0xb8344a, 9, 7, 9, 124, 4.8, -118);
+  if (hasProps()) mushroom(g, 124, -118, 5, 0xb8344a, 1.55, false);
+  else {
+    part(g, 'cyl', 0xf0e4c8, 2.4, 5, 2.4, 124, 2.5, -118);
+    part(g, 'dome', 0xb8344a, 9, 7, 9, 124, 4.8, -118);
+  }
   for (let k = 0; k < 8; k++) {
     const a = k * 0.785, r = k % 2 ? 2.4 : 3.4;
     part(g, 'ball', 0xfff0c0, 0.7, 0.4, 0.7, 124 + Math.cos(a) * r, 4.8 + 3.5 * Math.sqrt(1 - (r / 4.5) ** 2) + 0.05, -118 + Math.sin(a) * r, glow(0xaa8830));
@@ -187,6 +191,13 @@ export function makeCover(scene) {
   const cover = new THREE.Group();
   scene.add(cover);
   for (const x of [-3, -1, 1, 3]) {
+    if (hasProps()) {
+      const tree = prop(cover, 'pine', x, 0, -77 - Math.abs(x % 2) * 0.4);
+      tree.rotation.y = x;
+      tree.scale.setScalar(1.12);
+      prop(cover, 'bush', x, 0, -76.6).rotation.y = x * 0.4;
+      continue;
+    }
     part(cover, 'cyl', 0x6b4626, 0.7, 2.6, 0.7, x, 1.3, -77);
     part(cover, 'cone', 0x2f5a2a, 3, 4.5, 3, x, 4.4, -77 - Math.abs(x % 2) * 0.4, { tex: 'leaves' });
     part(cover, 'round', 0x3a6a30, 2.2, 1.8, 1.8, x, 0.9, -76.8, { tex: 'leaves' });
