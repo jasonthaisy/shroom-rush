@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { makeMonster, part } from './models.js';
-import { N, toCell, cellMid } from './map.js';
+import { CELL, N, toCell, cellMid } from './map.js';
 import { sfx } from './audio.js';
 import { animateMonster, farewell } from './animate.js';
 import { addGrumpTypes, grumpyTrick, snowWallMesh } from './grumpy.js';
@@ -483,7 +483,15 @@ export function createMonsters(scene, map, fx) {
     tools.hit = hit;
     const targets = awake.length ? awake : players;
     for (const m of list) {
-      const distTo = p => { const g = p.lure || p.pos; return Math.hypot(g.x - m.pos.x, g.z - m.pos.z); };
+      // walkers judge distance by the way they'd have to walk, flyers by the straight line.
+      // Path steps only go sideways or forwards, so 0.7 (about 1 / sqrt 2) makes them match a straight line over open ground.
+      const cell = toCell(m.pos.z) * N + toCell(m.pos.x), flies = m.fly && m.kind !== 'flutterbook';
+      const distTo = p => {
+        const g = p.lure || p.pos, straight = Math.hypot(g.x - m.pos.x, g.z - m.pos.z);
+        if (flies || !p.flow) return straight;
+        const steps = p.flow[cell];
+        return steps < 0 ? straight + 1000 : Math.max(straight, (steps - 2) * CELL * 0.7);   // no way there: only if nobody else can be reached
+      };
       const player = targets.reduce((a, b) => distTo(b) < distTo(a) ? b : a);
       const lure = player.lure, goal = lure || player.pos;
       const onHit = (...args) => player.down ? 0 : hit(player, ...args);

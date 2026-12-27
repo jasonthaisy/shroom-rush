@@ -1,5 +1,5 @@
 # Shroom Rush
-A cute wave-survival third-person shooter that runs in the browser. Play solo, or in co-op with up to 3 friends.
+A cute wave-survival third-person shooter that runs in the browser. Play solo, or in co-op with up to 4 friends.
 
 **Play:** https://jasonthaisy.github.io/shroom-rush/
 
@@ -25,6 +25,7 @@ Pick a map on the main menu. The map picker (and the Funhouse Mansion) only show
 
 ## Co-op
 Choose **Host co-op** to get a 5-letter code, and share it with friends so they can join. Hold E to wake a sleepy teammate.
+Waves grow with the team: more monsters, arriving faster, and tougher bosses. The team size is counted when each wave starts. Monsters arrive near everyone, not just the host, and chase whoever is the shortest walk away.
 Players connect directly to each other (introduced by the free PeerJS service), so only play with people you know. Some school or office networks block this.
 
 ## Run locally

@@ -10,7 +10,8 @@ import { TYPES } from './monsters.js';
 import { sfx } from './audio.js';
 import { GUNS, launchVolley } from './weapons.js';
 
-const MAX_PLAYERS = 4, RATE = 1 / 15;
+export const MAX_PLAYERS = 5;
+const RATE = 1 / 15;
 const round = v => Math.round(v * 100) / 100;
 const heading = v => { const n = v.length() || 1; return [round(v.x / n), round(v.y / n), round(v.z / n)]; };
 
@@ -173,7 +174,7 @@ export function createCoop(game, hooks) {
   };
 
   function receive(d) {
-    if (d.t === 'full') return hooks.closed('That room already has four players.');
+    if (d.t === 'full') return hooks.closed(`That room already has ${MAX_PLAYERS} players.`);
     if (d.t === 'start') { c.lobby = false; c.grief = !!d.grief; hooks.guestStart(d); return; }
     if (game.state === 'menu' || c.lobby) return;
     const mons = game.monsters;

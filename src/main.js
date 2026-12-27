@@ -3,7 +3,7 @@ import { buildMap, AREA_NAMES, areaAt } from './map.js';
 import { buildMansion } from './mansion.js';
 import { createAbility } from './abilities.js';
 import { loadCharacters } from './characters.js';
-import { createCoop } from './coop.js';
+import { createCoop, MAX_PLAYERS } from './coop.js';
 import { heroInfo, HEROES } from './classes.js';
 import { createPlayer } from './player.js';
 import { createMonsters, damageScale } from './monsters.js';
@@ -695,7 +695,7 @@ function lobby() {
   $('start').classList.toggle('hidden', coop.guest());
   $('maps').classList.toggle('hidden', coop.guest());   // the host picks the map
   $('start').textContent = coop.host() ? (coop.lobby ? 'Start co-op' : 'Restart co-op') : 'Play solo';
-  if (coop.host()) note(`Room code: ${coop.code} · ${coop.mates.size + 1} of 4 players`);
+  if (coop.host()) note(`Room code: ${coop.code} · ${coop.mates.size + 1} of ${MAX_PLAYERS} players`);
   else if (coop.guest()) note(`In room ${coop.code}. Waiting for the host to start…`);
 }
 function startRun() {
