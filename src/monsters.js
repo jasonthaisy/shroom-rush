@@ -5,7 +5,7 @@ import { sfx } from './audio.js';
 import { animateMonster, farewell } from './animate.js';
 import { SPORES, BOMB, PATCH, CONFETTI_BOMB, SLIME, poolMesh, warnRing } from './hazards.js';
 import { addGrumpTypes, grumpyTrick, snowWallMesh } from './grumpy.js';
-import { CONFETTI, FUNHOUSE_KINDS, funhouseTrick, funhouseScale, funhouseHurt, crackOpen, funhouseWorld, hideArena, lookMesh } from './funhouse.js';
+import { CONFETTI, FUNHOUSE_KINDS, funhouseTrick, funhouseScale, funhouseHurt, crackOpen, funhouseWorld, hideArena, lookMesh, calmPlane } from './funhouse.js';
 
 export const TYPES = {
   puffcap: { hp: 70, speed: 2.4, dmg: 14, r: 0.6, head: [1.0, 0.55], body: [0.4, 0.45], color: 0xa98ad8, coins: 60 },
@@ -399,7 +399,7 @@ export function createMonsters(scene, map, fx) {
   const _want = new THREE.Vector3(), _axis = new THREE.Vector3(), _dir = new THREE.Vector3();
   function homePlane(s, players, dt) {
     const t = s.target;
-    if (!t || t.down || !players.includes(t)) { s.homing = false; s.look = 'plane'; return; }   // nobody left to chase
+    if (!t || t.down || !players.includes(t)) { calmPlane(s); return; }   // nobody left to chase
     if ((s.homeDelay -= dt) > 0) return;                                                         // fan out first
     const g = t.lure || t.pos, p = s.mesh.position;
     _want.set(g.x - p.x, g.y + 1.2 - p.y, g.z - p.z).normalize();

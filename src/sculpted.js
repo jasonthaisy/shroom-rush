@@ -1,13 +1,13 @@
 // Monsters sculpted in Blender (assets/monsters/*.glb, made by tools/blender). Each file becomes the same kind of rig
 // that makeMonster builds in code, so walking, blinking, bumping and farewells work unchanged.
-// Colours are painted into the vertices, and so is how see-through they are (jelly and slime). A kind whose file is missing falls back to its code-built look.
+// Colours are painted into the vertices, and so is how see-through they are (jelly, slime and glass). A kind whose file is missing falls back to its code-built look.
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { DOLL_PAINT } from './funhouse-models.js';
 
 const FILES = ['puffcap', 'king', 'bramble', 'piglet', 'snowdrop', 'stump', 'jelly', 'slime', 'kingslime', 'puffbee', 'peekamole',
-  'cottonsheep', 'clockmouse', 'clownsnuffle', 'matryoshka', 'flutterbook'];
+  'cottonsheep', 'clockmouse', 'clownsnuffle', 'matryoshka', 'flutterbook', 'gumball', 'piejester', 'jackbox', 'tintock'];
 const SIZES = { jelly: ['jellykid'], slime: ['slimemid', 'slimekid'], matryoshka: ['matryoshkamid', 'matryoshkakid'] };   // smaller ones that share a file and its shapes
 const DUSK = new THREE.Color(0xa890c8);   // grumpy twins: the same deeper, duskier shade as the code-built ones
 const kits = new Map();                   // monster type -> pieces shared by every monster of that type
@@ -70,8 +70,8 @@ export function finish(source, shade, clear = seeThrough(source), dyes = null) {
   return out;
 }
 
-// Bodies with a `shadow` piece throw the shadow of that simple shape. It waits at the end of the body's own mesh,
-// outside the range that is normally drawn, so it costs no draw call.
+// Bodies with a `shadow` piece throw the shadow of that simple shape; for other pieces it is called `cap_shadow` and so on.
+// It waits at the end of the piece's own mesh, outside the range that is normally drawn, so it costs no draw call.
 function castSimple(renderer, object, camera, shadowCamera, geometry) {
   const { simple } = geometry.userData;
   geometry.setDrawRange(simple, geometry.index.count - simple);
@@ -89,11 +89,13 @@ function prepare(scene, grumpy, dyes) {
   }
   // the grumpy face never changes, so it joins the body instead of costing a draw of its own
   if (grumpy && kit.frown) kit.skin.geometry = mergeGeometries([kit.skin.geometry, kit.frown.geometry]);
-  if (kit.shadow) {
-    const simple = kit.skin.geometry.index.count;
-    kit.skin.geometry = mergeGeometries([kit.skin.geometry, kit.shadow.geometry]);
-    kit.skin.geometry.userData.simple = simple;
-    kit.skin.geometry.setDrawRange(0, simple);
+  for (const [name, piece] of Object.entries(kit)) {
+    const caster = kit[name === 'skin' ? 'shadow' : `${name}_shadow`];
+    if (!caster) continue;
+    const simple = piece.geometry.index.count;
+    piece.geometry = mergeGeometries([piece.geometry, caster.geometry]);
+    piece.geometry.userData.simple = simple;
+    piece.geometry.setDrawRange(0, simple);
   }
   return kit;
 }
@@ -142,10 +144,13 @@ export function makeSculpted(id) {
   const lips = pieces(['lips'], { visible: !grumpy });
   const [cone] = pieces(['cone'], { parent: root, visible: false });   // the honk's reach
   if (cone) cone.material = sound;
+  const fun = Object.fromEntries(['key', 'balls', 'lid', 'crank', 'spring', 'head'].map(name => [name, pieces([name], { shadow: name === 'lid' || name === 'head' })[0]]));   // what funhouse.js moves
+  if (fun.head) fun.head.visible = fun.spring.visible = false;   // until the box opens
+  pieces(['glass']);   // after the balls inside it
   return {
     root, body, cap, ears: pieces(EARS, { shadow: !kit.ear_R?.small }), arms: pieces(ARMS, solid), wings: pieces(WINGS, solid), tail: pieces(['tail'])[0] || null,
     feet: pieces(FEET, { parent: root }), mound: pieces(['mound'], { parent: root, visible: false, shadow: true })[0] || null,   // the heap of earth over a digger
     eyes: { open: pieces(['eyes_open']), shut: pieces(['eyes_shut'], hidden), ko: pieces(grumpy ? ['eyes_ko'] : ['eyes_ko', 'mouth_ko'], hidden), lips },
-    fun: { key: pieces(['key'])[0], cone },   // what funhouse.js moves
+    fun: { ...fun, cone, bells: pieces(['bell_R', 'bell_L'], { parent: cap }) },
   };
 }

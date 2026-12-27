@@ -24,6 +24,7 @@ import { sfx } from './audio.js';
 import { DOLL_PAINT } from './funhouse-models.js';
 import { part } from './models.js';
 import { snowball, thornball } from './hazards.js';
+import { hasProps, propPaint, propShape } from './props.js';
 import { WALK_SPEED } from './player.js';
 
 // kinds that need funhouseTrick each frame
@@ -47,8 +48,15 @@ shardGeo.scale(0.7, 0.7, 1.9);
 const shardMat = new THREE.MeshLambertMaterial({ color: 0xdff4ff, emissive: 0x5a86b0, flatShading: true });
 
 // 'snow' | 'thorn' | 'gumball0'..'gumball5' | 'plane' | 'planeHoming' | 'pie' | 'peck' | 'shard' | 'cork'. Planes, pecks and shards point along +z: lookAt them.
+// Sculpted in tools/blender/mansion_monsters_b.py (assets/props/shots.glb), with the simple shapes as fallback.
 export function lookMesh(look = 'snow') {
   if (look === 'thorn') return thornball();
+  const gum = look.startsWith('gumball') && GUM_COLORS[(+look.slice(7) || 0) % GUM_COLORS.length], shape = `shot_${gum ? 'gumball' : look}`;
+  if (hasProps(shape)) {
+    const mesh = new THREE.Mesh(propShape(shape, gum || undefined), propPaint);
+    mesh.castShadow = look === 'pie';   // its shadow helps to dodge it
+    return mesh;
+  }
   if (look.startsWith('gumball')) return new THREE.Mesh(gumGeo, gumMats[(+look.slice(7) || 0) % gumMats.length]);
   if (look === 'plane') return new THREE.Mesh(planeGeo, planeMat);
   if (look === 'planeHoming') return new THREE.Mesh(planeGeo, planeHomingMat);
@@ -186,7 +194,8 @@ export function funhouseTrick(m, dt, player, dist, onHit, w) {
 // ---------- gumball ----------
 const SPILL_AT = [0.75, 0.5, 0.25];
 const gumGeo = new THREE.IcosahedronGeometry(0.3, 1);
-const gumMats = [0xe0463c, 0x3a78d0, 0xf0b030, 0x3fae4a, 0xe86ab8, 0xa060e0].map(c => new THREE.MeshLambertMaterial({ color: c, emissive: 0x222222 }));
+const GUM_COLORS = [0xe0463c, 0x3a78d0, 0xf0b030, 0x3fae4a, 0xe86ab8, 0xa060e0];
+const gumMats = GUM_COLORS.map(c => new THREE.MeshLambertMaterial({ color: c, emissive: 0x222222 }));
 
 // called from monsters.damage() whenever a monster survives a hit (host side: own hits and claimed guest hits)
 export function funhouseHurt(m, w) {
@@ -223,12 +232,19 @@ const planeMat = new THREE.MeshLambertMaterial({ color: 0xfff6e0, emissive: 0x44
 // One straight paper plane from `m` along the unit vector `dir`. Phase 5 passes extra shot fields
 // (homing, shootable, onShot, dmg, speed, life) through `extra`.
 export function paperPlane(w, m, dir, extra = {}) {
-  const mesh = lookMesh('plane');
+  const mesh = lookMesh(extra.look || 'plane');
   mesh.position.set(m.pos.x + dir.x * 0.5, m.pos.y + 0.8 + dir.y * 0.5, m.pos.z + dir.z * 0.5);
   mesh.lookAt(mesh.position.clone().add(dir));
   w.scene.add(mesh);
   const { speed = PLANE.speed, ...rest } = extra;
   return w.addShot({ mesh, v: dir.clone().multiplyScalar(speed), dmg: PLANE.dmg, life: 3, grav: 0, chill: 0, look: 'plane', ...rest });
+}
+
+// a homing plane that stops chasing turns back to cream
+export function calmPlane(s) {
+  const { geometry, material } = lookMesh('plane');
+  s.homing = false; s.look = 'plane';
+  Object.assign(s.mesh, { geometry, material });
 }
 
 // Fires the flutterbook's volley at the player's chest. Phase 5: branch on m.grumpy here for the homing spread of 3
@@ -241,7 +257,7 @@ export function fireFlutter(m, player, w) {
       const plane = paperPlane(w, m, dir.clone().applyAxisAngle(UP, deg * Math.PI / 180), {
         speed: HOMING.speed, dmg: HOMING.dmg, life: HOMING.life, look: 'planeHoming', homing: true, homeDelay: HOMING.delay, target: player, shootable: true,
         // being shot stops the chase; the plane flies on straight and still hurts
-        onShot: s => { s.homing = false; s.shootable = false; s.look = 'plane'; },
+        onShot: s => { s.shootable = false; calmPlane(s); },
       });
       plane.speed = HOMING.speed;
     }

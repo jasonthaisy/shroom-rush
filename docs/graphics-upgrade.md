@@ -204,7 +204,7 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 | 9 | Mansion rooms A | walls, floors, stairs, gates, entrances, foyer, courtyard, library | done |
 | 10 | Mansion rooms B | basement maze, Pendulum Shaft, Big Top, Bunker | done |
 | 11 | Mansion monsters A | cottonsheep, clockmouse, clownsnuffle, matryoshka ×3, flutterbook (+ grumpy) | done |
-| 12 | Mansion monsters B | gumball, piejester, jackbox, tintock (+ grumpy); their throwables (`lookMesh`, `funhouse.js` 50-75) | not started |
+| 12 | Mansion monsters B | gumball, piejester, jackbox, tintock (+ grumpy); their throwables (`lookMesh`, `funhouse.js` 50-75) | done |
 | 13 | Mansion bosses | ticktock, mirage and its clone (+ grumpy) | not started |
 | 14 | Items and effects | drops and powerups (`main.js` ~275), `items.js`, `abilities.js`, `pranks.js`, `fx.js`, rockets | not started |
 | 15 | Final sweep | anything still old-looking, consistency, both maps, full gate, file sizes, README credits | not started |
@@ -222,7 +222,7 @@ How Jason wants it run (his brief of 2026-12-26):
 
 Finish line: every batch committed, 16 included, batch 15 has swept both maps, all checks and frame times pass on the final version (repeat the town timing on a quiet Mac). Then give him: a short summary with before and after numbers per map; a play-test checklist per map (what is new, where, which wave or area, quick ways to late waves with Dev mode in README.md); everything under "For Jason's play test"; the list of commits.
 
-Working files, temporary (a reboot can clear them), in /private/tmp/claude-501/s/924066687874/scratchpad: `briefs/common.md` (every subagent), `briefs/monsters.md` (every monster batch), one `briefs/batchN.md` each (all written); `verify.sh` (tour on both maps and play on old, new and miss, in parallel), `timing.sh town|mansion`, `sheet.sh out.png columns width pictures...`.
+Working files, temporary (a reboot can clear them), in /private/tmp/claude-501/s/924066687874/scratchpad: `briefs/common.md` (every subagent), `briefs/monsters.md` (every monster batch), one `briefs/batchN.md` each (all written); `verify.sh` (tour on both maps and play on old, new and miss, in parallel), `timing.sh town|mansion`, `sheet.sh out.png columns width pictures...`, `monsters.sh kind,kind` (kinds, check, stomp on both sides, then crowd timing in the mansion).
 
 ## Batch 16 plan: guide for future sessions
 
@@ -329,6 +329,14 @@ The two mansion hazards open since batch 6 (sticky patch, confetti bomb) were tr
 For later: a closed simple shape called `shadow` in a monster file becomes its shadow at no draw call (`castSimple` in `sculpted.js`; underside 0.15 above the ground). **Batch 15: give the town monsters one**, their crowd still draws 239k shadow triangles against 164k. `DOLL_PAINT` dyes colour one file several ways. `rig.fun` is filled from pieces called `key` and `cone`. Helpers in the script: `cloud`, `slab`, `flower`, `join`.
 Traps: `face()` fails if the forehead is too narrow for grumpy brows; four-sided patches sink into curves; `ball` and `lathe` need a paint function. **Guest tests need `?local` in the outer page too**, or the page contacts the public co-op server: this happened once, with a random room code and no project or personal details, and the connection failed.
 
+**Batch 12, done.** `tools/blender/mansion_monsters_b.py` -> `assets/monsters/{gumball,piejester,jackbox,tintock}.glb` (127-158 KB) and `assets/props/shots.glb` (27 KB: gumballs, planes, pie, peck, shard, cork). They appear in the mansion waves.
+Triangles, plain: 6,548 / 6,572 / 3,648 / 5,444 -> 2,912 / 2,890 / 2,216 / 2,784; meshes 9 / 13 / 8 / 10 -> 8 / 8 / 7 / 8. An open Jackbox has 3,785 (6,690 before) for its 3 seconds, accepted. Shots are one mesh each, 10-256 triangles.
+Mansion crowd of 100 grumpy, all mansion kinds, scenery included, against the original: 1,227 + 473 -> 822 + 297 draw calls, 635k -> 328k colour and 825k -> 387k colour + shadow triangles; shadow alone 190k -> 59k.
+Frame times, 100 grumpy monsters of these four kinds, M5, 3 alternating rounds, median: 4.0 -> 2.4 ms in every round; every kind faster in every round.
+Fixed on the way: the host drew homing planes cream while guests saw them reddish. Both now see red and yellow wings while a plane chases, cream and blue once it stops. Speed, damage and aim unchanged.
+For later: any piece can have its own simple shadow, `<piece>_shadow`. Pieces called `balls`, `lid`, `crank`, `spring`, `head`, `glass`, `bell_R/L` are picked up by the loader. Helpers: `globe80`, `dart`, `star`, `pie`, `ribbon`, `boxy`, `metal`, `cloth`.
+Traps: flat shapes vanish when seen head-on (planes are closed wedges with raised wings); mark what must stay white on grumpy twins `tint=0`.
+
 ## For Jason's play test
 
 (choices made on his behalf, compromises, anything left in the old look, and spots worth a close look)
@@ -345,6 +353,7 @@ Traps: `face()` fails if the forehead is too narrow for grumpy brows; four-sided
 - Batch 9: ghost and lollipop wallpaper with icing along the top, a swirl-lollipop ceiling and a heart-and-star carpet in the foyer; a moon-and-star ceiling, ghosts, mushrooms and candles between the books in the library. The courtyard walls are cream plaster with roses, also where the red tent wall used to reach the grass, and its cobbled path is a round ring. Gates have a heart-shaped lock. A wall now closes the empty opening above each cellar stair. Painted walls are thin, so the camera keeps 0.36 off them: try aiming with your back to a wall. From a few spots pale emptiness still shows over low walls, as in the original. Rooms out of sight are not drawn: watch for anything popping in at doors and stairs.
 - Batch 10: Basement: mushroom lanterns hang on up to two sides of every other maze pillar (the old glowing balls were buried inside the pillars). Shaft: the window has bars and a scalloped beam; the bob is a round clock case of the same size. Big Top: spotlight beams hang from stage lamps and widen downwards (the old cones were widest at the ceiling), entrances are trap doors and tent flaps, landings have a fringe; pad posts have cut corners while their collision stays square; the camera keeps off landing edges and open stairs. Bunker: the walls are earth with stones (they looked like planks), with fruit and potions on three crates and glowing mushrooms by the boulders: is it bright enough?
 - Batch 11: Clockmouse has a small clock on its tummy (it was two loose hands), whiskers and a curly tail. Clownsnuffle has clown make-up, a striped hat and a pleated ruff; its honk cone is round with bright rings and denser: clear enough, and not too much? The dolls wear a headscarf with brown hair and painted flowers, and are about 8% narrower. Flutterbook's loose pages reach 0.51 behind it (they reached 0.15) with an unchanged hit area, so shots at the page tips from the side can miss. The sheep has a candy-floss tuft and drooping ears.
+- Batch 12: Gumball's sweet chute is on its back (under the mouth it read as a second mouth). Piejester has blue diamonds, coloured sleeves and floppy horns. Jackbox has gold stars, a pink lid lining and a friendlier clown head. Tintock has brown hair, epaulettes and a feather plume, and still no visible gun, as before. Homing paper planes now look red and yellow for solo players and hosts too (only co-op guests saw a colour before): easy enough to spot on the red carpet? The flying bird has a chick's face.
 
 ## Original cost of every monster
 
