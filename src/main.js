@@ -33,6 +33,8 @@ sun.shadow.bias = -0.0008;
 sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false;
+let shadowTick = 0;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const sky = makeSky();
 scene.add(sky);
@@ -592,6 +594,7 @@ function render(dt = 0) {
   sun.intensity = shown.sun - dusk * 1.5;
   if (look.sky) for (const [material, base] of skyColors) material.color.copy(base).multiply(tint.setRGB(1 - dusk * 0.8, 1 - dusk * 0.8, 1 - dusk * 0.55));
   game.map.animate(clock, game.state === 'paused' ? 0 : dt, focus);
+  renderer.shadowMap.needsUpdate = !(shadowTick++ & 1);
   renderer.render(scene, camera);
 }
 Object.assign(game, { step, render, newGame, setState, give, swap, reload, nearby, drop, prankMe: prank });
