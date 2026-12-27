@@ -208,20 +208,45 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 | 13 | Mansion bosses | ticktock, mirage and its clone (+ grumpy) | not started |
 | 14 | Items and effects | drops and powerups (`main.js` ~275), `items.js`, `abilities.js`, `pranks.js`, `fx.js`, rockets | not started |
 | 15 | Final sweep | anything still old-looking, consistency, both maps, full gate, file sizes, README credits | not started |
+| 16 | Guide for future sessions | `CLAUDE.md`, `docs/blender-guide.md`, starter scripts, trial by a fresh agent; see "Batch 16 plan" | not started |
 
 ## Coordinator notes
 
 How Jason wants it run (his brief of 2026-12-26):
-- All 15 batches without stopping for approval. One subagent per batch, one at a time, in ledger order; he explicitly asked for these subagents.
+- All 15 batches (batch 16 was added at his request on 2026-12-27) without stopping for approval. One subagent per batch, one at a time, in ledger order; he explicitly asked for these subagents.
 - The coordinator looks at the pictures, reruns the key checks, reads the diff, sends weak work back to the same subagent, and alone edits this ledger and commits. One commit per batch, "Batch N: assets", with where they appear and old and new cost. Only this work's files. No push, merge or pull request.
 - Unclear: take the option closest to the original and note it under "For Jason's play test". After a few honest attempts keep the old look, record why, and come back in batch 15. A 2-3 line plain note to him after each batch.
 - Work only in the Blender scene "Shroom Rush"; never touch or save his scene "Scene". Use his live Blender: whether a separate windowless one is allowed was asked and not answered.
 - No personal or project details in requests to outside services. Say plainly that slower computers, other browsers and live co-op are untested.
 - Commands quick, independent parts in parallel, no skipped checks. Never two bench runs of one side at once, also not while a subagent is testing. Timing runs alone.
 
-Finish line: every batch committed, batch 15 has swept both maps, all checks and frame times pass on the final version (repeat the town timing on a quiet Mac). Then give him: a short summary with before and after numbers per map; a play-test checklist per map (what is new, where, which wave or area, quick ways to late waves with Dev mode in README.md); everything under "For Jason's play test"; the list of commits.
+Finish line: every batch committed, 16 included, batch 15 has swept both maps, all checks and frame times pass on the final version (repeat the town timing on a quiet Mac). Then give him: a short summary with before and after numbers per map; a play-test checklist per map (what is new, where, which wave or area, quick ways to late waves with Dev mode in README.md); everything under "For Jason's play test"; the list of commits.
 
 Working files, temporary (a reboot can clear them), in /private/tmp/claude-501/s/924066687874/scratchpad: `briefs/common.md` (every subagent), `briefs/monsters.md` (every monster batch), one `briefs/batchN.md` each (written up to 7); `verify.sh` (tour on both maps and play on old, new and miss; rewritten to run in parallel, not yet run in that form), `timing.sh town|mansion`, `sheet.sh out.png columns width pictures...`.
+
+## Batch 16 plan: guide for future sessions
+
+Asked for by Jason 2026-12-27: every future agent or session draws this game's assets in Blender, in the chibi style, and starts with what this upgrade taught us.
+Written last, so it describes the finished code. Checked against the code, not copied from memory.
+
+1. **`CLAUDE.md`** in the repo root (there is none today), under 40 lines, because it is loaded in every session. It holds the rules only:
+   - Any new or changed visible object, character, gun or prop is modelled in Blender through a script in `tools/blender/`. No new shapes from three.js primitives, except the missing-file fallback and the see-through or particle effects the guide lists.
+   - Read `docs/blender-guide.md` before making or changing an asset, and copy the nearest existing script.
+   - Never touch or save Jason's own Blender scene. Never change collision, spawn order or seeded random calls for looks.
+   - Compare old and new with `tools/bench` before calling an asset done.
+2. **`docs/blender-guide.md`**, one page per topic, short:
+   - *Style:* proportions, eyes, cheeks, painted light and shade, palette, glow; three pictures of finished assets as the reference.
+   - *Set-up:* Blender version, MCP add-on (connect it again after a restart), scene "Shroom Rush", how to run a script, how to look at the result.
+   - *Recipes,* one each: monster, still prop, moving prop, repeated prop, gun, hero, hazard or effect. Which script to copy, which `kit.py` helpers to use, names, pivots, loader entry, fallback.
+   - *Limits:* triangles, meshes, shadows and file size per kind of asset; what costs most (separate meshes, shadow casters, pieces far from their map block).
+   - *Traps:* every trap from this ledger and the batch reports, each as sign, cause and fix. First of all: a malformed face crashes Blender itself, so never bypass the check in `kit.build()`.
+   - *Working fast:* measure the old shape first; build by script, never by hand; small steps; look early in the real game, not only in Blender; two or three contact sheets instead of many pictures; bench sides in parallel, never two runs of one side, timing alone; three runs before believing a single mansion view; one asset family per session or subagent.
+   - *Checks:* which bench page for which asset, and what must be equal.
+3. **Starter files:** a small commented template script for a monster and one for a prop, and the contact-sheet and recheck scripts moved from the temporary folder into `tools/bench/`. Merge the useful parts of the temporary briefs (`common.md`, `monsters.md`) into the guide.
+4. **Trial:** a fresh subagent that sees only `CLAUDE.md` and the guide makes one small new prop and one simple monster outside the game's rosters. Whatever it stumbles over is fixed in the guide; the trial assets are not kept.
+5. This ledger stays as history, with a line at the top that points to the guide. The memory note points there too.
+
+Until then, every batch report's "notes and traps" goes into its result note below, so nothing is lost.
 
 ## Batch results
 
