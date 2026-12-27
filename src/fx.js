@@ -7,26 +7,33 @@ const smallStar = new THREE.OctahedronGeometry(0.3);
 
 export function createFx(scene) {
   let items = [];
+  const MAX = 700, bits = [cube, ball].map(g => { const m = new THREE.InstancedMesh(g, mat(0xffffff), MAX); m.frustumCulled = false; m.count = 0; m.setColorAt(0, new THREE.Color()); scene.add(m); return { m, list: [] }; });
+  const d = new THREE.Object3D(), tint = new THREE.Color();
+  function moveBits(dt) {
+    for (const { m, list } of bits) {
+      let n = 0;
+      for (const p of list) {
+        if ((p.life -= dt) <= 0) continue;
+        p.vy -= 12 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += dt * 8;
+        if (p.y < 0.05) { p.y = 0.05; p.vy *= -0.4; p.vx *= 0.8; p.vz *= 0.8; }
+        d.position.set(p.x, p.y, p.z); d.rotation.x = p.r; d.scale.setScalar(p.s * Math.min(1, p.life * 3)); d.updateMatrix();
+        m.setMatrixAt(n, d.matrix); m.setColorAt(n, tint.setHex(p.c)); list[n++] = p;
+      }
+      list.length = m.count = n;
+      if (n) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
+    }
+  }
   const add = (mesh, life, update) => {
     scene.add(mesh);
     items.push({ mesh, life, max: life, update });
     return mesh;
   };
   const burst = (pos, colors, count, speed = 5, size = 0.18) => {
-    if (items.length > 500) count = Math.min(count, 3);
     for (let k = 0; k < count; k++) {
-      const m = new THREE.Mesh(k % 2 ? cube : ball, mat(colors[k % colors.length]));
-      m.position.copy(pos);
-      const v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).multiplyScalar(speed * 1.6);
-      const s = size * (0.6 + Math.random() * 0.8);
-      m.scale.setScalar(s);
-      add(m, 0.5 + Math.random() * 0.5, (it, dt) => {
-        v.y -= 12 * dt;
-        m.position.addScaledVector(v, dt);
-        if (m.position.y < 0.05) { m.position.y = 0.05; v.y *= -0.4; v.x *= 0.8; v.z *= 0.8; }
-        m.rotation.x += dt * 8;
-        m.scale.setScalar(s * Math.min(1, it.life * 3));
-      });
+      const { list } = bits[k % 2 ? 0 : 1];
+      if (list.length >= MAX) return;
+      const f = speed * 1.6;
+      list.push({ x: pos.x, y: pos.y, z: pos.z, vx: (Math.random() - 0.5) * f, vy: Math.random() * 0.8 * f, vz: (Math.random() - 0.5) * f, r: 0, s: size * (0.6 + Math.random() * 0.8), life: 0.5 + Math.random() * 0.5, c: colors[k % colors.length] });
     }
   };
   const star = new THREE.OctahedronGeometry(0.5);
@@ -108,6 +115,7 @@ export function createFx(scene) {
       add(star, 0.9, (it, dt) => { star.position.y += dt * 2.2; star.rotation.y += dt * 9; star.scale.setScalar(Math.min(1, it.life * 2)); });
     },
     update(dt) {
+      moveBits(dt);
       // effects can start new effects as they end, so collect into a fresh list
       const current = items;
       items = [];
@@ -123,6 +131,6 @@ export function createFx(scene) {
         it.done?.();
       }
     },
-    clear() { for (const it of items) scene.remove(it.mesh); items = []; },
+    clear() { for (const it of items) scene.remove(it.mesh); items = []; for (const b of bits) b.list.length = b.m.count = 0; },
   };
 }
