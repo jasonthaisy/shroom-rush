@@ -36,7 +36,7 @@ export function batchEntrances(scene, spawns, scenery) {
   for (const s of spawns) {
     const parent = s.meshes[0].parent;
     s.slots = s.meshes.map(m => {
-      const block = scenery && blockOf(s.x, s.z), key = m.material.uuid + '|' + block;
+      const block = scenery && blockOf(s.x, s.z), key = [m.material.uuid, m.geometry.uuid, block].join('|');
       if (!sets.has(key)) sets.set(key, { geo: m.geometry, material: m.material, block, list: [] });
       const set = sets.get(key), slot = { set, i: set.list.length, matrix: m.matrixWorld.clone() };
       set.list.push(slot); m.removeFromParent();
@@ -50,7 +50,7 @@ export function batchEntrances(scene, spawns, scenery) {
     const mesh = set.mesh = new THREE.InstancedMesh(set.geo, set.material, set.list.length);
     set.list.forEach(l => mesh.setMatrixAt(l.i, l.matrix));
     mesh.castShadow = mesh.receiveShadow = true;
-    scene.add(mesh);
+    (scenery || scene).add(mesh);
     mesh.computeBoundingSphere();
     if (set.block) tagBlock(mesh, set.block);
   }

@@ -6,6 +6,7 @@
 // nature: flowers, pebbles and crystal shards on the ground.
 // hazards: what the town monsters throw or leave behind (see hazards.js).
 // guns: one piece per gun, called gun_<id> (see makeGun in models.js).
+// mansion_a: the mansion's mouldings, stairs, gates and entrances, and its foyer, courtyard and library (see mansion-shell.js).
 // If a file is missing, hasProps() is false for its pieces and their builders draw the simple version instead.
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
@@ -13,7 +14,7 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { finish, addGlow } from './sculpted.js';
 import { BLOCK, blockOf, tagBlock } from './optimize.js';
 
-const FILES = ['town', 'square', 'areas', 'fields', 'hollow', 'nature', 'hazards', 'guns'];
+const FILES = ['town', 'square', 'areas', 'fields', 'hollow', 'nature', 'hazards', 'guns', 'mansion_a'];
 const sources = new Map();   // piece -> the shape as it came from Blender
 const shapes = new Map();    // piece + colour -> the shape as the game draws it, shared by every copy
 
@@ -87,6 +88,6 @@ export function bakeProps(group) {
     // where the pieces really stand is often much less than the whole block, so they can be hidden sooner
     mesh.geometry.computeBoundingSphere();
     const { center, radius } = mesh.geometry.boundingSphere;
-    if (radius < BLOCK * 0.71) mesh.userData.block = { x: center.x, z: center.z, r: radius };
+    if (radius < BLOCK * 0.71) Object.assign(mesh.userData.block, { x: center.x, z: center.z, r: radius });
   }
 }

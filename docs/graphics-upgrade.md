@@ -201,7 +201,7 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 | 6 | Town monsters B | jelly, jellykid, slime ×3, kingslime, puffbee, peekamole (+ grumpy); their throwables: puddles, snowball, thorn, snow wall | done |
 | 7 | Guns | all 14 in `makeGun()`: acorn, bramble, ironbark, thunder, longreach, bubble, honey, spark, drill, comet, popper (spinning `userData.key`), pinwheel, tripop, seltzer | done |
 | 8 | Heroes | 5 classes, shield, arrow (see Hero contract). Upgrade approved by Jason 2026-12-26. Finish and check one hero first, then use it as the pattern for the other four | done |
-| 9 | Mansion rooms A | walls, floors, stairs, gates, entrances, foyer, courtyard, library | not started |
+| 9 | Mansion rooms A | walls, floors, stairs, gates, entrances, foyer, courtyard, library | done |
 | 10 | Mansion rooms B | basement maze, Pendulum Shaft, Big Top, Bunker | not started |
 | 11 | Mansion monsters A | cottonsheep, clockmouse, clownsnuffle, matryoshka ×3, flutterbook (+ grumpy) | not started |
 | 12 | Mansion monsters B | gumball, piejester, jackbox, tintock (+ grumpy); their throwables (`lookMesh`, `funhouse.js` 50-75) | not started |
@@ -222,7 +222,7 @@ How Jason wants it run (his brief of 2026-12-26):
 
 Finish line: every batch committed, 16 included, batch 15 has swept both maps, all checks and frame times pass on the final version (repeat the town timing on a quiet Mac). Then give him: a short summary with before and after numbers per map; a play-test checklist per map (what is new, where, which wave or area, quick ways to late waves with Dev mode in README.md); everything under "For Jason's play test"; the list of commits.
 
-Working files, temporary (a reboot can clear them), in /private/tmp/claude-501/s/924066687874/scratchpad: `briefs/common.md` (every subagent), `briefs/monsters.md` (every monster batch), one `briefs/batchN.md` each (written up to 7); `verify.sh` (tour on both maps and play on old, new and miss; rewritten to run in parallel, not yet run in that form), `timing.sh town|mansion`, `sheet.sh out.png columns width pictures...`.
+Working files, temporary (a reboot can clear them), in /private/tmp/claude-501/s/924066687874/scratchpad: `briefs/common.md` (every subagent), `briefs/monsters.md` (every monster batch), one `briefs/batchN.md` each (all written); `verify.sh` (tour on both maps and play on old, new and miss, in parallel), `timing.sh town|mansion`, `sheet.sh out.png columns width pictures...`.
 
 ## Batch 16 plan: guide for future sessions
 
@@ -305,7 +305,13 @@ Known: Thornguard is about 18% wider than before (helmet hinges, cape), hit area
 For later: `on(joint)` in `heroes.py` ties shapes to one bone or a mix; `grid`, `shell`, `blob`, `star`, `spike`, `weld` there are reusable. `heroPaint` in `sculpted.js` is for models with open undersides. The Shadow Dash decoy is still the old purple shape (batch 14).
 Traps: import and export clips at 30 fps; delete the actions after each hero, or the next gets `.001` names; `bpy.data.actions` is a new object on every access; rims that turn inwards must be oriented as one skin (`grid`); crisp colour borders need two rows of points almost on top of each other; in the bench dispose of a sitting player before drawing class cards.
 
-Mansion batches 9 and 10 have to earn their own room by replacing costly old shapes.
+**Batch 9, done.** `tools/blender/mansion_a.py` -> `assets/props/mansion_a.glb` (about 258 KB, accepted), plus `src/mansion-paint.js` (painted pictures), `src/mansion-shell.js` (floors, walls, ceilings, stairs, gates of the whole house; furniture of foyer, courtyard and library) and `src/mansion-sight.js` (which part of the house is in view from which). The furniture of basement, shaft, Big Top and bunker is still old: batch 10.
+Mansion average 316 + 133 -> 146 + 67 draw calls, 52.0k -> 35.9k colour and 86.8k -> 50.9k colour + shadow triangles; no tour view over 4% in any run, which closes the item left open after batch 7. That leaves about 16k colour and 36k colour + shadow triangles of room, heroes included. Town unchanged.
+**Open, for batch 10: the tour never stands inside the Big Top.** Measured there separately (360 views, one run per side, subagent): 267 + 155 -> 154 + 124 draw calls, 46.3k -> 39.1k colour and 84.3k -> 62.9k colour + shadow triangles, but 13 views are over 4% in colour triangles, worst [-59, -43, heading 2] 12.1k -> 14.8k (+22.6%). From inside the Big Top nothing is hidden, because checks kept finding small gaps to look through.
+Frame times, M5 in normal use, 3 alternating rounds, 4 headings at (0, 36), median per frame: old 4.1-5.7 ms, new 2.8-4.2, lower at every heading in every round (before the last small fixes: menu wall, sight table, Big Top). First mansion start 218 ms against 88 (subagent), because the pictures are painted once.
+For later: put props into `rooms[n]` (1 basement, 4 shaft, 5 Big Top, 6 bunker): they are baked and hidden with the room. Floors and walls belong in `userData.shell`, or `bake()` ruins their pictures. Reusable: `joined()` for one-mesh objects, `clockParts`, `gateParts`, `railTop`, `painted(kind, color)`.
+When floors, walls or ceilings move: run `sight` with `rays=3e8`, `tools/bench/sight.py <workdir> fresh`, then `views=6000` with several seeds (also `open=0`), each followed by `sight.py`, until nothing is new. The table is tested by sampling, not proven.
+Traps: piece names are shared by all prop files, and a second one silently replaces the first (check for duplicates, compare town rows with the last commit). Collision `prop()` and `rnd()` calls are shared by both looks: keep their order. Something seen only from inside can float when the menu looks in from outside: look at the menu picture too.
 
 ## For Jason's play test
 
@@ -320,6 +326,7 @@ Mansion batches 9 and 10 have to earn their own room by replacing costly old sha
 - Batch 6: slimes are a flowing bell with a wavy hem (they were a dome on a flat ring); they and King Slime laugh and have painted bubbles, and King Slime's crown has a red lining. Jellybun has two small paws and is a little less see-through. Puffbee has little feet and two-lobed wings. Peekamole has claws, a stubby tail and a small smile, and its daisy pokes out of the moving mound, so it is easier to spot. Bomb marks have a yellow rim and wedges, puddles a shiny rim at their true edge, thorns are spiky burrs.
 - Batch 7: the Bubble Blaster's tank and the seltzer bottle are painted, opaque glass (they were see-through). The Honey Cannon's ball is a dripping beehive, the Acorn Pistol is a real acorn, the Pinwheel Barrage has paper sails (it does not spin, as before), the popper's key is a brass butterfly. The seltzer still floats a little above its counter, as in the original.
 - Batch 8: Thornguard's eyes show through a gold-framed visor (it was an empty dark slot), with a short blue cape, thorned shoulders and a gold star. Arrowleaf has a quiver, a leafy collar and a leaf in the hair. Starcaller smiles slightly (it was a frown), with a night-blue collar and a star on the back. Quickfinger has two pigtails instead of a wide bob. Tinker's face is a dark screen with glowing eyes, with a copper boiler and a spanner on the back. The shield is blue with gold thorns. Heroes no longer darken in the shade of buildings, like the new monsters.
+- Batch 9: ghost and lollipop wallpaper with icing along the top, a swirl-lollipop ceiling and a heart-and-star carpet in the foyer; a moon-and-star ceiling, ghosts, mushrooms and candles between the books in the library. The courtyard walls are cream plaster with roses, also where the red tent wall used to reach the grass, and its cobbled path is a round ring. Gates have a heart-shaped lock. A wall now closes the empty opening above each cellar stair. Painted walls are thin, so the camera keeps 0.36 off them: try aiming with your back to a wall. From a few spots pale emptiness still shows over low walls, as in the original. Rooms out of sight are not drawn: watch for anything popping in at doors and stairs.
 
 ## Original cost of every monster
 

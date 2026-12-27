@@ -91,7 +91,7 @@ export const BLOCK = 40;
 export const blockOf = (x, z) => `${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`;
 export function tagBlock(object, key) {
   const [i, j] = key.split(',').map(Number);
-  object.userData.block = { x: (i + 0.5) * BLOCK, z: (j + 0.5) * BLOCK };
+  object.userData.block = { x: (i + 0.5) * BLOCK, z: (j + 0.5) * BLOCK, key };
   return object;
 }
 // hide whole blocks that are lost in the fog
