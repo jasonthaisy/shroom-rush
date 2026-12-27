@@ -161,7 +161,7 @@ export function createCoop(game, hooks) {
     const w = game.waves, list = game.monsters.list;
     return {
       t: 'snap',
-      mon: list.map(m => [m.id, m.type, round(m.pos.x), round(m.pos.y), round(m.pos.z), round(m.hp), m.state, m.hidden ? 1 : 0, round(m.stateT), round(m.stun || 0), m.airborne ? 1 : 0, round(m.squash), m.maxHp]),
+      mon: list.map(m => [m.id, m.type, round(m.pos.x), round(m.pos.y), round(m.pos.z), round(m.hp), m.state, m.hidden ? 1 : 0, round(m.stateT), round(m.stun || 0), m.airborne ? 1 : 0, round(m.squash), m.maxHp, m.out ? [game.map.spawns.indexOf(m.out.s), round(m.out.d), round(m.out.side)] : 0]),
       wave: w.wave, active: w.active, rest: round(w.rest), left: w.left(),
       players: [['host', me()], ...[...c.mates].map(([id, m]) => [id, { hero: m.hero, x: m.want.x, y: m.want.y, z: m.want.z, yaw: m.yaw, pitch: m.pitch, down: m.down, brave: m.brave ? 1 : 0, gun: m.gun, lure: null, item: m.item || null, fx: m.fx }])],
       boards: game.map.spawns.map(s => s.boards),
@@ -196,12 +196,14 @@ export function createCoop(game, hooks) {
     if (d.t === 'snap') {
       const seen = new Set();
       const known = new Map(mons.list.map(m => [m.id, m]));
-      for (const [id, type, x, y, z, hp, state, hidden, stateT, stun, airborne, squash, maxHp] of d.mon) {
+      for (const [id, type, x, y, z, hp, state, hidden, stateT, stun, airborne, squash, maxHp, out] of d.mon) {
         if (!TYPES[type]) continue;
         let m = known.get(id);
         if (!m) { m = mons.spawn(type, x, z, 1, 1, null); m.id = id; m.want = new THREE.Vector3(x, y, z); }
         m.want.set(x, y, z);
         Object.assign(m, { hp, maxHp, state, hidden: !!hidden, stateT, stun, netStun: stun, airborne: !!airborne, squash: Math.max(m.squash, squash) });
+        const s = out && game.map.spawns[out[0]];
+        m.out = s ? { s, d: out[1], side: out[2] } : null;
         seen.add(id);
       }
       for (const m of [...mons.list]) if (!seen.has(m.id)) mons.vanish(m);

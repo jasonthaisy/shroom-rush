@@ -70,7 +70,7 @@ export function createMonsters(scene, map, fx) {
     bands.push({ mesh, m, from: new THREE.Vector3(px, py + 1.1, pz), age: 0, sparked: false });
   }
   function fizzHit(m, who) {
-    if (m.boss || m.kind === 'gumball' || m.airborne || m.fly || m.hidden) return null;
+    if (m.boss || m.kind === 'gumball' || m.airborne || m.fly || m.hidden || m.out) return null;
     const dx = m.pos.x - who.pos.x, dz = m.pos.z - who.pos.z;
     const d = Math.hypot(dx, dz) || 1;
     m.fizzMove = { dx: dx / d, dz: dz / d, left: FIZZ_TIME };
@@ -250,6 +250,45 @@ export function createMonsters(scene, map, fx) {
     }
     return false;
   }
+
+  // Entrances in a wall: a monster waits inside the dark part with only its front showing, then walks out to the entrance's spot.
+  // m.out: s = the entrance, d = how far its middle is from the wall (below 0: inside), side = how far beside the middle of the hole
+  const PEEK = 0.35, SILL = 0.7;   // how much of it shows; how far a window sill reaches
+  const outFrom = m => PEEK - (m.boss ? 0 : Math.max(m.bodyR, m.headR));
+  function comeOut(m, s) {
+    if (!s.wall) return;
+    const n = list.filter(o => o !== m && o.out?.s === s).length;
+    m.out = { s, d: outFrom(m), side: m.boss ? 0 : [0, -0.65, 0.65][n % 3] };   // several at one hole wait side by side
+    outPlace(m);
+    animateMonster(m, 0, outLook(m));   // already the right size and way round if it is drawn before its first turn
+    outSize(m);
+  }
+  function outPlace(m) {
+    const { s, d, side } = m.out, w = s.wall, floor = map.heightAt(s.x, s.z);
+    const u = Math.max(0, (d - SILL) / (w.gap - SILL));   // over the sill, then a hop down
+    const up = m.fly ? w.sill || 0.8 : w.sill * (1 - u * u) + (w.sill ? Math.sin(u * Math.PI) * 0.4 : 0);
+    m.pos.set(s.x + w.nx * (d - w.gap) + w.nz * side, floor + up, s.z + w.nz * (d - w.gap) - w.nx * side);
+  }
+  const outLook = m => { const w = m.out.s.wall; return { x: m.pos.x + w.nx * 5, z: m.pos.z + w.nz * 5 }; };
+  // bosses are bigger than the hole: they grow on the way out
+  function outSize(m) {
+    if (m.out && m.boss) m.model.root.scale.multiplyScalar(TUN_MIN + (1 - TUN_MIN) * Math.min(1, Math.max(0, (m.out.d - PEEK) / (m.out.s.wall.gap - PEEK))));
+  }
+  // true while the monster is on its way out (the rest of its turn is skipped)
+  function outTurn(m, dt) {
+    if (!m.out) return false;
+    m.stun = Math.max(0, (m.stun || 0) - dt);
+    m.slow = Math.max(0, (m.slow || 0) - dt);
+    if (!m.stun) m.out.d = Math.min(m.out.s.wall.gap, m.out.d + Math.max(2, m.speed) * (m.slow ? 0.4 : 1) * dt);
+    outPlace(m);
+    animateMonster(m, dt, outLook(m));
+    outSize(m);
+    if (m.stun) m.model.body.rotation.z = Math.sin(m.age * 16) * 0.22;
+    if (m.out.d >= m.out.s.wall.gap) m.out = null;
+    return true;
+  }
+  // where things a monster leaves behind belong: never inside the wall
+  const roomSpot = m => m.out ? new THREE.Vector3(m.out.s.x, map.heightAt(m.out.s.x, m.out.s.z), m.out.s.z) : m.pos.clone();
 
   // a red warning circle on the ground
   function stompRing(at, radius = 7) {
@@ -479,7 +518,8 @@ export function createMonsters(scene, map, fx) {
     for (const m of list) {
       // walkers judge distance by the way they'd have to walk, flyers by the straight line.
       // Path steps only go sideways or forwards, so 0.7 (about 1 / sqrt 2) makes them match a straight line over open ground.
-      const cell = toCell(m.pos.z) * N + toCell(m.pos.x), flies = m.fly && m.kind !== 'flutterbook';
+      const from = m.out ? m.out.s : m.pos;   // inside a wall there is no way to anyone
+      const cell = toCell(from.z) * N + toCell(from.x), flies = m.fly && m.kind !== 'flutterbook';
       const distTo = p => {
         const g = p.lure || p.pos, straight = Math.hypot(g.x - m.pos.x, g.z - m.pos.z);
         if (flies || !p.flow) return straight;
@@ -500,11 +540,13 @@ export function createMonsters(scene, map, fx) {
       // waiting at a boarded entrance
       if (m.entry && m.entry.boards > 0) {
         m.entry.timer += dt;
-        animateMonster(m, dt, goal);
+        if (m.out) outPlace(m);
+        animateMonster(m, dt, m.out ? outLook(m) : goal);
         if (m.entry.timer > 1.6) { m.entry.timer = 0; map.setBoards(m.entry, m.entry.boards - 1); }
         continue;
       }
       m.entry = null;
+      if (outTurn(m, dt)) continue;
 
       const dist = Math.hypot(player.pos.x - m.pos.x, player.pos.z - m.pos.z);
       if (tunnelTurn(m, dt, dist < 22)) {
@@ -595,15 +637,15 @@ export function createMonsters(scene, map, fx) {
     // keep the crowd from stacking up
     for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) {
       const p = list[a], q = list[b];
-      if (p.airborne || q.airborne || p.hidden || q.hidden || p.fly !== q.fly) continue;
+      if (p.airborne || q.airborne || p.hidden || q.hidden || p.out || q.out || p.fly !== q.fly) continue;
       const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, min = p.r + q.r, d2 = dx * dx + dz * dz;
       if (d2 >= min * min) continue;
       const d = Math.sqrt(d2) || 0.01, push = (min - d) / 2;
       const ox = (dx || 0.01) / d * push, oz = dz / d * push;
       p.pos.x -= ox; p.pos.z -= oz; q.pos.x += ox; q.pos.z += oz;
     }
-    for (const m of list) if (m.kind === 'flutterbook') map.collide(m.pos, m.r);   // flies at hover height but not through walls
-    for (const m of list) if (!m.fly && !m.airborne && !m.tun) {
+    for (const m of list) if (m.kind === 'flutterbook' && !m.out) map.collide(m.pos, m.r);   // flies at hover height but not through walls
+    for (const m of list) if (!m.fly && !m.airborne && !m.tun && !m.out) {
       map.collide(m.pos, Math.min(m.r, 0.9));
       const gy = map.heightAt(m.pos.x, m.pos.z), want = gy + (m.hopY || 0);
       if (m.fallV === undefined && m.gy !== undefined && m.gy - gy > 1.0) m.fallV = 0;   // walked off a ledge (stairs drop 0.5 and still snap)
@@ -655,7 +697,7 @@ export function createMonsters(scene, map, fx) {
     if (m.fake) { shatterFake(m); return true; }
     // defeated mid-leap: settle on the landing spot so nothing ends up out of reach
     if (m.airborne) m.pos.copy(m.to);
-    const at = m.bodyPos();
+    const at = m.bodyPos(), spot = roomSpot(m);
     hideArena(m);
     if (!crackOpen(fx, m, at)) sfx.poof();
     if (m.ring) scene.remove(m.ring);
@@ -663,10 +705,10 @@ export function createMonsters(scene, map, fx) {
     if (m.kind === 'mirage') for (const o of [...list]) if (o.owner === m) shatterFake(o);   // her clones go with her
     // splitters say goodbye quickly so their little ones are easy to see
     const child = SPLITS[m.kind] && (m.grumpy ? 'g-' : '') + SPLITS[m.kind];
-    if (m.grumpy && m.kind === 'puffcap') zone(m.pos, SPORES, 2.4, 5);
-    if (m.grumpy && m.kind === 'cottonsheep') zone(m.pos, PATCH, 2.4, 5);          // sticky pink slowing patch
+    if (m.grumpy && m.kind === 'puffcap') zone(spot, SPORES, 2.4, 5);
+    if (m.grumpy && m.kind === 'cottonsheep') zone(spot, PATCH, 2.4, 5);          // sticky pink slowing patch
     if (m.grumpy && m.kind === 'matryoshkakid') {                                       // pops like confetti: delayed bomb
-      zone(m.pos, CONFETTI_BOMB, 2, 1.6, { bomb: m.dmg * 3, burst: CONFETTI });
+      zone(spot, CONFETTI_BOMB, 2, 1.6, { bomb: m.dmg * 3, burst: CONFETTI });
       fx.burst(at, CONFETTI, 24, 8, 0.2);
     }
     farewell(fx, m, at, child ? 0.4 : 0.9);
@@ -674,7 +716,7 @@ export function createMonsters(scene, map, fx) {
     const kids = [];
     if (child) for (const side of sides) {
       const gap = side * m.r * 1.1;
-      const kid = spawn(child, m.pos.x + gap, m.pos.z, m.hpScale || 1, 1);
+      const kid = spawn(child, spot.x + gap, spot.z, m.hpScale || 1, 1);
       kid.hpScale = m.hpScale;
       kid.brood = m.brood;
       map.collide(kid.pos, kid.r);
@@ -702,9 +744,10 @@ export function createMonsters(scene, map, fx) {
       if (m.pos.distanceToSquared(m.want) > 36) m.pos.copy(m.want);   // a swap, a lunge or a tunnel trip: snap instead of gliding across the room
       else m.pos.lerp(m.want, Math.min(1, dt * 12));
       if (m.kind === 'jelly') m.hopY = Math.max(0, m.pos.y - map.heightAt(m.pos.x, m.pos.z));
-      animateMonster(m, dt, look);
+      animateMonster(m, dt, m.out ? outLook(m) : look);
       fizzLook(m, dt);
       tunnelLook(m);
+      outSize(m);
     }
   }
 
@@ -719,5 +762,5 @@ export function createMonsters(scene, map, fx) {
     rings.length = shots.length = puddles.length = walls.length = pendingMerge.length = 0;
   }
 
-  return { rules, fizzHit, fizzShow, list, rings, vanish, follow, tools, shots, ghostShots, shootables, onShotHit, addShot, walls, puddles, spawn, damage, update, clear };
+  return { rules, fizzHit, fizzShow, list, rings, vanish, follow, tools, shots, ghostShots, shootables, onShotHit, addShot, walls, puddles, spawn, comeOut, roomSpot, damage, update, clear };
 }

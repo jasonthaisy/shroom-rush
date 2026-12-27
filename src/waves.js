@@ -106,6 +106,7 @@ export function createWaves(game) {
         const boss = TYPES[type].boss;
         const m = game.monsters.spawn(type, s.x, s.z, hpScale() * (boss ? w.wave / 5 * w.team : 1), speedScale(), boss ? null : s);
         m.hpScale = hpScale();
+        game.monsters.comeOut(m, s);
         w.timer = Math.max(0.3, 1.8 - w.wave * 0.12) / w.team;
       }
     }

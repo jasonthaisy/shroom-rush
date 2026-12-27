@@ -261,7 +261,7 @@ game.hitMonster = (m, dmg, cap, quiet, gun, claimed, bullet) => {
   if (game.power.instant > 0 && !m.boss) dmg = 1e9;
   // grumpy Stumplings wear bark armour: aim for the sprout
   if (gun && !gun.drill && !cap && m.grumpy && m.kind === 'stump') dmg *= 0.2;
-  const at = m.pos.clone();
+  const at = game.monsters.roomSpot(m);
   if (!quiet) fx.number(m.headPos(), dmg > 9999 ? 'POOF' : Math.round(dmg), cap);
   if (game.monsters.damage(m, dmg)) {
     if (m.fake) return;   // a clone: no count, no coins, no drop

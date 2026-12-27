@@ -845,6 +845,7 @@ export function buildMansion(scene) {
   // planks patched over a hole in the wall; `face` turns local +z into the room, `gap` is the distance to the wall
   const wallSpawn = (x, z, h, face, gap, window) => addSpawn(x, z, h, (s, grp) => {
     grp.rotation.y = face;
+    s.wall = { nx: Math.sin(face), nz: Math.cos(face), gap, sill: window ? 1.95 : 0 };   // monsters come out of the wall here (see monsters.js)
     if (sculpted) {
       const canvas = dressed && zone[K(toCell(x), toCell(z))] === 5;
       piece(grp, window ? 'window_trim' : canvas ? 'tentflap_trim' : 'hole_trim', 0, 0, -gap);
