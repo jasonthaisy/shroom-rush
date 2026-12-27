@@ -3,6 +3,7 @@ import { buildMap, AREA_NAMES, areaAt } from './map.js';
 import { buildMansion } from './mansion.js';
 import { createAbility } from './abilities.js';
 import { loadCharacters } from './characters.js';
+import { loadSculpted } from './sculpted.js';
 import { createCoop, MAX_PLAYERS } from './coop.js';
 import { heroInfo, HEROES } from './classes.js';
 import { createPlayer } from './player.js';
@@ -809,7 +810,7 @@ for (const id of ['quit', 'tomenu']) document.getElementById(id).onclick = () =>
   lobby();
 };
 
-await loadCharacters();
+await Promise.all([loadCharacters(), loadSculpted()]);
 ui.heroes();
 newGame();
 ui.show('menu');

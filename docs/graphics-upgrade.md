@@ -1,0 +1,296 @@
+# Graphics upgrade ledger
+
+Single source of truth for the Blender asset upgrade. Goal: noticeably better looking, same frame rate as today.
+Audited 2026-12-26 at commit 9f872fc (three.js r160, Blender 5.3.1). Line numbers refer to that commit.
+
+## Status
+
+| Step | State |
+|---|---|
+| Phase 1 code audit | done |
+| Export spec checked with throwaway test files | done (axes, names, vertex colours, bone rest pose, hero round trip) |
+| Art direction | decided 2026-12-26: clean, hand-painted chibi in the MapleStory spirit. Keep every original expression and behaviour; Blender only upgrades the looks |
+| Loader + Puffcap pilot (with Grumpy Puffcap, King Truffle, Grumpy King) | done, approved by Jason 2026-12-26 |
+| Town landmarks: trees, houses, shops, gates, giant mushrooms, grass tufts | done, approved by Jason 2026-12-26 ("i love the new direction") |
+| Everything else, both maps | approved to go ahead 2026-12-26; see Batch plan |
+
+## Measured baseline
+
+Real game in headless Chrome, 1920x993 window, Apple M5. Main = colour pass. Shadow = extra calls, every second frame (`main.js:627`).
+Monsters stood still in one block in front of the camera, all in view. Frame times on an M5 say nothing about weak machines: use calls and triangles as the gate.
+
+| Scene | Main calls | Main tris | Shadow calls | Shadow tris |
+|---|---|---|---|---|
+| Town, no monsters, start, 4 headings | 217-448 | 95k-170k | 177 | 61k |
+| Town, no monsters, most calls found | 580 | 175k | 101 | 34k |
+| Town, 40 grumpy monsters (solo cap) | 496 | 272k | 289 | 102k |
+| Town, 85 (4 players) | 806 | 470k | 414 | 149k |
+| Town, 100 (5 players) | 905 | 536k | 454 | 164k |
+| Mansion, no monsters, start, 4 headings | 339-426 | 55k-80k | 152 | 43k |
+| Mansion, 40 / 85 / 100 | 709 / 1,099 / 1,227 | 294k / 552k / 635k | 287 / 430 / 476 | 104k / 170k / 190k |
+
+The crowd rows use the start position facing yaw 0, not the busiest view.
+
+## Hard budgets
+
+| Asset | Triangles | Visible meshes (= draw calls) | Shadow casters | File |
+|---|---|---|---|---|
+| Regular monster | 3,000 | today's count for that kind, and never over 8 | today's count; about 1,500 tris if the total falls | 200 KB |
+| Boss | 4,500 (Mirage and clone 8,000) | today's count | 2-3 (Mirage: 0) | 300 KB |
+| Hero | 2,000 | 2 skinned meshes, 7 joints, 1 texture | 2 | 275 KB |
+| Large prop (house, mill) | 1,550 (house; only 400 throw shadows) | 1 material after baking | yes | 100 KB |
+| Medium prop (station, gate, stall) | 600 | 1, plus one per moving part | yes | 60 KB |
+| Repeated prop (burrow, crystal, crate) | 500 / 200 / 100 | baked or instanced | yes | 30 KB |
+| Pine / oak | 90 / 65 | 1 each (3 today) | yes | 10 KB |
+| Shared world atlas | - | one for all props, 1024 px max | - | 256 KB |
+
+Whole-scene gate, same scene old against new: aim for no rise in draw calls (either pass), colour-pass triangles, or colour + shadow triangles together.
+**Tolerance, decided by Jason 2026-12-26: 2-4% over is fine when it buys better graphics.** It is a total against the original (commit 9f872fc), not an allowance per batch, and frame times must stay level.
+Measured per view; a lone view slightly above 4% is noted, not hidden. Original map totals, same tolerance: town 451k tris / 899 drawables, mansion 136k / 882.
+Added download ceiling: 6 MB in total (assets are 1.3 MB today). This is a loading-time choice, not a frame-rate limit.
+
+## Monster rig contract
+
+`makeMonster(id)` (`models.js:168`) returns direct references. Names matter only to the new loader. The animator (`animate.js`) overwrites
+the listed channels with absolute values, so every animated node needs rest rotation 0 and scale 1.
+
+| Node | Parent | Written channels | Origin |
+|---|---|---|---|
+| root | scene | position, rotation.y, scale | ground centre |
+| body | root | position.y, rotation, scale | ground centre |
+| foot_* | **root**, not body | position.y (from rest), rotation.x | foot centre |
+| mound | **root** | position.x, scale, visible | ground centre |
+| eyes_open | body | scale.y, visible | eye centre |
+| eyes_shut, eyes_ko, lips | body | visible | any |
+| cap | body | scale, rotation.z | cap base |
+| ear_L/R | body | rotation x, z | ear base |
+| arm_L/R | body | rotation.z | shoulder |
+| wing_L/R | body | rotation.z | wing root |
+| tail | body | rotation.y | attachment |
+
+Array order: pairs are [-x, +x]. Four feet are [-x front, -x back, +x front, +x back]. In Blender the model faces -Y, so its **left is +X**.
+`eyes.open/shut/ko/lips`, `ears`, `feet`, `arms` must always exist, even empty.
+
+| Kinds | Extra nodes beyond body and eyes |
+|---|---|
+| puffcap, king, bramble, snowdrop, matryoshka (3 sizes) | cap, 2 feet |
+| slime (3 sizes), kingslime | cap |
+| cottonsheep | cap, 2 ears, 4 feet, tail |
+| piglet | 2 ears, 4 feet, tail |
+| jelly, jellykid | 2 ears, tail |
+| puffbee | 2 wings |
+| peekamole | cap, 2 feet, mound |
+| stump | cap, 2 feet, 2 arms |
+| flutterbook | tail |
+| clockmouse | 2 ears, 2 feet, tail, key |
+| clownsnuffle | cap, 2 ears, 4 feet, tail, honk cone |
+| gumball | cap, 2 feet, balls |
+| piejester | cap, 2 feet, 2 bells |
+| tintock | cap, 2 feet, 2 arms |
+| jackbox | 2 feet, crank, lid, spring, head (hard-coded heights, `funhouse.js:694-752`) |
+| ticktock | cap, 2 feet, 2 arms, min, hour, pend, door, bird (hard-coded, `funhouse.js:441-522`) |
+| mirage + clone | cap, 2 feet, 2 arms, fx parts; clone must look identical |
+
+Hit spheres are constants in `TYPES` (`monsters.js:9-39`), world units, not scaled by the model. Keep each new silhouette within about 5% of the old bounds.
+
+## Hero contract
+
+- Joints: root, leg-left, leg-right, torso, arm-left, arm-right, head. Rest rotation 0 (arm rotation is overwritten, `characters.js:161`).
+- Clips used: idle, walk, sprint, jump, fall, sit. The other 26 are unused.
+- `prepare()` (`characters.js:12`) keeps only the base texture and drops colour, vertex colours and everything else.
+- Hand offset (-0.27, -0.01, 0) in arm-right, shield (0.3, -0.02, 0) in arm-left, cowgirl hat and scarf offsets: all tuned to the Kenney meshes.
+- Method: import the Kenney GLB (default bone settings; not FORTUNE, which rotates bones), replace the meshes, keep skeleton and clips.
+
+## Export specification
+
+| Topic | Rule |
+|---|---|
+| Units | Monsters and props: 1 Blender unit = 1 game unit, built at native size (before `rig.scale`, `models.js:347`). Heroes: Kenney size, about 0.7-0.8 tall (game multiplies by 2.4) |
+| Facing | Front toward Blender **-Y**, Z up, `export_yup=True`; arrives as +Z forward |
+| Origin | Models: ground centre. Animated nodes: the pivot above. Props: ground centre at (0,0,0), never offset vertices |
+| Transforms | Rotation and scale applied on every node. No negative scale |
+| Hierarchy | `root` and `body` are Empties; everything else is a mesh object with its origin on the pivot |
+| Names | Object = `<file>__<piece>`; pieces are lowercase, `_L` / `_R`. **No dots** (`foot.L` arrives as `footL`) or `.001` suffixes. Heroes keep Kenney's hyphenated names |
+| Materials | One per mesh. Opaque `solid`, see-through `alpha`. Loader swaps both for shared Lambert materials. No normal, roughness, metal or emission maps |
+| Colour | Colour attribute `Color`, with painted gradients and baked ambient occlusion. Glow in a point vector attribute `_GLOW`. Grumpy tint mask in `_TINT` (1 = tint, 0 = keep) |
+| UVs | None, for monsters or props: both use painted vertex colours. Heroes need UVs only if they keep a texture |
+| Shading | Normals exported; hard edges marked in Blender |
+| Rig | Monsters: rigid parts, no armature. Heroes only: skinned |
+| Not allowed | Draco, meshopt, quantisation, tangents, cameras, lights, shape keys |
+| Files | `assets/monsters/<kind>.glb`, `assets/props/<name>.glb`; keep `.blend` sources out of the published site or accept the size |
+
+```python
+bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True,
+    export_yup=True, export_apply=True, export_tangents=False,
+    export_vertex_color='ACTIVE', export_attributes=True,
+    export_animations=False, export_skins=False,      # both True for heroes; export_apply=False for heroes
+    export_cameras=False, export_lights=False, export_extras=False)
+```
+
+## Pilot result (Puffcap, King Truffle)
+
+Code: `src/sculpted.js` (loader, shared material, rig). Models: `tools/blender/puffcap.py` on top of `tools/blender/kit.py`;
+run it inside Blender to rebuild `assets/monsters/*.glb`. To add a monster: write its script, add the file name to `FILES`,
+and extend `makeSculpted` for parts Puffcap does not have (ears, arms, wings, tail, mound).
+
+| 100 in view | Draw calls + shadow | Triangles incl. shadow | Median frame, M5 |
+|---|---|---|---|
+| Puffcaps, before | 917 + 377 | 706k | 2.9 ms |
+| Puffcaps, after | 817 + 377 | 532k | 2.4 ms |
+| Mixed grumpy crowd, before | 905 + 454 | 701k | 3.4 ms |
+| Mixed grumpy crowd, after | 893 + 454 | 680k | 3.4 ms |
+
+Lessons: keep `_GLOW` low (0.12) or cream washes out to white. The body does not receive shadows; the cap's shade is painted on,
+which removed the jagged shadow edge across the face. 28 segments hide the cap's corners. The frown joins the body mesh for grumpy twins.
+
+## Town result
+
+Code: `src/props.js` (loader, one shared material, `prop`, `mushroom`, `bakeProps`). Models: `tools/blender/town.py`, one file `assets/props/town.glb` (310 KB).
+Used in `map.js`, `scenery.js`, `creek.js`, `hollow.js` and `buildStations` in `main.js` (so the mansion's shops change too).
+Positions and collision are untouched: the collision grid is identical to the original, with gates shut and open.
+
+| 212 town views, average | Before | After |
+|---|---|---|
+| Draw calls + shadow | 285 + 129 | 198 + 62 |
+| Triangles, colour pass | 125.6k | 107.9k |
+| Triangles, colour + shadow | 179.4k | 158.2k |
+
+- 4 of 212 town views are over the old triangle count, by at most 746 (0.8%), each with 16-152 fewer draw calls.
+- **Mansion debt:** its shops use the new models, so it is over its old cost almost everywhere (269 of 272 views; triangles +2% on average, up to about +4,100 with shadows; draw calls slightly down on average). The shops are not culled behind walls. The average is within the tolerance, but leaves only about 2% for everything else in the mansion.
+- Median frame on an M5 at five heavy spots, 3 rounds: 1.2-1.8 ms before, 1.1-1.7 ms after.
+- Paid for by one instanced mesh per tree type (was 3-4 meshes) and 9-triangle grass tufts (was 27).
+- Pieces whose name contains `trim` or `spots` throw no shadow. Parts painted with tint = 1 take the roof, cap, cloth or orb colour.
+
+Testing: the test server must allow a long connection queue (`request_queue_size = 128`). Python's default of 5 drops script files, which looks like the game hanging at load.
+
+## Code changes needed first
+
+1. (done) Monster loader: preload before the first `newGame()`, clone per spawn, build the rig object, bypass `compact()`.
+2. (done) In the loader: convert normalised Uint16 RGBA colours to float RGB, build the `glow` attribute, make the grumpy copy, set shadow flags by node.
+3. `pour()` (`optimize.js`): read colours and positions through accessors, and multiply in vertex colours when present.
+4. Clone every prop template before `bake()`: it removes meshes from the group it is given.
+5. (done) Keep the procedural builder as fallback for any kind without a GLB, so assets land one at a time.
+6. Leave `block()` / `prop()` calls, gate order, spawn order and `renderer.info.render.frame++` (`main.js:150`) untouched.
+
+## Known traps
+
+- `compact()` throws on missing UVs or unlit materials, turns skinned meshes static, drops meshes parented to meshes.
+- `newGame()` disposes every geometry under `world`; commit c1a1b04 explains the invisible-mesh bug. Any new dispose path needs the same care.
+- Objects added after map build are not in the fog-culling list (`map.js:354`, `mansion.js:836`).
+- Off-centre grid stamps: a 2-wide footprint at an even coordinate shifts 1 unit negative. Match art to the current position.
+- Player cap is 5, not 4 (`coop.js:13`). Slime splits, boss summons and Mirage clones go past the wave cap of 100.
+- The camera can enter roofs and canopies above bullet height, so big props need clean insides or closed shells.
+
+## Batch plan
+
+One subagent per batch, **one batch at a time**: batches share `src/props.js`, `src/sculpted.js`, `kit.py`, `map.js`, `mansion.js` and Jason's single live Blender.
+The coordinator updates the State column, and adds one short result note per batch under "Batch results".
+
+Decided by Jason 2026-12-26: work through every batch without stopping for approval; he play tests both maps in full at the end.
+Each batch is its own git commit, titled with the assets it introduced, e.g. "Batch 5: Bramblecap, Snuffle, Snowdrop and Stump town monsters".
+Anything that would have needed his opinion goes under "For Jason's play test", with the choice made.
+
+| # | Batch | Contents (code) | State |
+|---|---|---|---|
+| 1 | Town square and roads | fountain, Old Mill and turning blades, stone walls and battlements, torches and flames, banners, hay bales (`map.js` 160-190, `decorate()` in `scenery.js`), monster entrances: burrow / broken fence with 4 boards (`map.js` ~340, `batchEntrances`) | not started |
+| 2 | Town areas | graveyard and lanterns, crystal mine, rails and cart, pumpkins and scarecrows, frosty pond and snowmen (`map.js` 190-250); `wheatfield.js` (windmill, sacks, bales, coop and hens, fence, swaying wheat); `creek.js` (water, bridges, rocks, frogs, reeds, small toadstools, lily pads) | not started |
+| 3 | Moonlit Hollow | `hollow.js`: moon well, caverns, orchard trees, forge, mineshaft, night market | not started |
+| 4 | Ground, sky, small scatter | `textures.js` (the pixel-noise look, used by both maps), ground tiles, water, clouds, mountains, flowers, pebbles, shards | not started |
+| 5 | Town monsters A | bramble, piglet, snowdrop, stump (+ grumpy). Extends `makeSculpted` with ears, arms, tail | not started |
+| 6 | Town monsters B | jelly, jellykid, slime ×3, kingslime, puffbee, peekamole (+ grumpy); their throwables: puddles, snowball, thorn, snow wall | not started |
+| 7 | Guns | all 14 in `makeGun()`: acorn, bramble, ironbark, thunder, longreach, bubble, honey, spark, drill, comet, popper (spinning `userData.key`), pinwheel, tripop, seltzer | not started |
+| 8 | Heroes | 5 classes, shield, arrow (see Hero contract). Upgrade approved by Jason 2026-12-26. Finish and check one hero first, then use it as the pattern for the other four | not started |
+| 9 | Mansion rooms A | walls, floors, stairs, gates, entrances, foyer, courtyard, library | not started |
+| 10 | Mansion rooms B | basement maze, Pendulum Shaft, Big Top, Bunker | not started |
+| 11 | Mansion monsters A | cottonsheep, clockmouse, clownsnuffle, matryoshka ×3, flutterbook (+ grumpy) | not started |
+| 12 | Mansion monsters B | gumball, piejester, jackbox, tintock (+ grumpy); their throwables (`lookMesh`, `funhouse.js` 50-75) | not started |
+| 13 | Mansion bosses | ticktock, mirage and its clone (+ grumpy) | not started |
+| 14 | Items and effects | drops and powerups (`main.js` ~275), `items.js`, `abilities.js`, `pranks.js`, `fx.js`, rockets | not started |
+| 15 | Final sweep | anything still old-looking, consistency, both maps, full gate, file sizes, README credits | not started |
+
+## Batch results
+
+(none yet)
+
+## For Jason's play test
+
+(choices made on his behalf, compromises, anything left in the old look, and spots worth a close look)
+
+## Original cost of every monster
+
+Measured at commit 9f872fc. Plain / grumpy. Meshes = colour-pass draw calls each. Aim for the 3,000 triangle budget and no more meshes than today; at most 4% over in a crowd of 100.
+
+| Kind | Meshes | Shadow meshes | Triangles | Game scale |
+|---|---|---|---|---|
+| puffcap | 7 / 6 | 2 / 2 | 4,365 / 4,489 | 1 |
+| cottonsheep | 12 / 11 | 3 / 3 | 6,724 / 6,848 | 1 |
+| bramble | 8 / 6 | 2 / 2 | 4,325 / 3,845 | 1 |
+| jelly | 9 / 8 | 5 / 5 | 3,840 / 3,964 | 1 |
+| jellykid | 9 / 8 | 5 / 5 | 3,840 / 3,964 | 0.55 |
+| slime | 7 / 5 | 2 / 2 | 4,154 / 3,674 | 1.75 |
+| slimemid | 7 / 5 | 2 / 2 | 4,154 / 3,674 | 1.05 |
+| slimekid | 7 / 5 | 2 / 2 | 4,154 / 3,674 | 0.55 |
+| piglet | 11 / 11 | 3 / 3 | 5,206 / 5,430 | 1 |
+| stump | 10 / 9 | 4 / 4 | 4,368 / 4,492 | 1 |
+| puffbee | 6 / 5 | 3 / 3 | 4,192 / 4,316 | 1 |
+| snowdrop | 8 / 6 | 2 / 2 | 4,844 / 4,364 | 1 |
+| peekamole | 6 / 6 | 2 / 2 | 4,902 / 5,126 | 1 |
+| clockmouse | 10 / 9 | 5 / 5 | 4,898 / 5,022 | 1 |
+| clownsnuffle | 13 / 13 | 5 / 5 | 7,918 / 8,142 | 1 |
+| matryoshka | 7 / 6 | 2 / 2 | 5,967 / 6,091 | 1 |
+| matryoshkamid | 7 / 6 | 2 / 2 | 5,967 / 6,091 | 0.75 |
+| matryoshkakid | 7 / 6 | 2 / 2 | 5,967 / 6,091 | 0.52 |
+| gumball | 9 / 8 | 2 / 2 | 6,548 / 6,672 | 1.7 |
+| flutterbook | 5 / 4 | 2 / 2 | 3,142 / 3,266 | 1 |
+| piejester | 13 / 11 | 4 / 4 | 6,572 / 6,092 | 1 |
+| jackbox | 8 / 7 | 2 / 2 | 3,648 / 3,772 | 1 |
+| tintock | 10 / 9 | 5 / 5 | 5,444 / 5,568 | 1 |
+| ticktock | 14 / 13 | 3 / 3 | 5,491 / 5,615 | 1.75 |
+| mirage | 10 / 9 | 0 / 0 | 10,422 / 10,546 | 1.5 |
+| mirageclone | 9 / 8 | 0 / 0 | 10,398 / 10,522 | 1.5 |
+| king | 8 / 6 | 2 / 2 | 5,059 / 4,579 | 3 |
+| kingslime | 7 / 5 | 2 / 2 | 5,042 / 4,562 | 3.2 |
+
+Guns were never measured: batch 7 must count meshes and triangles of each `makeGun(id)` on the old side first.
+
+## How to add things
+
+- **Build:** `tools/blender/<batch>.py`, importing `kit.py` (shapes in game space: x = model's left, y up, z = front; painted colour, glow, tint). Copy the shape of `puffcap.py` (monsters) or `town.py` (props). Run it in Jason's Blender through the Blender MCP, scene "Shroom Rush"; never touch or save their original scene. Then delete `tools/blender/__pycache__`.
+
+```python
+import runpy, io, contextlib, traceback
+f = io.StringIO()
+try:
+    with contextlib.redirect_stdout(f):   # hides the exporter's log
+        runpy.run_path('/Users/jasonsy/Documents/shroom-rush/tools/blender/NAME.py')
+except Exception: print(traceback.format_exc()[-1500:])
+print([l for l in f.getvalue().splitlines() if 'bytes' in l])   # triangle counts and file size
+```
+
+- **Monster:** add the file to `FILES` in `src/sculpted.js`, extend `makeSculpted` for its extra nodes. Today it assumes a cap, two feet and a frown mesh; make those optional rather than special-casing each kind. `makeMonster` already tries it first and falls back.
+- **Still prop:** `prop(group, piece, x, y, z, color)` from `src/props.js` inside the group that `bake()` receives. It is then merged per map block. Pieces named `*trim*` or `*spots*` throw no shadow. `loadProps()` reads only `town.glb` today; extend it to a list of files, each allowed to fail alone.
+- **Moving prop:** same call, but parent it to the scene or a kept-out group, and tag it with `tagBlock` so fog culling still works.
+- **Repeated prop:** `InstancedMesh` with `propShape(piece)` and `propPaint`, grouped by block, `setColorAt` for variation.
+- **Always:** keep the old builder behind `hasProps()` as fallback; keep every `block()` / `prop(x, z, w, d, h)` collision stamp, random-number call, gate order and spawn order exactly as they are (co-op syncs by index). Note that `mansion.js` has its own local `prop()` for collision, so import the drawing one under another name there.
+
+Look: rounded, plump, slightly exaggerated shapes; darker at the bottom, warm light on top; painted shade instead of texture noise; warm wood, cream plaster, gold accents; soft glow only on lamps, eyes' sparkle and magic. Keep each thing's colours, size, position and personality. Seen from about 5-15 units away, so spend triangles on the outline, not small parts.
+Traps met so far: glow above about 0.12 washes cream out; `tint` colours everything unless the Part is made with `Part(0)`; open shells throw ring-shaped shadows (close them underneath); removing hidden faces can leave see-through slits at eye level, so check from a low camera; anything lifted by a hop must lift the feet too, since feet hang on `root`.
+
+## Testing
+
+`tools/bench/run.sh <workdir> <old|new|miss> <page> [query]`, workdir outside the repo (a temp folder). `old` is the game before the upgrade, `new` the live files, `miss` the live code without the Blender files. Results land in `<workdir>/<side>/<page>.json` and `*.png`. Most runs take 3-10 s.
+
+| Page | Checks |
+|---|---|
+| `tour` (`map=mansion`, `pics=0`, `cam=name,x,y,z,lookx,looky,lookz;...`) | cost at 212 town or 272 mansion views, pictures of every area. Then `python3 tools/bench/compare.py <workdir>` prints old against new |
+| `kinds` | every monster's meshes, triangles and draw calls; crowds of 40, 85, 100 on both maps |
+| `faces` (`types=bramble,g-bramble`) | pictures: walk, blink, bump, `>w<`, side, back, close-up; also size and mesh counts |
+| `check` | crowd counts and real play: walk, bump, faces, removal, second new game |
+| `stomp` | King's stomp and the Fizz hop: feet rise with the body |
+| `play` | collision fingerprint (`grid`, `gridOpen` must equal the old side), gates, memory over four new games, GL errors. Run it on `miss` too |
+| `timing` (`map=mansion`) | frame times. Run alone, old and new alternating, 3 rounds |
+
+- `old` and `new` can run side by side for counts and pictures; never two runs of the same side, and never alongside `timing`.
+- Mansion views vary between identical runs (moving parts): up to 47 draw calls and about 1,000 triangles in one view. Judge the mansion by the averages, and count a single view as over only if it repeats in 2-3 runs.
+- `node` is not installed. Python has no Pillow (use `sips` to shrink pictures).
+- Never tested: slower machines, other browsers, live co-op.

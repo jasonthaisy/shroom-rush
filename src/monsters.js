@@ -101,7 +101,11 @@ export function createMonsters(scene, map, fx) {
     b.scale.set(across, 1 + (across - 1) * 0.6, along);
     b.rotation.x = 0;
     b.rotation.z = wob;
-    if (t < FIZZ_TIME) b.position.y += Math.sin(t / FIZZ_TIME * Math.PI) * 0.6 * FIZZ_SIZE;
+    if (t < FIZZ_TIME) {
+      const hop = Math.sin(t / FIZZ_TIME * Math.PI) * 0.6 * FIZZ_SIZE;
+      b.position.y += hop;
+      for (const f of m.model.feet) f.position.y += hop;
+    }
   }
   function updateBands(dt) {
     for (let i = bands.length - 1; i >= 0; i--) {

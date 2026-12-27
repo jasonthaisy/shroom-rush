@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { tex } from './textures.js';
 import { compact } from './optimize.js';
+import { makeSculpted } from './sculpted.js';
 import { FUNHOUSE_MODELS, buildFunhouse, finishMirage } from './funhouse-models.js';
 
 const geo = {}, mats = {};
@@ -164,10 +165,18 @@ function cuteFace(parent, y, z, gap, size, { mouth = 'smile', drop = 0.75 } = {}
   return { open, shut, ko, lips };
 }
 
+const SCALES = { king: 3, jellykid: 0.55, slime: 1.75, slimemid: 1.05, slimekid: 0.55, kingslime: 3.2, matryoshkamid: 0.75, matryoshkakid: 0.52, gumball: 1.7, ticktock: 1.75, mirage: 1.5, mirageclone: 1.5 };
+
 // Returns a root plus the pieces the animator moves. Sizes are in world units.
 export function makeMonster(id) {
   grumpy = id.startsWith('g-');
   const type = id.replace('g-', '');
+  const sculpted = makeSculpted(id);
+  if (sculpted) {
+    sculpted.scale = SCALES[type] || 1;
+    sculpted.root.scale.setScalar(sculpted.scale);
+    return sculpted;
+  }
   const root = new THREE.Group();
   const body = group(root);
   const rig = { root, body, cap: null, ears: [], feet: [], arms: [], tail: null, eyes: null };
@@ -344,7 +353,7 @@ export function makeMonster(id) {
   } else if (FUNHOUSE_MODELS.has(type)) {
     buildFunhouse(type, { root, body, rig, group, part, foot, face: cuteFace, soft });
   }
-  rig.scale = { king: 3, jellykid: 0.55, slime: 1.75, slimemid: 1.05, slimekid: 0.55, kingslime: 3.2, matryoshkamid: 0.75, matryoshkakid: 0.52, gumball: 1.7, ticktock: 1.75, mirage: 1.5, mirageclone: 1.5 }[type] || 1;
+  rig.scale = SCALES[type] || 1;
   root.scale.setScalar(rig.scale);
   if (grumpy) root.traverse(o => {
     // deeper, duskier colours (faces stay as they are)
