@@ -6,7 +6,7 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { hasProps, prop, propPaint } from './props.js';
 import { painted, ceilingPaint, gardenPaint, SIZE } from './mansion-paint.js';
 import { BLOCK, blockOf, tagBlock } from './optimize.js';
-import { CELL, N, HALF, SOLID, WALL, toCell, cellMid } from './map.js';
+import { CELL, N, HALF, SOLID, WALL, cellMid } from './map.js';
 
 export const hasMansion = () => hasProps('candypillar');
 const SIDES = [[0, 1], [1, 0], [0, -1], [-1, 0]];

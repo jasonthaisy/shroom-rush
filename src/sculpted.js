@@ -84,7 +84,8 @@ function prepare(scene, grumpy, dyes) {
   scene.updateMatrixWorld(true);
   scene.traverse(o => { if (o.isMesh) found[o.name.split('__').pop()] = o; });   // objects are called <file>__<piece>
   for (const [name, o] of Object.entries(found)) {
-    const geometry = finish(o.geometry, grumpy && DUSK, seeThrough((name === 'frown' ? found.skin : o).geometry), dyes);
+    const host = name === 'frown' || name === 'shadow' ? 'skin' : name.replace('_shadow', '');   // the piece it is joined to: see-through if that is
+    const geometry = finish(o.geometry, grumpy && DUSK, seeThrough(found[host].geometry), dyes);
     geometry.computeBoundingSphere();
     kit[name] = { geometry, at: o.position.clone(), small: geometry.boundingSphere.radius < 0.2 };   // too small to need a shadow
   }

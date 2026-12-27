@@ -207,7 +207,7 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 | 12 | Mansion monsters B | gumball, piejester, jackbox, tintock (+ grumpy); their throwables (`lookMesh`, `funhouse.js` 50-75) | done |
 | 13 | Mansion bosses | ticktock, mirage and its clone (+ grumpy) | done |
 | 14 | Items and effects | drops and powerups (`main.js` ~275), `items.js`, `abilities.js`, `pranks.js`, `fx.js`, rockets | done |
-| 15 | Final sweep | anything still old-looking, consistency, both maps, full gate, file sizes, README credits | not started |
+| 15 | Final sweep | anything still old-looking, consistency, both maps, full gate, file sizes, README credits | done |
 | 16 | Guide for future sessions | `CLAUDE.md`, `docs/blender-guide.md`, starter scripts, trial by a fresh agent; see "Batch 16 plan" | not started |
 
 ## Coordinator notes
@@ -352,6 +352,26 @@ Changed beyond looks: co-op guests now see the real drops with label, spin and b
 Still code-built: labels. Teammates still do not see bombs in flight, decoys, turrets or arrow rain, as in the original. Batch 15: the Rubber Band Fizz band in `monsters.js` is still a stretched box.
 Traps: `createFx` runs before the prop files load, so sculpted bits are put on in `fx.clear()`; end an effect with `discard(material)` from `effects.js`, never by disposing a whole object.
 
+**Batch 15, done.** Final state of the art, all against the original:
+
+| | Town | Mansion |
+|---|---|---|
+| Draw calls per view, colour + shadow | 285 + 129 -> 108 + 39 | 316 + 133 -> 97 + 46 |
+| Triangles per view, colour | 125.6k -> 108.2k | 52.0k -> 33.9k |
+| Triangles per view, with shadows | 179.4k -> 154.3k | 86.7k -> 47.5k |
+| Views over 4% in all of three tour runs | 0 of 212 | 0 of 272 |
+| Crowd of 100, draw calls | 905 + 454 -> 628 + 302 | 1,242 + 477 -> 822 + 298 |
+| Crowd of 100, triangles with shadows | 701k -> 414k | 826k -> 388k |
+| Frame time, scenery, median | 1.2-1.8 -> 1.0-1.4 ms | 1.3-1.5 -> 0.9-1.0 ms |
+| Frame time, 100 monsters in view, median | 3.4 -> 2.3-2.4 ms | 4.0-4.3 -> 2.6-2.7 ms |
+
+Frame times by the coordinator on an M5 in light use, 3 alternating rounds, 5 spots in town, 4 headings in the mansion; the new side was faster at every spot in every round.
+Fixed in the sweep: the mansion crashed when only `nature.glb` was missing; the 11 older town monster files got simple shadow shapes (town crowd shadow 239k -> 80k triangles, 164k in the original); the Rubber Band Fizz band is painted (`fizz_band` in `items.glb`); README credits. `tools/bench/names.py` checks for duplicate piece names (261, none twice).
+Checked by the subagent on the final state: all pages on old, new and miss; all 42 asset files rebuilt byte-identical; 42 runs with one file missing each; host and guest in one browser. New downloads 5.81 MB (limit 6).
+Known and accepted: three of 3,996 views inside the Big Top are over 4% in colour triangles, worst +7.3% at [-61, -47, heading 2]; with shadows all three are at least 24% cheaper than the original.
+Still code-built, on purpose: sky, mountains, stars, motes, smoke, painted floors, walls and ceilings, window glass, labels, damage numbers, chime rings, and the simple look used when a file is missing.
+Traps: removing all files at once hides bugs, remove one at a time; shadow shapes need a hollowed underside and the same colour format as the piece they join; coarse camera grids miss single costly views (`rooms=<area>&step=2`); in test pages `render()` alone moves neither monsters nor co-op, call `step()`.
+
 ## For Jason's play test
 
 (choices made on his behalf, compromises, anything left in the old look, and spots worth a close look)
@@ -371,6 +391,7 @@ Traps: `createFx` runs before the prop files load, so sculpted bits are put on i
 - Batch 12: Gumball's sweet chute is on its back (under the mouth it read as a second mouth). Piejester has blue diamonds, coloured sleeves and floppy horns. Jackbox has gold stars, a pink lid lining and a friendlier clown head. Tintock has brown hair, epaulettes and a feather plume, and still no visible gun, as before. Homing paper planes now look red and yellow for solo players and hosts too (only co-op guests saw a colour before): easy enough to spot on the red carpet? The flying bird has a chick's face.
 - Batch 13: Lord Ticktock wears a gold crown (it was loose floating spikes), has a gold button nose, a night-sky pendulum window, white gloves and a cuckoo house with a heart on its door. Mirage has spiral scrolls, pink gems, slightly larger eyes and a heart on her wooden back. Her glare is a little whiter: clear enough, or too much? Clock hands and chime rings have a dark plum edge: easy to read on the carpet, whose border is gold too? As in the original, a chime ring hurts slightly outside its drawn edge (0.2): say if the drawing should be widened to match.
 - Batch 14: power-ups are a gold coin, a smiling star and an acorn; items are gift boxes with a hint of their content on top. The Spark Coil's shot is a jagged bolt (it was a straight line): wanted? Bigger star-shaped flashes at the barrel: too much on fast guns? The Shadow Dash decoy is a violet, see-through Quickfinger. The picnic blanket has fewer, larger checks; its size is unchanged. In the mansion's raised and sunken rooms you now see ability effects that were hidden under the floor before. Co-op guests see real drops with labels.
+- Batch 15: the picture is drawn at 0.8 of its size and enlarged with hard pixels, as in the original; smoother enlarging might suit the painted look better: say if you want to try it. Do the monsters' simpler shadows look right in motion?
 
 ## Original cost of every monster
 

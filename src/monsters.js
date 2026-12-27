@@ -3,6 +3,7 @@ import { makeMonster } from './models.js';
 import { CELL, N, toCell, cellMid } from './map.js';
 import { sfx } from './audio.js';
 import { animateMonster, farewell } from './animate.js';
+import { discard, fizzBand } from './effects.js';
 import { SPORES, BOMB, PATCH, CONFETTI_BOMB, SLIME, poolMesh, warnRing } from './hazards.js';
 import { addGrumpTypes, grumpyTrick, snowWallMesh } from './grumpy.js';
 import { CONFETTI, FUNHOUSE_KINDS, funhouseTrick, funhouseScale, funhouseHurt, crackOpen, funhouseWorld, hideArena, lookMesh, calmPlane } from './funhouse.js';
@@ -60,13 +61,11 @@ export function createMonsters(scene, map, fx) {
   funhouseWorld(map);
   // Rubber Band Fizz: the shove (host only) is 2.1 units over 0.2 s with a hop; the slingshot look (0.4 s) runs everywhere
   const bands = [];
-  const bandMat = new THREE.MeshBasicMaterial({ color: 0xff3fa4, transparent: true });
-  const bandGeo = new THREE.BoxGeometry(1, 1, 1);
   const FIZZ_SIZE = 0.7;   // overall strength of the jolt: shove, hop and stretch
   const FIZZ_PUSH = 3 * FIZZ_SIZE, FIZZ_TIME = 0.2, BAND_LIFE = 0.35, BAND_HOLD = 0.2;
   function fizzShow(m, px, py, pz) {
     m.fizzT = 0;
-    const mesh = new THREE.Mesh(bandGeo, bandMat.clone());
+    const mesh = fizzBand();
     scene.add(mesh);
     bands.push({ mesh, m, from: new THREE.Vector3(px, py + 1.1, pz), age: 0, sparked: false });
   }
@@ -113,7 +112,7 @@ export function createMonsters(scene, map, fx) {
       const b = bands[i];
       b.age += dt;
       const mon = new THREE.Vector3(b.m.pos.x, b.m.pos.y + 0.7, b.m.pos.z);
-      if (b.age >= BAND_LIFE || !b.m.model) { scene.remove(b.mesh); b.mesh.material.dispose(); bands.splice(i, 1); continue; }
+      if (b.age >= BAND_LIFE || !b.m.model) { scene.remove(b.mesh); discard(b.mesh.material); bands.splice(i, 1); continue; }
       if (!b.sparked && b.age >= 0.08) { b.sparked = true; fx.burst(mon, [0xff3fa4, 0xff7ab8, 0xffffff, 0xffd0e8], 12, 4, 0.16); }
       let to = mon, thick = 0.12;
       if (b.age > BAND_HOLD) {   // snap: the far end races back to the player
@@ -715,7 +714,7 @@ export function createMonsters(scene, map, fx) {
     for (const s of [...shots, ...puddles]) scene.remove(s.mesh);
     ghostShots.length = 0;
     for (const w of walls) scene.remove(w.mesh);
-    for (const b of bands) scene.remove(b.mesh);
+    for (const b of bands) { scene.remove(b.mesh); discard(b.mesh.material); }
     bands.length = 0;
     rings.length = shots.length = puddles.length = walls.length = pendingMerge.length = 0;
   }

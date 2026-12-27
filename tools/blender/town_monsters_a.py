@@ -1,4 +1,6 @@
-"""Bramblecap, Snuffle, Snowdrop and Stump. The grumpy twins come from the same files."""
+"""Bramblecap, Snuffle, Snowdrop and Stump. The grumpy twins come from the same files.
+The pieces called `shadow` (for the body), `cap_shadow` and so on are simple shapes that throw the shadow; they are never seen.
+Their undersides are hollowed out: close to the ground a flat one lets light through."""
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib, kit
@@ -6,6 +8,7 @@ importlib.reload(kit)
 from kit import Part, Vector, Matrix, rgb, mix, smooth, curve, face, foot, rig, save_monster, TAU
 
 LEAF_DARK, LEAF, LEAF_LIGHT = rgb(0x4c8a2c), rgb(0x7cc44a), rgb(0xb8ea78)
+unseen = lambda p, t, a: LEAF   # for the shadow shapes
 
 
 def outline(points, count):
@@ -27,6 +30,14 @@ def sprout(part, at, reach, height):
     part.tube([(x, y, z), (x + 0.01, y + height * 0.5, z), (x, y + height, z)], [0.036, 0.028, 0.026], 6, lambda p, t, a: mix(LEAF_DARK, LEAF, t * 0.7), glow=0.08)
     for s in (-1, 1):
         leaf(part, (x - s * 0.015, y + height - 0.02, z), (x + s * reach, y + height + 0.045, z + 0.02), 0.09, reach * 0.62)
+
+
+def sprout_shadow(part, at, reach, height):
+    x, y, z = at
+    top = y + height
+    part.tube([(x, y - 0.03, z), (x, y, z), (x, top + 0.02, z)], [0, 0.04, 0], 3, unseen)
+    for s in (-1, 1):
+        part.tube([(x, top - 0.02, z), (x + s * reach * 0.5, top + 0.05, z), (x + s * reach, top + 0.02, z + 0.02)], [0, reach * 0.33, 0], 4, unseen, side=(0, 0, 1), flat=0.42)
 
 
 # ---------- Bramblecap ----------
@@ -54,6 +65,7 @@ def bramble():
     cap.lathe([(0.27, -0.012), (0.48, -0.045), (0.515, -0.05)] + outline([(0.545, -0.062), (0.576, -0.03), (0.582, 0.025), (0.562, 0.12), (0.505, 0.24), (0.41, 0.345), (0.285, 0.43), (0.14, 0.478), (0.0, 0.49)], 10),
               seg, cap_paint, glow=0.13, away=(0, 0.13, 0))
     dome = cap.surface()
+    plain = Part().lathe([(0.0, -0.045), (0.525, -0.05), (0.582, 0.02), (0.505, 0.24), (0.285, 0.43), (0.0, 0.49)], 14, unseen, away=(0, 0.13, 0))
 
     def thorn(turn, tilt, size, sway):
         """A curved thorn growing out of a pale cushion."""
@@ -63,15 +75,19 @@ def bramble():
         path = [hit - n * 0.03 + n * size * t * 1.05 + up * size * 0.28 * t * t for t in (0, 0.3, 0.65, 1)]
         cap.patch(dome, (0, 0, 0), n, (0, 1, 0.01), (size * 0.46, size * 0.46), 12, 2, lambda u, v, f: mix(rgb(0xc8fae0), main, smooth(0.45, 1.05, f) * 0.75), glow=0.1, lift=0.005, puff=0.018)
         cap.tube(path, [size * 0.27, size * 0.215, size * 0.12, 0], 8 if size > 0.2 else 6, lambda p, t, a: mix(horn, tip, smooth(0.1, 0.75, t)), glow=0.1)
+        if size > 0.2:
+            plain.tube([hit - n * 0.08, path[0], path[3]], [0, size * 0.27, 0], 4, unseen)
     thorn(0, math.pi / 2 - 0.0001, 0.34, 0.2)
     for i in range(6):
         thorn((i + 0.5) / 6 * TAU, 0.64, 0.215, 0)
     for i in range(6):
         thorn(i / 6 * TAU, 0.2 if i % 3 else 0.98, 0.125, 0)
-    for i, v in enumerate(cap.v):
-        cap.v[i] = v + Vector((0, top, 0))
+    for p in (cap, plain):
+        for i, v in enumerate(p.v):
+            p.v[i] = v + Vector((0, top, 0))
+    shadow = Part().lathe([(0.0, 0.34), (0.38, 0.14), (0.425, 0.33), (0.37, 0.6), (0.31, 0.78), (0.0, 0.8)], 10, unseen, away=(0, 0.4, 0))
     feet = {n: (foot((x, 0.075, 0.12), (0.26, 0.19, 0.34), rgb(0xc98a70), rgb(0xf8d6ae)), (x, 0.075, 0.12)) for n, x in (('foot_R', -0.2), ('foot_L', 0.2))}
-    return rig(skin, look, cap=(cap, (0, top, 0)), **feet)
+    return rig(skin, look, shadow=(shadow, (0, 0, 0)), cap=(cap, (0, top, 0)), cap_shadow=(plain, (0, top, 0)), **feet)
 
 
 # ---------- Snuffle ----------
@@ -109,7 +125,8 @@ def piglet():
         # the pink inside, just proud of the ear's front
         inner = curve([p + Vector((0, 0, 0.4 * w - 0.008)) for p, w in zip(path, wide)], 10)[1:9]
         e.tube(inner, [0.095 * math.sin(math.pi * min(1, i / 7) ** 0.8) if 0 < i < 7 else 0 for i in range(8)], 6, lambda p, t, a: mix(coral, coral_light, t * 0.6), glow=0.14, side=(1, 0, 0), flat=0.2)
-        return e, at
+        plain = Part().tube([path[k] for k in (0, 1, 3, 5)], [0, 0.15, 0.103, 0], 6, unseen, side=(1, 0, 0), flat=0.4)
+        return (e, at), (plain, at)
 
     def hoof(x, z):
         at = (x, 0.13, z)
@@ -117,7 +134,11 @@ def piglet():
     tail_at = Vector((0, 0.62, -0.54))
     curl = [(0, 0, 0.06), (0, 0.0, -0.02)] + [(math.sin(a) * 0.062, 0.02 + math.cos(a) * -0.062 + 0.062, -0.035 - a * 0.004) for a in [k * 0.75 for k in range(1, 10)]]
     tail = Part().tube([tail_at + Vector(p) for p in curl], [0.04, 0.038] + [0.036 - 0.002 * k for k in range(8)] + [0], 7, lambda p, t, a: mix(rgb(0xe09870), main, t), glow=0.12)
-    return rig(skin, look, ear_R=ear(-1), ear_L=ear(1), tail=(tail, tail_at),
+    shadow = Part().ball((0, 0.56, -0.04), (0.98, 0.82, 0.99), 12, 7, unseen)
+    shadow.ball((0, 0.475, 0.46), (0.33, 0.25, 0.24), 6, 4, unseen)
+    sprout_shadow(shadow, (0, 0.95, 0.08), 0.21, 0.2)
+    (right, right_plain), (left, left_plain) = ear(-1), ear(1)
+    return rig(skin, look, shadow=(shadow, (0, 0, 0)), ear_R=right, ear_L=left, ear_R_shadow=right_plain, ear_L_shadow=left_plain, tail=(tail, tail_at),
                foot_FR=hoof(-0.25, 0.22), foot_BR=hoof(-0.25, -0.28), foot_FL=hoof(0.25, 0.22), foot_BL=hoof(0.25, -0.28))
 
 
@@ -168,7 +189,12 @@ def snowdrop():
     cap.lathe([(0.17, -0.004), (0.235, 0.0), (0.245, 0.045), (0.18, 0.072)], 20, lambda p, t, a: mix(ice, white, smooth(-0.01, 0.05, p.y)), glow=0.06, at=at, away=at + Vector((0, 0.03, 0)))
     cap.ball(at + Vector((0, 0.355, 0)), (0.16, 0.15, 0.16), 10, 7, lambda p, t, a: mix(ice, white, smooth(-0.07, 0.03, p.y)), glow=0.06, tint=0)
     feet = {n: (foot((x, 0.075, 0.12), (0.26, 0.19, 0.33), blue_dark, blue_light, seg=12, rings=6), (x, 0.075, 0.12)) for n, x in (('foot_R', -0.2), ('foot_L', 0.2))}
-    return rig(skin, look, cap=(cap, at), **feet)
+    shadow = Part().lathe([(0.0, 0.36), (0.41, 0.16), (0.435, 0.33), (0.43, 0.57), (0.41, 0.84), (0.33, 1.08), (0.0, 1.21)], 12, unseen, away=(0, 0.6, 0), squash=(1, 0.97))
+    for s in (-1, 1):
+        shadow.ball((s * 0.49, 0.42, 0.11), (0.24, 0.24, 0.22), 6, 4, unseen)
+    plain = Part().lathe([(0.0, -0.02), (0.235, 0.0), (0.22, 0.07), (0.05, 0.32), (0.0, 0.33)], 9, unseen, at=at, away=at + Vector((0, 0.1, 0)))
+    plain.ball(at + Vector((0, 0.355, 0)), (0.16, 0.15, 0.16), 6, 4, unseen)
+    return rig(skin, look, shadow=(shadow, (0, 0, 0)), cap=(cap, at), cap_shadow=(plain, at), **feet)
 
 
 # ---------- Stump ----------
@@ -214,12 +240,17 @@ def stump():
         a.ball(at + Vector((s * 0.1, -0.455, 0.04)), (0.2, 0.16, 0.19), 9, 5, lambda p, t, k: mix(LEAF_DARK, LEAF_LIGHT, smooth(-0.1, 0.12, p.y)), glow=0.1)
         for z, out in ((0.02, 0.1), (0.12, 0.06)):
             leaf(a, at + Vector((s * 0.12, -0.44, z)), at + Vector((s * (0.12 + out), -0.47, z + 0.05)), 0.05, 0.13)
-        return a, at
+        plain = Part().tube([at + Vector((s * x, y, z)) for x, y, z in ((-0.06, 0.05, 0), (0.06, -0.05, 0.01), (0.1, -0.44, 0.04), (0.12, -0.54, 0.05))], [0, 0.105, 0.09, 0], 5, unseen)
+        return (a, at), (plain, at)
     at = (0.18, 1.38, -0.08)
     cap = Part()
     sprout(cap, (0.18, 1.31, -0.08), 0.27, 0.27)
     feet = {n: (foot((x, 0.1, 0.12), (0.34, 0.26, 0.44), dark, light, 0.1), (x, 0.1, 0.12)) for n, x in (('foot_R', -0.3), ('foot_L', 0.3))}
-    return rig(skin, look, cap=(cap, at), arm_R=arm(-1), arm_L=arm(1), **feet)
+    shadow = Part().lathe([(0.0, 0.4), (0.5, 0.15), (0.46, 0.4), (0.465, 0.9), (0.49, 1.26), (0.42, 1.35), (0.0, 1.356)], 12, unseen, away=(0, 0.75, 0))
+    plain = Part()
+    sprout_shadow(plain, (0.18, 1.31, -0.08), 0.27, 0.27)
+    (right, right_plain), (left, left_plain) = arm(-1), arm(1)
+    return rig(skin, look, shadow=(shadow, (0, 0, 0)), cap=(cap, at), cap_shadow=(plain, at), arm_R=right, arm_L=left, arm_R_shadow=right_plain, arm_L_shadow=left_plain, **feet)
 
 
 for i, make in enumerate((bramble, piglet, snowdrop, stump)):

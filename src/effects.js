@@ -61,6 +61,11 @@ export function tracerMesh(color) {
   return m;
 }
 export const dropletMesh = (color, bubble) => new THREE.Mesh(ball, bubble ? mat(0xcdefff, { transparent: true, opacity: 0.55 }) : bright(color)());
+// Rubber Band Fizz: 1 thick and 1 long along z; each band fades on its own
+export function fizzBand() {
+  const painted = hasProps('fizz_band');
+  return new THREE.Mesh(painted ? propShape('fizz_band') : cube, new THREE.MeshBasicMaterial({ color: painted ? 0xffffff : 0xff3fa4, vertexColors: painted, transparent: true }));
+}
 export const cloudMesh = () => glass('puff_cloud', ball, 0xffffff, 1, 'soft');
 export const poofStar = () => solid('poof_star', smallStar, () => mat(0xffe040, { emissive: 0x886600 }));
 export function rocketMesh(color) {

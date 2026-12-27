@@ -1,5 +1,7 @@
 """Jellybun, the slimes, King Slime, Puffbee and Peekamole, and what the town monsters throw or leave on the ground.
-The grumpy twins come from the same files. Jellybun's little one uses jelly.glb, and all three slime sizes slime.glb."""
+The grumpy twins come from the same files. Jellybun's little one uses jelly.glb, and all three slime sizes slime.glb.
+The pieces called `shadow` (for the body), `cap_shadow` and so on are simple shapes that throw the shadow; they are never seen.
+Their undersides are hollowed out: close to the ground a flat one lets light through."""
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib, kit
@@ -8,6 +10,7 @@ from kit import Part, Vector, Matrix, rgb, mix, smooth, curve, face, foot, rig, 
 
 LEAF_DARK, LEAF, LEAF_LIGHT = rgb(0x4c8a2c), rgb(0x7cc44a), rgb(0xb8ea78)
 WHITE = rgb(0xffffff)
+unseen = lambda p, t, a: WHITE   # for the shadow shapes
 
 
 def outline(points, count):
@@ -48,14 +51,17 @@ def jelly():
         e.alpha = 1.0
         inner = [p + Vector((0, 0, w * 0.72 - 0.014)) for p, w in zip(path[1:6], (0.088, 0.112, 0.118, 0.092, 0.05))]
         e.tube(inner, [0, 0.058, 0.066, 0.045, 0], 6, lambda p, t, a: mix(rgb(0xffa8cc), rgb(0xfff0f6), smooth(0, 0.6, t)), glow=0.2, side=(1, 0, 0), flat=0.35)
-        return e, at
+        plain = Part().tube([path[k] for k in (0, 1, 3, 4, 6)], [0, 0.095, 0.118, 0.092, 0], 6, unseen, side=(1, 0, 0), flat=0.72)
+        return (e, at), (plain, at)
     at = Vector((0, 0.36, -0.52))
     fluff = lambda p, t, a: mix(rgb(0xf4a8cc), rgb(0xfff4fa), smooth(-0.09, 0.06, p.y))
     tail = Part()
     tail.ball(at, (0.23, 0.22, 0.21), 10, 7, fluff, glow=0.1)
     for x, y, z in ((-0.07, 0.035, -0.02), (0.07, 0.04, -0.015), (0.0, -0.06, -0.03), (0.0, 0.05, -0.06)):
         tail.ball(at + Vector((x, y, z)), (0.13, 0.13, 0.13), 7, 5, fluff, glow=0.1)
-    return rig(skin, look, ear_R=ear(-1), ear_L=ear(1), tail=(tail, at))
+    shadow = Part().lathe([(0.0, 0.36), (0.46, 0.13), (0.515, 0.34), (0.46, 0.61), (0.3, 0.8), (0.0, 0.87)], 14, unseen, away=mid, squash=(1, 0.95))
+    (right, right_plain), (left, left_plain) = ear(-1), ear(1)
+    return rig(skin, look, shadow=(shadow, (0, 0, 0)), ear_R=right, ear_L=left, ear_R_shadow=right_plain, ear_L_shadow=left_plain, tail=(tail, at))
 
 
 # ---------- Slimes ----------
@@ -103,7 +109,9 @@ def slime():
     cap.tube(path, [0.25, 0.19, 0.122, 0.074, 0.045, 0.058, 0.07, 0.045, 0], 11, lambda p, t, a: mix(mix(main, light, 0.35), light, smooth(0.5, 1, t)), glow=0.16)
     cap.alpha = 1.0
     cap.ball(at + Vector((-0.026, 0.395, 0.052)), (0.04, 0.04, 0.02), 5, 3, lambda p, t, a: WHITE, glow=0.6)
-    return rig(skin, look, cap=(cap, at))
+    shadow = Part().lathe([(0.0, 0.4), (0.63, 0.1), (0.54, 0.29), (0.512, 0.54), (0.35, 0.82), (0.0, 0.91)], 14, unseen, away=mid, squash=(1, 0.94))
+    plain = Part().tube([path[k] for k in (0, 1, 3, 4, 6, 8)], [0, 0.19, 0.08, 0.045, 0.07, 0], 6, unseen)
+    return rig(skin, look, shadow=(shadow, (0, 0, 0)), cap=(cap, at), cap_shadow=(plain, at))
 
 
 def kingslime():
@@ -138,7 +146,13 @@ def kingslime():
         b = a + TAU / 12
         dark, bright = ((rgb(0xc01840), rgb(0xff7a92)), (rgb(0x1c60c8), rgb(0x86d0ff)))[i % 2]
         cap.ball(at + Vector((math.sin(b) * 0.243, 0.074, math.cos(b) * 0.243)), (0.066, 0.066, 0.066), 7, 4, lambda p, t, a: mix(dark, bright, t), glow=0.35, tint=0)
-    return rig(skin, look, cap=(cap, at))
+    shadow = Part().lathe([(0.0, 0.4), (0.65, 0.1), (0.56, 0.28), (0.525, 0.53), (0.38, 0.8), (0.0, 0.915)], 20, unseen, away=mid, squash=(1, 0.94))
+    plain = Part().lathe([(0.0, -0.05), (0.25, -0.01), (0.245, 0.13), (0.0, 0.14)], 12, unseen, at=at, away=at + Vector((0, 0.05, 0)))
+    for i in range(6):
+        a = i / 6 * TAU
+        base = at + Vector((math.sin(a) * 0.218, 0, math.cos(a) * 0.218))
+        plain.lathe([(0.0, 0.08), (0.075, 0.1), (0.03, 0.3), (0.0, 0.33)], 4, unseen, at=base, away=base + Vector((0, 0.18, 0)))
+    return rig(skin, look, shadow=(shadow, (0, 0, 0)), cap=(cap, at), cap_shadow=(plain, at))
 
 
 # ---------- Puffbee ----------
@@ -179,11 +193,21 @@ def puffbee():
         at = Vector((s * 0.2, 0.84, -0.12))
         glass, rim = rgb(0xc4eeff), rgb(0xffffff)
         w.alpha = 0.72
+        plain = Part()
         for path, wide in ((((0, 0, 0), (0.1, 0.03, -0.015), (0.25, 0.07, -0.028), (0.39, 0.095, -0.034), (0.48, 0.106, -0.033), (0.53, 0.11, -0.03)), (0.02, 0.085, 0.145, 0.138, 0.085, 0)),
                            (((0.02, -0.01, -0.05), (0.09, 0.0, -0.09), (0.18, 0.015, -0.155), (0.27, 0.02, -0.208), (0.33, 0.02, -0.24)), (0.02, 0.055, 0.09, 0.075, 0))):
             w.tube([at + Vector((s * x, y, z)) for x, y, z in path], wide, 10, lambda p, t, a: mix(glass, rim, 0.25 + 0.75 * max(smooth(0.6, 1, abs(math.cos(a))), smooth(0.7, 1, t))), glow=0.2, side=(0, 0, 1), flat=0.16)
-        return w, at
-    return rig(skin, look, wing_R=wing(-1), wing_L=wing(1))
+            n = len(path)
+            plain.tube([at + Vector((s * x, y, z)) for x, y, z in (path[0], path[n // 2 - 1], path[n - 3], path[n - 1])], [0, wide[n // 2 - 1], wide[n - 3], 0], 6, unseen, side=(0, 0, 1), flat=0.16)
+        return (w, at), (plain, at)
+    shadow = Part().ball(mid, (0.94, 0.94, 0.86), 14, 8, unseen)
+    shadow.tube([(0, 0.5, -0.38), (0, 0.5, -0.44), (0, 0.505, -0.6)], [0, 0.055, 0], 4, unseen)
+    for s in (-1, 1):
+        shadow.tube([(s * 0.12, 0.8, 0.14), (s * 0.155, 0.95, 0.15), (s * 0.215, 1.05, 0.17)], [0, 0.024, 0], 3, unseen)
+        shadow.ball((s * 0.222, 1.085, 0.175), (0.12, 0.12, 0.12), 5, 3, unseen)
+        shadow.ball((s * 0.13, 0.095, 0.13), (0.12, 0.11, 0.16), 5, 3, unseen)
+    (right, right_plain), (left, left_plain) = wing(-1), wing(1)
+    return rig(skin, look, shadow=(shadow, (0, 0, 0)), wing_R=right, wing_L=left, wing_R_shadow=right_plain, wing_L_shadow=left_plain)
 
 
 # ---------- Peekamole ----------
@@ -214,6 +238,16 @@ def sprig(part, base, height, size):
         path = [Vector((x + s * r, y + h, z + 0.01)) for r, h in ((0.0, 0.02), (0.05, 0.075), (0.11, 0.095), (0.165, 0.075))]
         part.tube(path, [0, 0.042, 0.038, 0], 6, lambda p, t, a: mix(LEAF, LEAF_LIGHT, t), glow=0.1, side=(0, 0, 1), flat=0.4)
     daisy(part, (x, y + height, z), size)
+
+
+def sprig_shadow(part, base, height, size):
+    x, y, z = base
+    part.tube([(x, y - 0.03, z), (x, y, z), (x, y + height, z)], [0, 0.03, 0], 3, unseen)
+    for s in (-1, 1):
+        part.tube([(x, y + 0.02, z), (x + s * 0.09, y + 0.09, z + 0.01), (x + s * 0.165, y + 0.075, z + 0.01)], [0, 0.045, 0], 3, unseen, side=(0, 0, 1))
+    start = len(part.v)
+    part.lathe([(0.0, -0.02), (size, 0.0), (0.0, 0.05)], 8, unseen, away=(0, 0, 0))
+    part.move(start, Matrix.Rotation(0.42, 3, 'X'), (x, y + height, z))
 
 
 def peekamole():
@@ -264,8 +298,15 @@ def peekamole():
         r, size = 0.58 - 0.1 * (i % 3 == 0), 0.24 - 0.045 * (i % 3)
         mound.ball((math.sin(a) * r, 0.05, math.cos(a) * r), (size, size * 0.8, size), 7, 5, lambda p, t, k: mix(EARTH_DARK, EARTH_LIGHT, smooth(-0.06, 0.12, p.y) * 0.8), glow=0.06)
     sprig(mound, (0.0, 0.36, 0.0), 0.16, 0.128)
-    parts = rig(skin, look, cap=(cap, at), **feet)
-    parts['mound'] = (mound, 'root', (0, 0, 0))
+    shadow = Part().lathe([(0.0, 0.36), (0.42, 0.15), (0.475, 0.42), (0.42, 0.66), (0.27, 0.93), (0.0, 0.97)], 12, unseen, away=mid, squash=(1, 0.95))
+    for s in (-1, 1):
+        shadow.ball((s * 0.43, 0.34, 0.29), (0.26, 0.23, 0.28), 6, 4, unseen)
+    plain = Part().lathe([(0.0, -0.05), (0.32, -0.045), (0.34, 0.03), (0.265, 0.07), (0.245, 0.24), (0.0, 0.245)], 11, unseen, at=at, away=at + Vector((0, 0.1, 0)))
+    sprig_shadow(plain, at + Vector((0, 0.22, 0)), 0.235, 0.128)
+    heap = Part().lathe([(0.0, 0.26), (0.62, 0.04), (0.47, 0.17), (0.25, 0.36), (0.0, 0.41)], 12, unseen, away=(0, 0.2, 0))
+    sprig_shadow(heap, (0.0, 0.36, 0.0), 0.16, 0.128)
+    parts = rig(skin, look, shadow=(shadow, (0, 0, 0)), cap=(cap, at), cap_shadow=(plain, at), **feet)
+    parts['mound'], parts['mound_shadow'] = (mound, 'root', (0, 0, 0)), (heap, 'root', (0, 0, 0))
     return parts
 
 

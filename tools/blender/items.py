@@ -509,6 +509,15 @@ def tracer_bolt():
     return s
 
 
+def fizz_band():
+    """Rubber Band Fizz's band, 1 long along z and stretched by the game: plump at both ends, thinner in between, with a shine along the top."""
+    band = Part()
+    deep, main, light = rgb(0xc81c78), rgb(0xff3fa4), rgb(0xffc0e2)
+    band.tube([(0, 0, z) for z in (-0.5, -0.49, -0.4, -0.15, 0.15, 0.4, 0.49, 0.5)], [0, 0.6, 0.76, 0.52, 0.52, 0.76, 0.6, 0], 8,
+              lambda p, t, a: mix(mix(deep, main, smooth(-0.4, 0.1, p.y)), light, smooth(0.4, 0.5, p.y) if abs(p.x) < 0.05 else 0), side=(1, 0, 0))
+    return band
+
+
 def puff_cloud():
     """The puff of a farewell: one lumpy skin, 0.5 in radius, so nothing shows through."""
     d = Part(0)
@@ -544,7 +553,7 @@ PIECES = (drop_double, drop_instant, drop_ammo, drop_sticky, drop_squeak, drop_p
           sticky_bomb, bomb_bulb, squeaky, blanket, blanket_basket,
           nova, frost_nova, rain_ring, turret_legs, turret_head,
           honey_pool, honey_drip, ice_shell, snowflake, soap_bubble, zap_bolt, soda_pool, soda_bead, launch_ring,
-          bit_star, bit_ball, flash_star, tracer_streak, tracer_bolt, puff_cloud, poof_star, rocket)
+          bit_star, bit_ball, flash_star, tracer_streak, tracer_bolt, fizz_band, puff_cloud, poof_star, rocket)
 
 
 def run():

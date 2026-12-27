@@ -1,4 +1,6 @@
-"""Puffcap and King Truffle: one builder, as in the original game. The grumpy twins come from the same files."""
+"""Puffcap and King Truffle: one builder, as in the original game. The grumpy twins come from the same files.
+The pieces called `shadow` (for the body), `cap_shadow` and so on are simple shapes that throw the shadow; they are never seen.
+Their undersides are hollowed out: close to the ground a flat one lets light through."""
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib, kit
@@ -7,6 +9,7 @@ from kit import Part, rgb, mix, smooth, curve, face, foot, rig, save_monster, TA
 
 CREAM, PEACH, SHADE = rgb(0xfbe4c4), rgb(0xe8b48c), rgb(0xb07c94)
 FACE_Y, GAP = 0.47, 0.17
+unseen = lambda p, t, a: CREAM   # for the shadow shapes
 CAP_Y = 0.74
 
 
@@ -59,11 +62,20 @@ def make(king=False):
             cap.ball((x * 1.02, 0.82, z * 1.02), (0.07, 0.07, 0.07), 7, 4, lambda p, t, a: mix(gold, pale, t), glow=0.45)
             b = a + TAU / 10
             cap.ball((math.sin(b) * 0.27, 0.548, math.cos(b) * 0.27), (0.062, 0.062, 0.062), 6, 4, lambda p, t, a: mix(rgb(0xc01840), rgb(0xff6a88), t), glow=0.35, tint=0)
-    for i in range(len(cap.v)):
-        cap.v[i] = cap.v[i] + kit.Vector((0, CAP_Y, 0))
+    # ---- the simple shapes that throw the shadow ----
+    shadow = Part().lathe([(0.0, 0.34), (0.4, 0.14), (0.45, 0.33), (0.4, 0.6), (0.34, 0.78), (0.0, 0.8)], 10, unseen, away=(0, 0.4, 0))
+    plain = Part().lathe([(0.0, -0.05), (0.62, -0.055), (0.69, 0.02), (0.6, 0.265), (0.34, 0.49), (0.0, 0.565)], 20 if king else 14, unseen, away=(0, 0.15, 0))
+    if king:
+        plain.lathe([(0.0, 0.45), (0.27, 0.5), (0.24, 0.61), (0.0, 0.62)], 10, unseen, away=(0, 0.55, 0))
+        for i in range(5):
+            a = i / 5 * TAU
+            plain.lathe([(0.0, 0.52), (0.075, 0.56), (0.03, 0.82), (0.0, 0.85)], 4, unseen, at=(math.sin(a) * 0.245, 0, math.cos(a) * 0.245), away=(math.sin(a) * 0.245, 0.65, math.cos(a) * 0.245))
+    for p in (cap, plain):
+        for i in range(len(p.v)):
+            p.v[i] = p.v[i] + kit.Vector((0, CAP_Y, 0))
 
     feet = {n: (foot((x, 0.08, 0.13), (0.29, 0.21, 0.37), rgb(0xc98a70), rgb(0xf8d6ae)), (x, 0.08, 0.13)) for n, x in (('foot_R', -0.22), ('foot_L', 0.22))}
-    return rig(skin, look, cap=(cap, (0, CAP_Y, 0)), **feet)
+    return rig(skin, look, shadow=(shadow, (0, 0, 0)), cap=(cap, (0, CAP_Y, 0)), cap_shadow=(plain, (0, CAP_Y, 0)), **feet)
 
 
 for name, king, x in (('puffcap', False, 0), ('king', True, 2.2)):

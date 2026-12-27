@@ -602,8 +602,8 @@ export function buildMansion(scene) {
     const k = K(toCell(x), toCell(z));
     if (grid[k] !== FLOOR || tileKind[k] !== 'grass') continue;
     const color = [0xff6f91, 0xffd24a, 0xffffff, 0xb08aff][f % 4];
-    if (sculpted) flowers.push([x, z, color]);
-    else part(g, 'ball', color, 0.42, 0.34, 0.42, x, cy + 0.2, z);
+    if (sculpted && hasProps('flower_trim')) flowers.push([x, z, color]);   // the town's
+    else part(rooms[2], 'ball', color, 0.42, 0.34, 0.42, x, cy + 0.2, z);
   }
   for (const [x, z] of globes) prop(x, z, 2, 2, 2.8);
   if (sculpted) furnish(rooms, { CX, CZ, UPPER, flowers });
