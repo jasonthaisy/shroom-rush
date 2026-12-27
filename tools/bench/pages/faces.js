@@ -8,7 +8,7 @@ try{while(!window.game||!window.booted)await new Promise(r=>setTimeout(r,50));
  R.setSize(1600,900,false);cam.aspect=16/9;cam.fov=40;cam.updateProjectionMatrix();
  const shot=async n=>{g.render(0);g.render(0);await fetch('/face-'+n+'.png',{method:'POST',body:R.domElement.toDataURL()});};
  for(const t of types){const probe=makeMonster(t);probe.root.updateMatrixWorld(true);const B=new THREE.Box3();probe.root.traverseVisible(o=>{if(o.isMesh)B.expandByObject(o);});
-  const s=B.getSize(new THREE.Vector3()),w=Math.max(s.x,s.z)*1.25,h=s.y;let c=0,tr=0,sh=0;probe.root.traverseVisible(o=>{if(!o.isMesh)return;c++;sh+=o.castShadow?1:0;const G=o.geometry;tr+=(G.index?G.index.count:G.attributes.position.count)/3;});
+  const s=B.getSize(new THREE.Vector3()),w=Math.max(s.x,s.z)*1.25,h=s.y;let c=0,tr=0,sh=0;probe.root.traverseVisible(o=>{if(!o.isMesh)return;c++;sh+=o.castShadow?1:0;const G=o.geometry;tr+=Math.min(G.drawRange.count,G.index?G.index.count:G.attributes.position.count)/3;});
   out[t]={meshes:c,shadowMeshes:sh,tris:Math.round(tr),min:B.min.toArray().map(v=>+v.toFixed(2)),max:B.max.toArray().map(v=>+v.toFixed(2)),scale:probe.scale};
   const L=[];for(let i=0;i<6;i++){const model=i?makeMonster(t):probe;g.scene.add(model.root);const m={model,kind:t.replace('g-',''),type:t,pos:model.root.position,born:1,age:0,cool:0,squash:0,blink:9,state:'walk',color:0xa98ad8};m.pos.set((i-2.5)*w,0,7);L.push(m);}
   const F={play(o,t,u){this.u=u;},poof(){}},front=new THREE.Vector3(0,0,20),pose=(m,age,look,o={})=>{Object.assign(m,{age,...o});animateMonster(m,0,look);};

@@ -30,7 +30,7 @@ try{
   p.yaw=0;p.camK=undefined;p.update(0.001,{},g.map,false);
   const base=sample(); o.base=base; o.baseMs=time();
   const put=(type,n)=>{for(let i=0;i<n;i++){const a=(i%10-4.5)*0.9,d=5+(i/10|0)*1.6; const m=M.spawn(type,p.pos.x+a,p.pos.z+d,1,1,null); if(m){m.model.root.position.set(p.pos.x+a,p.pos.y,p.pos.z+d); m.model.root.scale.setScalar(m.model.scale);}}};
-  const count=root=>{let c=0,t=0;root.traverseVisible(x=>{if(x.isMesh){c++;const G=x.geometry;t+=(G.index?G.index.count:G.attributes.position.count)/3;}});return[c,Math.round(t)];};
+  const count=root=>{let c=0,t=0;root.traverseVisible(x=>{if(x.isMesh){c++;const G=x.geometry;t+=Math.min(G.drawRange.count,G.index?G.index.count:G.attributes.position.count)/3;}});return[c,Math.round(t)];};
   o.per={};
   const fun=t=>/cottonsheep|gumball|tintock|ticktock|mirage|flutter|jack|toy|clown|pop/.test(t);
   for(const t of out.types){ M.clear(); try{put(t,4); const c=count(M.list[0].model.root); const s=sample(); o.per[t]={meshes:c[0],tris:c[1],r:M.list[0].r,root:+M.list[0].model.scale.toFixed(2),dMain:(s.main-base.main)/4,dShadow:(s.shadow-base.shadow)/4};}catch(e){o.per[t]=String(e);} }

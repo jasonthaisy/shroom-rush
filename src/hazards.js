@@ -17,7 +17,7 @@ function pool(color, emissive, opacity, shape = 'puddle') {
   pools.set(color, m);
   return m;
 }
-export const SPORES = pool(0x9a5ac8, 0x331155, 0.6), BOMB = pool(0xff7030, 0x882200, 0.7, 'blast'), PATCH = pool(0xff8ac8, 0x662244, 0.6);   // PATCH: grumpy Cottonsheep's
+export const SPORES = pool(0x9a5ac8, 0x331155, 0.6), BOMB = pool(0xff7030, 0x882200, 0.7, 'blast'), PATCH = pool(0xff8ac8, 0x88335e, 0.8);   // PATCH: grumpy Cottonsheep's
 export const CONFETTI_BOMB = pool(0xff4fd0, 0x6a1a5a, 0.7, 'blast'), SLIME = pool(0x4fc488, 0x114422, 0.75);
 export const poolMaterial = color => pools.get(color);
 
