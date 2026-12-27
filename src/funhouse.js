@@ -3,6 +3,7 @@
 // right lives in m.state / m.stateT (guests only receive the fixed monster tuple).
 //
 //   clockmouse    walk (m.special counts 3 s) -> dash (1 s, x3 speed) -> unwound (2 s, speed 0, takes x2) -> walk
+//                 grumpy: dash (1 s, x2.7) -> unwound (1 s) -> dash (1 s, x2.7) -> walk
 //   clownsnuffle  walk (m.special = honk cooldown) -> puff (0.5 s) -> honk (0.35 s, cone hits at the start) -> walk
 //   tintock       state stays 'walk'; m.stateT carries its facing angle (set in funhouseAnimate), so the front
 //                 armour check in funhouseScale agrees on host and guests
@@ -105,14 +106,16 @@ export function funhouseTrick(m, dt, player, dist, onHit, w) {
     m.stateT -= dt;
     if (m.state === 'dash') {
       if (m.stateT <= 0) {
-        if (m.grumpy) {                       // never unwinds: a second dash straight away, then back to walking
-          if (!m.dashed) { m.dashed = true; m.stateT = 1; }
-          else { m.dashed = false; m.state = 'walk'; m.special = 3; }
-        } else { m.state = 'unwound'; m.stateT = 2; }
+        if (!m.grumpy) { m.state = 'unwound'; m.stateT = 2; }
+        else if (!m.dashed) { m.dashed = true; m.state = 'unwound'; m.stateT = 1; }   // grumpy: a short unwind, then dashes again
+        else { m.dashed = false; m.state = 'walk'; m.special = 3; }
       }
-      return 3;
+      return m.grumpy ? 2.7 : 3;
     }
-    if (m.stateT <= 0) { m.state = 'walk'; m.special = 3; }
+    if (m.stateT <= 0) {
+      if (m.dashed) { m.state = 'dash'; m.stateT = 1; }
+      else { m.state = 'walk'; m.special = 3; }
+    }
     return 0;
   }
 
