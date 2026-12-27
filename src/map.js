@@ -68,7 +68,7 @@ const STATIONS = [
   { type: 'gun', gun: 'bramble', cost: 1000, x: 0, z: -15.5 },
   { type: 'gun', gun: 'thunder', cost: 1200, x: 34, z: 0 },
   { type: 'gun', gun: 'ironbark', cost: 1500, x: 0, z: 72 },
-  { type: 'gun', gun: 'longreach', cost: 2500, x: 42, z: -42 },
+  { type: 'gun', gun: 'longreach', cost: 2500, x: 46, z: -46 },
   { type: 'chest', cost: 950, x: -56, z: 0 },
   { type: 'chest', cost: 950, x: -28, z: 42 },
   { type: 'perk', perk: 'hearty', name: 'Hearty Stew (more health)', cost: 2500, x: 0, z: -70 },
