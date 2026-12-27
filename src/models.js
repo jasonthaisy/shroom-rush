@@ -1,6 +1,8 @@
 import * as THREE from '../vendor/three.module.js';
 import { tex } from './textures.js';
 import { compact } from './optimize.js';
+import { makeSculpted } from './sculpted.js';
+import { hasProps, prop, propShape } from './props.js';
 import { FUNHOUSE_MODELS, buildFunhouse, finishMirage } from './funhouse-models.js';
 
 const geo = {}, mats = {};
@@ -48,8 +50,16 @@ const eyes = (p, y, z, gap, size = 0.1) => {
   }
 };
 
+// The grip is at the origin and the barrel points along +z. Sculpted in tools/blender/guns.py, or built from simple shapes if that file is missing.
 export function makeGun(id) {
   const g = new THREE.Group();
+  if (hasProps('gun_' + id)) {
+    const { geometry } = prop(g, 'gun_' + id, 0, 0, 0);
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    g.userData.tip = geometry.boundingBox.max.z;   // the end of the barrel
+    if (hasProps(`gun_${id}_key_trim`)) g.userData.key = prop(g, `gun_${id}_key_trim`, 0, 0.05, -0.1);   // the popper's wind-up key
+    return g;
+  }
   const wood = 0x7a4a24, iron = 0x4c5258, dark = 0x2c2e33;
   const box = (c, sx, sy, sz, y, z, x = 0) => part(g, 'box', c, sx, sy, sz, x, y, z);
   const tube = (c, d, len, y, z, x = 0) => { part(g, 'cyl', c, d, len, d, x, y, z).rotation.x = Math.PI / 2; };
@@ -164,10 +174,21 @@ function cuteFace(parent, y, z, gap, size, { mouth = 'smile', drop = 0.75 } = {}
   return { open, shut, ko, lips };
 }
 
+const SCALES = { king: 3, jellykid: 0.55, slime: 1.75, slimemid: 1.05, slimekid: 0.55, kingslime: 3.2, matryoshkamid: 0.75, matryoshkakid: 0.52, gumball: 1.7, ticktock: 1.75, mirage: 1.5, mirageclone: 1.5 };
+
+const mirrorShapes = () => hasProps('mirror_spark') && propShape;   // Mirage's shine
+
 // Returns a root plus the pieces the animator moves. Sizes are in world units.
 export function makeMonster(id) {
   grumpy = id.startsWith('g-');
   const type = id.replace('g-', '');
+  const sculpted = makeSculpted(id);
+  if (sculpted) {
+    sculpted.scale = SCALES[type] || 1;
+    sculpted.root.scale.setScalar(sculpted.scale);
+    if (type === 'mirage' || type === 'mirageclone') finishMirage(sculpted, type === 'mirage', mirrorShapes());
+    return sculpted;
+  }
   const root = new THREE.Group();
   const body = group(root);
   const rig = { root, body, cap: null, ears: [], feet: [], arms: [], tail: null, eyes: null };
@@ -344,7 +365,7 @@ export function makeMonster(id) {
   } else if (FUNHOUSE_MODELS.has(type)) {
     buildFunhouse(type, { root, body, rig, group, part, foot, face: cuteFace, soft });
   }
-  rig.scale = { king: 3, jellykid: 0.55, slime: 1.75, slimemid: 1.05, slimekid: 0.55, kingslime: 3.2, matryoshkamid: 0.75, matryoshkakid: 0.52, gumball: 1.7, ticktock: 1.75, mirage: 1.5, mirageclone: 1.5 }[type] || 1;
+  rig.scale = SCALES[type] || 1;
   root.scale.setScalar(rig.scale);
   if (grumpy) root.traverse(o => {
     // deeper, duskier colours (faces stay as they are)
@@ -353,7 +374,7 @@ export function makeMonster(id) {
   });
   // pieces that are shown, hidden or moved on their own stay separate
   compact(root, id, new Set([...rig.eyes.shut, ...rig.eyes.ko, ...rig.eyes.lips, rig.tail]));
-  if (type === 'mirage' || type === 'mirageclone') finishMirage(rig, type === 'mirage');   // after compact: these pieces animate on their own
+  if (type === 'mirage' || type === 'mirageclone') finishMirage(rig, type === 'mirage', mirrorShapes());   // after compact: these pieces animate on their own
   return rig;
 }
 

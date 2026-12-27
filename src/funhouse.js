@@ -23,6 +23,8 @@ import * as THREE from '../vendor/three.module.js';
 import { sfx } from './audio.js';
 import { DOLL_PAINT } from './funhouse-models.js';
 import { part } from './models.js';
+import { chimeRing, clockHand, snowball, thornball } from './hazards.js';
+import { hasProps, propPaint, propShape } from './props.js';
 import { WALK_SPEED } from './player.js';
 
 // kinds that need funhouseTrick each frame
@@ -35,9 +37,6 @@ export const funhouseWorld = map => { world = map; };
 
 // ---------- shot looks ----------
 // Every monster shot has a `look` string; hosts build the mesh from it and guests draw the same one from the snapshot.
-const snowGeo = new THREE.IcosahedronGeometry(0.26, 1);
-const snowMat = new THREE.MeshLambertMaterial({ color: 0xf4fbff, emissive: 0x335566 });
-const thornMat = new THREE.MeshLambertMaterial({ color: 0x3a7a30, emissive: 0x224411 });
 const pieMats = { crust: 0xe0a860, cream: 0xfffaf0, cherry: 0xe83a48 };
 const beakGeo = new THREE.ConeGeometry(0.07, 0.3, 5);
 beakGeo.rotateX(Math.PI / 2);
@@ -49,8 +48,15 @@ shardGeo.scale(0.7, 0.7, 1.9);
 const shardMat = new THREE.MeshLambertMaterial({ color: 0xdff4ff, emissive: 0x5a86b0, flatShading: true });
 
 // 'snow' | 'thorn' | 'gumball0'..'gumball5' | 'plane' | 'planeHoming' | 'pie' | 'peck' | 'shard' | 'cork'. Planes, pecks and shards point along +z: lookAt them.
+// Sculpted in tools/blender/mansion_monsters_b.py (assets/props/shots.glb), with the simple shapes as fallback.
 export function lookMesh(look = 'snow') {
-  if (look === 'thorn') { const t = new THREE.Mesh(snowGeo, thornMat); t.scale.setScalar(0.7); return t; }
+  if (look === 'thorn') return thornball();
+  const gum = look.startsWith('gumball') && GUM_COLORS[(+look.slice(7) || 0) % GUM_COLORS.length], shape = `shot_${gum ? 'gumball' : look}`;
+  if (hasProps(shape)) {
+    const mesh = new THREE.Mesh(propShape(shape, gum || undefined), propPaint);
+    mesh.castShadow = look === 'pie';   // its shadow helps to dodge it
+    return mesh;
+  }
   if (look.startsWith('gumball')) return new THREE.Mesh(gumGeo, gumMats[(+look.slice(7) || 0) % gumMats.length]);
   if (look === 'plane') return new THREE.Mesh(planeGeo, planeMat);
   if (look === 'planeHoming') return new THREE.Mesh(planeGeo, planeHomingMat);
@@ -71,7 +77,7 @@ export function lookMesh(look = 'snow') {
     mesh.add(beak);
     return mesh;
   }
-  return new THREE.Mesh(snowGeo, snowMat);
+  return snowball();
 }
 
 const corkGeo = new THREE.CylinderGeometry(0.1, 0.13, 0.32, 8);
@@ -188,7 +194,8 @@ export function funhouseTrick(m, dt, player, dist, onHit, w) {
 // ---------- gumball ----------
 const SPILL_AT = [0.75, 0.5, 0.25];
 const gumGeo = new THREE.IcosahedronGeometry(0.3, 1);
-const gumMats = [0xe0463c, 0x3a78d0, 0xf0b030, 0x3fae4a, 0xe86ab8, 0xa060e0].map(c => new THREE.MeshLambertMaterial({ color: c, emissive: 0x222222 }));
+const GUM_COLORS = [0xe0463c, 0x3a78d0, 0xf0b030, 0x3fae4a, 0xe86ab8, 0xa060e0];
+const gumMats = GUM_COLORS.map(c => new THREE.MeshLambertMaterial({ color: c, emissive: 0x222222 }));
 
 // called from monsters.damage() whenever a monster survives a hit (host side: own hits and claimed guest hits)
 export function funhouseHurt(m, w) {
@@ -225,12 +232,19 @@ const planeMat = new THREE.MeshLambertMaterial({ color: 0xfff6e0, emissive: 0x44
 // One straight paper plane from `m` along the unit vector `dir`. Phase 5 passes extra shot fields
 // (homing, shootable, onShot, dmg, speed, life) through `extra`.
 export function paperPlane(w, m, dir, extra = {}) {
-  const mesh = lookMesh('plane');
+  const mesh = lookMesh(extra.look || 'plane');
   mesh.position.set(m.pos.x + dir.x * 0.5, m.pos.y + 0.8 + dir.y * 0.5, m.pos.z + dir.z * 0.5);
   mesh.lookAt(mesh.position.clone().add(dir));
   w.scene.add(mesh);
   const { speed = PLANE.speed, ...rest } = extra;
   return w.addShot({ mesh, v: dir.clone().multiplyScalar(speed), dmg: PLANE.dmg, life: 3, grav: 0, chill: 0, look: 'plane', ...rest });
+}
+
+// a homing plane that stops chasing turns back to cream
+export function calmPlane(s) {
+  const { geometry, material } = lookMesh('plane');
+  s.homing = false; s.look = 'plane';
+  Object.assign(s.mesh, { geometry, material });
 }
 
 // Fires the flutterbook's volley at the player's chest. Phase 5: branch on m.grumpy here for the homing spread of 3
@@ -243,7 +257,7 @@ export function fireFlutter(m, player, w) {
       const plane = paperPlane(w, m, dir.clone().applyAxisAngle(UP, deg * Math.PI / 180), {
         speed: HOMING.speed, dmg: HOMING.dmg, life: HOMING.life, look: 'planeHoming', homing: true, homeDelay: HOMING.delay, target: player, shootable: true,
         // being shot stops the chase; the plane flies on straight and still hurts
-        onShot: s => { s.homing = false; s.shootable = false; s.look = 'plane'; },
+        onShot: s => { s.shootable = false; calmPlane(s); },
       });
       plane.speed = HOMING.speed;
     }
@@ -442,25 +456,17 @@ function tickArena(rig) {
   if (rig.arena) return rig.arena;
   const group = new THREE.Group();
   rig.root.add(group);
-  const barGeo = new THREE.BoxGeometry(0.5, 0.5, 1);
-  barGeo.translate(0, 0, 0.5);
-  const handMat = new THREE.MeshLambertMaterial({ color: 0xf0c040, emissive: 0x7a5200 });
   const hands = [0, 1].map(() => {
-    const pivot = new THREE.Group(), bar = new THREE.Mesh(barGeo, handMat);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.7, 6).rotateX(Math.PI / 2), handMat);
-    pivot.add(bar, tip);
-    pivot.position.y = TICK.shin;
-    pivot.visible = false;
-    group.add(pivot);
-    return { pivot, bar, tip };
+    const hand = clockHand();
+    hand.pivot.position.y = TICK.shin;
+    hand.pivot.visible = false;
+    group.add(hand.pivot);
+    return hand;
   });
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd860, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
   const rings = [0, 1, 2].map(() => {
-    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.2, 8), ringMat);
-    mesh.rotation.x = -Math.PI / 2;
+    const mesh = chimeRing();
     mesh.position.y = 0.1;
     mesh.visible = false;
-    mesh.userData.r = -1;
     group.add(mesh);
     return mesh;
   });
@@ -499,13 +505,8 @@ function tickAnimate(m, dt, look, rig, fun, body) {
   // chime rings
   const radii = st === 'chime' ? tickRings(e) : [0, 0, 0];
   A.rings.forEach((mesh, i) => {
-    const r = radii[i];
-    mesh.visible = r > 0;
-    if (r > 0 && Math.abs(mesh.userData.r - r) > 0.03) {
-      mesh.geometry.dispose();
-      mesh.geometry = new THREE.RingGeometry(Math.max(0.01, r - TICK.band), r + TICK.band * 0.6, Math.min(64, 16 + Math.ceil(r * 4)));
-      mesh.userData.r = r;
-    }
+    mesh.visible = radii[i] > 0;
+    if (mesh.visible) mesh.scale.setScalar(radii[i]);
   });
   if (st === 'chime') {
     const due = Math.min(TICK.rings, Math.floor(e / TICK.bong) + 1);
@@ -623,7 +624,7 @@ function mirageAnimate(m, dt, rig, fun, body) {
   if (!on) return;
   const k = glare ? Math.min(1, (MIR.glare - m.stateT) / 0.2) : Math.min(1, (MIR.cue - m.stateT) / MIR.cue);
   fun.sheenMat.color.setHex(glare ? 0xffffff : 0xa8ecff);
-  fun.sheenMat.opacity = glare ? (0.42 + 0.14 * Math.sin(m.age * 28)) * k : 0.1 + 0.22 * k * (0.5 + 0.5 * Math.sin(m.age * 18));
+  fun.sheenMat.opacity = glare ? (0.5 + 0.14 * Math.sin(m.age * 28)) * k : 0.1 + 0.22 * k * (0.5 + 0.5 * Math.sin(m.age * 18));
   fun.streak.visible = glare;
   fun.streak.position.x = ((m.age * 1.7) % 1) * 1.3 - 0.65;
   fun.sparks.forEach((sp, i) => {

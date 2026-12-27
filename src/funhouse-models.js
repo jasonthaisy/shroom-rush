@@ -316,12 +316,30 @@ function blobTexture() {
   return blobMap = new THREE.CanvasTexture(c);
 }
 
-// Built after compact(): the pieces that switch on and off (sheen, sparkles) and the real Mirage's blob shadow.
-export function finishMirage(rig, real) {
+// The real Mirage's own pieces, the same for each one: her blob shadow, and the shine that switches on and off
+let shine = null;
+const flash = (color, opacity, vertexColors) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, vertexColors, depthWrite: false, side: THREE.DoubleSide });
+function mirrorShine(shapes) {
+  if (shine) return shine;
+  const spark = new THREE.PlaneGeometry(0.1, 0.5);
+  return shine = {
+    painted: !!shapes,
+    blob: new THREE.CircleGeometry(1, 24),
+    blobMat: new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+    sheen: shapes ? shapes('mirror_sheen') : new THREE.CircleGeometry(0.5, 28).scale(1.5, 1.92, 1),
+    streak: shapes ? shapes('mirror_streak') : new THREE.PlaneGeometry(0.16, 1.5),
+    sparks: shapes ? [shapes('mirror_spark')] : [spark, spark.clone().rotateZ(Math.PI / 2)],
+  };
+}
+
+// Built last: the pieces that switch on and off (sheen, sparkles) and the real Mirage's blob shadow.
+// `shapes` gives the ones sculpted in Blender (assets/props/bossfx.glb), if that file is there.
+export function finishMirage(rig, real, shapes) {
   const { root, body } = rig;
   root.traverse(o => { o.castShadow = false; });   // no sun shadow for anybody: the blob below is the real one's tell
   if (!real) return;
-  const blob = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const look = mirrorShine(shapes);
+  const blob = new THREE.Mesh(look.blob, look.blobMat);
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.05;
   blob.scale.set(1.05, 1.05, 1);
@@ -329,18 +347,15 @@ export function finishMirage(rig, real) {
   rig.shadow = blob;
   // the glare / swap sheen over the glass, a sliding streak and four sparkles
   const fx = new THREE.Group(), cx = 1.15;
-  const sheenMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
-  const sheen = new THREE.Mesh(new THREE.CircleGeometry(0.5, 28), sheenMat);
-  sheen.scale.set(1.5, 1.92, 1);
+  const sheenMat = flash(0xffffff, 0, look.painted), streakMat = flash(0xffffff, 0.8, look.painted), sparkMat = flash(0xfff6b0, 0.95, look.painted);
+  const sheen = new THREE.Mesh(look.sheen, sheenMat);
   sheen.position.set(0, cx, 0.3);
-  const streakMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide });
-  const streak = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 1.5), streakMat);
+  const streak = new THREE.Mesh(look.streak, streakMat);
   streak.position.set(0, cx, 0.31);
   streak.rotation.z = -0.5;
-  const sparkMat = new THREE.MeshBasicMaterial({ color: 0xfff6b0, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
   const sparks = [[-0.95, 1.95], [0.9, 0.75], [0.55, 2.15], [-0.8, 0.5]].map(([sx, sy]) => {
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.5), sparkMat), new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.1), sparkMat));
+    g.add(...look.sparks.map(shape => new THREE.Mesh(shape, sparkMat)));
     g.position.set(sx, sy, 0.3);
     g.visible = false;
     fx.add(g);

@@ -1,9 +1,11 @@
-// Playable characters, built from Kenney's "Mini Characters" models (CC0).
+// Playable characters, sculpted in Blender (assets/characters/hero-*.glb, made by tools/blender/heroes.py) around the skeletons
+// and movements of Kenney's "Mini Characters" (CC0). If a file is missing, that hero is Kenney's own model.
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { makeGun, part } from './models.js';
 import { clone } from '../vendor/utils/SkeletonUtils.js';
 import { HEROES, heroInfo } from './classes.js';
+import { finish, heroPaint, addGlow } from './sculpted.js';
 
 const SCALE = 2.4;            // model units to game units
 const cache = {};
@@ -19,7 +21,21 @@ function prepare(object) {
   return object;
 }
 
-// western extras for the cowgirl, in model units, riding on her own bones
+// painted colours instead of a picture; the bones each point follows come along
+function sculpted(object) {
+  object.traverse(o => {
+    if (!o.isMesh) return;
+    const { skinIndex, skinWeight } = o.geometry.attributes;
+    o.geometry = finish(o.geometry);
+    if (skinIndex) o.geometry.setAttribute('skinIndex', skinIndex).setAttribute('skinWeight', skinWeight);
+    o.material = heroPaint;
+    o.castShadow = true;   // like the monsters they receive none: at this size their own shadow would only fall on them in blotches
+    o.frustumCulled = false;
+  });
+  return object;
+}
+
+// western extras for the simple cowgirl, in model units, riding on her own bones
 function westernWear(bone) {
   const hat = new THREE.Group();
   hat.position.set(0, 0.305, -0.04);
@@ -40,9 +56,15 @@ function westernWear(bone) {
 export async function loadCharacters() {
   const loader = new GLTFLoader();
   const get = name => loader.loadAsync(`assets/characters/${name}.glb`);
+  // the sculpted file, or the simple one in its place
+  const load = async (name, simple) => {
+    try { const gltf = await get(name); return { gltf, scene: sculpted(gltf.scene), painted: true }; }
+    catch (error) { console.warn(`No sculpted ${name}, using the simple one`, error); }
+    const gltf = await get(simple);
+    return { gltf, scene: prepare(gltf.scene) };
+  };
   await Promise.all(HEROES.map(async h => {
-    const gltf = await get(h.model);
-    const scene = prepare(gltf.scene);
+    const { gltf, scene, painted } = await load(`hero-${h.id}`, h.model);
     const bone = n => scene.getObjectByName(n);
     // the gun rides in the right hand, barrel along the arm
     const hand = new THREE.Group();
@@ -50,14 +72,14 @@ export async function loadCharacters() {
     hand.rotation.y = -Math.PI / 2;
     hand.scale.setScalar(1.3 / SCALE);
     bone('arm-right').add(hand);
-    if (h.id === 'rogue') westernWear(bone);
+    if (h.id === 'rogue' && !painted) westernWear(bone);
     cache[h.id] = {
-      scene, hand, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])),
+      scene, hand, painted, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])),
       armL: bone('arm-left'), armR: bone('arm-right'), head: bone('head'),
     };
   }));
-  props.shield = prepare((await get('shield-round')).scene);
-  props.arrow = prepare((await get('weapon-arrow')).scene);
+  props.shield = (await load('hero-shield', 'shield-round')).scene;
+  props.arrow = (await load('hero-arrow', 'weapon-arrow')).scene;
 }
 
 export function makeHero(id, copy) {
@@ -71,14 +93,36 @@ export function makeHero(id, copy) {
   const root = new THREE.Group();
   const body = new THREE.Group();   // for leaning, hopping and squash
   root.add(body);
-  // bulkier looks are drawn a bit smaller so the classes match; guns stay the same size
-  const size = heroInfo(id).size || 1;
+  // Quickfinger's simple look has a big separate hat, so it is drawn a bit smaller; the sculpted heroes match as they are
+  const size = model.painted ? 1 : heroInfo(id).size || 1;
   model.scene.scale.setScalar(SCALE * size);
   body.add(model.scene);
   model.hand.clear();
   model.hand.scale.setScalar(1.3 / SCALE / size);
   model.armL.getObjectByName('held')?.removeFromParent();
   return { id: heroInfo(id).id, root, body, hand: model.hand, model };
+}
+
+// Quickfinger's double for the Shadow Dash: herself as a violet shadow, waving at the monsters. There is only ever one, used again
+// for every dash. Without her sculpted file there is none, and abilities.js draws the simple shape.
+let decoy = null;
+export function makeDecoy() {
+  if (!cache.rogue.painted) return null;
+  if (!decoy) {
+    const hero = makeHero('rogue', true), anim = createHeroAnimator(hero);
+    const ghost = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.8 });
+    ghost.onBeforeCompile = s => {
+      addGlow(s);
+      s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.13, 0.75) * (0.3 + dot(diffuseColor.rgb, vec3(0.5))), 0.85);`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.35;');
+    };
+    ghost.customProgramCacheKey = () => 'ghost';
+    hero.root.traverse(o => { if (o.isMesh) { o.material = ghost; o.castShadow = false; } });
+    decoy = { root: hero.root, wave(dt) { anim.cheer(); anim.update(dt, { speed: 0, forward: 0, side: 0, pitch: 0, air: 0, vy: 0, reload: 0 }); hero.body.position.y = 0; } };
+  }
+  decoy.wave(0.3);
+  return decoy;
 }
 
 // ---------- animation ----------

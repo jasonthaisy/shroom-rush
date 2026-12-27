@@ -88,6 +88,10 @@ export function animateMonster(m, dt, look) {
     const step = Math.sin(m.age * rate + (i % 2 ? Math.PI : 0));
     f.position.y = f.userData.y + (trot || heavy ? Math.max(0, step) * 0.16 : lift * height * 0.75);
     f.rotation.x = trot || heavy ? step * 0.4 : lift * 0.35;
+    if (m.state === 'charge') {                     // the stomp: feet leave the ground with him, toes dangling
+      f.position.y = f.userData.y + body.position.y;
+      f.rotation.x = body.position.y * 0.35;
+    }
   });
   rig.arms.forEach((a, i) => a.rotation.z = (i % 2 ? 1 : -1) * (0.35 + Math.sin(m.age * rate + i * Math.PI) * 0.45));
   if (rig.tail) rig.tail.rotation.y = Math.sin(m.age * 11) * 0.5;

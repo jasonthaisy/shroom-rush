@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { sfx } from './audio.js';
+import { rocketMesh, discard } from './effects.js';
 
 export const GUNS = {
   acorn: { name: 'Acorn Pistol', dmg: 30, rate: 0.24, mag: 10, reserve: 80, reload: 1.1, spread: 0.008, kick: 0.012, auto: false, color: 0xffd070, sound: 520 },
@@ -43,7 +44,6 @@ function wallDistance(map, o, d, max) {
 
 const TRAIL = [0xff70d0, 0x9affd0, 0xffe040, 0xffffff];
 const ROCKET_COLORS = [0xff70d0, 0x7affc0, 0xffe040, 0xff70d0, 0x7affc0];
-const rocketBox = new THREE.BoxGeometry(1, 1, 1);
 
 // The fan of start directions: a small pinwheel of offsets around the aim.
 export function volleyDirs(gun, base) {
@@ -77,18 +77,12 @@ export function launchVolley(game, gun, from, aims, live, mates = []) {
   const { map, monsters, fx } = game;
   const hit = new Set();
   aims.forEach(({ dir, target }, i) => {
-    const mesh = new THREE.Group();
-    const col = ROCKET_COLORS[i % ROCKET_COLORS.length];
-    const body = new THREE.Mesh(rocketBox, new THREE.MeshBasicMaterial({ color: col }));
-    body.scale.set(0.14, 0.14, 0.4);
-    const tip = new THREE.Mesh(rocketBox, new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    tip.scale.set(0.2, 0.2, 0.12); tip.position.z = 0.24;
-    mesh.add(body, tip);
+    const mesh = rocketMesh(ROCKET_COLORS[i % ROCKET_COLORS.length]);
     mesh.position.copy(from);
     const v = dir.clone();
     let trail = 0;
     const explode = () => {
-      body.material.dispose(); tip.material.dispose();
+      mesh.traverse(o => { if (o !== mesh) discard(o.material); });
       const at = mesh.position.clone();
       fx.burst(at, [0xff70d0, 0x7affc0, 0xffe040, 0xffffff], 22, 5, 0.16);
       fx.flash(at, 0xffffff);
@@ -133,6 +127,8 @@ export function fire(game, gun, charge = 0) {
   const skip = camera.position.distanceTo(player.pos.clone().setY(player.pos.y + 1.6));
   const origin = camera.position.clone().addScaledVector(base, skip);
   const muzzle = player.hero.hand.getWorldPosition(new THREE.Vector3()).addScaledVector(base, 0.6);
+  // only the flash sits at the end of the barrel: shots and their trails start where they always did
+  const { tip } = player.gunMesh.userData, barrel = tip ? player.gunMesh.localToWorld(new THREE.Vector3(0, 0.05, tip)) : muzzle;
   const spread = gun.spread * (1 - player.aim * 0.6) * (player.moving ? 1.4 : 1);
   const coop = game.coop, mates = gun.prank && coop?.on() && coop.grief && !coop.lobby ? [...coop.mates.values()].filter(x => !x.down) : [];
   const wound = gun.windup ? charge : 0;   // wind-up guns: damage, pierce and knockback all grow with the wind
@@ -143,8 +139,8 @@ export function fire(game, gun, charge = 0) {
     const dirs = volleyDirs(gun, base), targets = pickTargets(game, gun, origin, base);
     launchVolley(game, gun, origin, dirs.map((dir, i) => ({ dir, target: targets[i] })), true, mates);
     if (coop?.on()) coop.volley(origin, dirs, targets.map(t => t?.id ?? null), gun.id);
-    fx.flash(muzzle, gun.color);
-    fx.burst(muzzle, TRAIL, 8, 3, 0.12);
+    fx.flash(barrel, gun.color);
+    fx.burst(barrel, TRAIL, 8, 3, 0.12);
     player.kick(Math.min(1, 0.3 + gun.kick * 14));
     sfx.shot(gun.sound);
     return;
@@ -219,7 +215,7 @@ export function fire(game, gun, charge = 0) {
       if (!taken.length && wall < 80 && !gun.spray) fx.burst(end, [0xc8c0a8], 3, 2, 0.08);
     }
   }
-  if (!gun.spray) fx.flash(muzzle, gun.color);
+  if (!gun.spray) fx.flash(barrel, gun.color);
   player.kick(Math.min(1, 0.3 + gun.kick * 14));
   if (gun.windup) sfx.cork(charge); else if (gun.spray) sfx.fizz(); else sfx.shot(gun.sound);
 }

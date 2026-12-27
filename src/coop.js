@@ -6,6 +6,8 @@ import { heroInfo } from './classes.js';
 import { makeGun, label, freeLabels, part } from './models.js';
 import { snowWallMesh } from './grumpy.js';
 import { lookMesh } from './funhouse.js';
+import { poolMaterial, poolMesh, warnRing } from './hazards.js';
+import { hasProps } from './props.js';
 import { TYPES } from './monsters.js';
 import { sfx } from './audio.js';
 import { GUNS, launchVolley } from './weapons.js';
@@ -18,6 +20,7 @@ const heading = v => { const n = v.length() || 1; return [round(v.x / n), round(
 export function createCoop(game, hooks) {
   const c = { role: null, code: '', mates: new Map(), lobby: false, grief: false };
   let link = null, timer = 0, reviving = 0, ghosts = [];
+  const drops = new Map();   // a guest's copies of the host's drops, by kind and place, so they keep spinning between messages
 
   c.on = () => c.role !== null;
   c.guest = () => c.role === 'guest';
@@ -81,7 +84,13 @@ export function createCoop(game, hooks) {
     Object.assign(m, { yaw: s.yaw, pitch: s.pitch, down: s.down, gun: s.gun, fx: s.fx || null, fizz: !!s.fz, item: s.item || null, lure: s.lure ? new THREE.Vector3(s.lure[0], 0, s.lure[1]) : null });
   }
 
+  function clearDrops() {
+    for (const { mesh } of drops.values()) game.scene.remove(mesh);
+    drops.clear();
+  }
+
   c.leave = () => {
+    clearDrops();
     link?.close();
     link = null;
     c.role = null;
@@ -156,7 +165,7 @@ export function createCoop(game, hooks) {
       shots: game.monsters.shots.map(s => [round(s.mesh.position.x), round(s.mesh.position.y), round(s.mesh.position.z), s.look, s.id, s.shootable ? 1 : 0, s.look === 'plane' || s.look === 'planeHoming' || s.look === 'peck' || s.look === 'shard' || s.look === 'cork' ? heading(s.v) : 0]),
       rings: game.monsters.rings.filter(r => r.parent).map(r => [round(r.position.x), round(r.position.z), r.userData.radius, round(r.position.y)]),
       walls: game.monsters.walls.map(w => [w.mesh.position.x, w.mesh.position.z, w.mesh.rotation.y, w.mesh.position.y]),
-      drops: game.drops.map(d => [d.type, round(d.mesh.position.x), round(d.mesh.position.z), round(d.mesh.position.y)]),
+      drops: game.drops.map(d => [d.type, round(d.mesh.position.x), round(d.mesh.position.z), round(d.mesh.position.y), round(d.life)]),
       pools: game.monsters.puddles.map(u => [round(u.mesh.position.x), round(u.mesh.position.z), u.r, u.mesh.material.color.getHex(), round(u.mesh.position.y)]),
     };
   }
@@ -221,7 +230,7 @@ export function createCoop(game, hooks) {
     if (d.t === 'menu') { c.lobby = true; hooks.toMenu(); }
   }
 
-  function drawHazards({ shots, pools, rings, walls, drops }) {
+  function drawHazards({ shots, pools, rings, walls, drops: list }) {
     for (const g of ghosts) game.scene.remove(g);
     ghosts = [];
     const add = (color, x, y, z, sx, sy, sz) => {
@@ -242,9 +251,25 @@ export function createCoop(game, hooks) {
       if (shootable) game.monsters.ghostShots.push({ id, shootable: true, mesh: { position: new THREE.Vector3(x, y, z) } });
     }
     // everything on the ground sits at the floor height the host sent (y), not at 0
-    for (const [x, z, r, color, y = 0.06] of pools) add(color, x, y - 0.01, z, r * 2, 0.1, r * 2);
-    for (const [x, z, radius, y = 0.06] of rings) for (let k = 0; k < 28; k++) add(0xff5030, x + Math.cos(k / 28 * 6.283) * radius, y + 0.04, z + Math.sin(k / 28 * 6.283) * radius, 0.45, 0.12, 0.45);
-    for (const [type, x, z, y = 1] of drops) add(hooks.powerColor(type), x, y, z, 0.8, 0.8, 0.8);
+    const lay = (mesh, x, y, z, size) => { mesh.position.set(x, y, z); mesh.scale.setScalar(size); game.scene.add(mesh); ghosts.push(mesh); };
+    for (const [x, z, r, color, y = 0.06] of pools) {
+      if (hasProps('puddle') && poolMaterial(color)) lay(poolMesh(poolMaterial(color)), x, y, z, r);
+      else add(color, x, y - 0.01, z, r * 2, 0.1, r * 2);
+    }
+    for (const [x, z, radius, y = 0.06] of rings) if (hasProps('warnmark')) lay(warnRing(radius), x, y, z, 1); else for (let k = 0; k < 28; k++) add(0xff5030, x + Math.cos(k / 28 * 6.283) * radius, y + 0.04, z + Math.sin(k / 28 * 6.283) * radius, 0.45, 0.12, 0.45);
+    const gone = new Set(drops.keys());
+    for (const [type, x, z, y, life = 20] of list) {
+      const key = `${type} ${x} ${y} ${z}`;
+      gone.delete(key);
+      if (!drops.has(key)) {
+        const mesh = hooks.dropMesh(type);
+        mesh.position.set(x, y, z);
+        game.scene.add(mesh);
+        drops.set(key, { mesh });
+      }
+      drops.get(key).life = life;
+    }
+    for (const key of gone) { game.scene.remove(drops.get(key).mesh); drops.delete(key); }
     // snow walls also stop a guest's own shots
     game.monsters.walls.length = 0;
     for (const [x, z, turn, y = 0] of walls) {
@@ -299,6 +324,7 @@ export function createCoop(game, hooks) {
   c.update = dt => {
     if (!c.on() || c.lobby) return;
     animateMates(dt);
+    for (const d of drops.values()) hooks.animateDrop(d.mesh, d.life -= dt, dt);
     // hold E beside a sleepy teammate to wake them
     const p = game.player;
     const near = [...c.mates.values()].find(m => m.down && m.pos.distanceTo(p.pos) < 2.5);

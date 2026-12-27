@@ -38,8 +38,8 @@ export function pour(data, m, matrix) {
   geo.applyMatrix4(matrix);
   if (m.material.flatShading) geo.computeVertexNormals();   // unshared corners, so this gives flat faces
   for (const k of ['position', 'normal', 'uv']) { const a = geo.attributes[k].array; for (let i = 0; i < a.length; i++) data[k].push(a[i]); }
-  const { color: c, emissive: e, map } = m.material;
-  for (let i = 0; i < geo.attributes.position.count; i++) { data.color.push(c.r, c.g, c.b); data.glow.push(e.r, e.g, e.b, map ? 1 : 0); }
+  const { color: c, emissive: e, map } = m.material, paint = geo.attributes.color;
+  for (let i = 0; i < geo.attributes.position.count; i++) { if (paint) data.color.push(c.r * paint.getX(i), c.g * paint.getY(i), c.b * paint.getZ(i)); else data.color.push(c.r, c.g, c.b); data.glow.push(e.r, e.g, e.b, map ? 1 : 0); }
   geo.dispose();
 }
 export function toGeometry(data) {
@@ -91,13 +91,15 @@ export const BLOCK = 40;
 export const blockOf = (x, z) => `${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`;
 export function tagBlock(object, key) {
   const [i, j] = key.split(',').map(Number);
-  object.userData.block = { x: (i + 0.5) * BLOCK, z: (j + 0.5) * BLOCK };
+  object.userData.block = { x: (i + 0.5) * BLOCK, z: (j + 0.5) * BLOCK, key };
   return object;
 }
 // hide whole blocks that are lost in the fog
 export function cullBlocks(blocks, focus, range) {
-  const reach = range + BLOCK * 0.71;
-  for (const o of blocks) o.visible = Math.hypot(o.userData.block.x - focus.x, o.userData.block.z - focus.z) < reach;
+  for (const o of blocks) {
+    const { x, z, r = BLOCK * 0.71 } = o.userData.block;
+    o.visible = Math.hypot(x - focus.x, z - focus.z) < range + r;
+  }
 }
 export function groupByBlock(list, position) {
   const out = new Map();

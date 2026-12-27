@@ -3,6 +3,8 @@ import { buildMap, AREA_NAMES, areaAt } from './map.js';
 import { buildMansion } from './mansion.js';
 import { createAbility } from './abilities.js';
 import { loadCharacters } from './characters.js';
+import { loadSculpted } from './sculpted.js';
+import { loadProps, hasProps, prop } from './props.js';
 import { createCoop, MAX_PLAYERS } from './coop.js';
 import { heroInfo, HEROES } from './classes.js';
 import { createPlayer } from './player.js';
@@ -14,6 +16,7 @@ import { createFx } from './fx.js';
 import { PRANKS, IMMUNE, createPrankLooks } from './pranks.js';
 import { makeSky } from './scenery.js';
 import { ITEMS, createItems } from './items.js';
+import { dropShape } from './effects.js';
 import { createUI, PERKS } from './ui.js';
 import { part, makeGun, makeMonster, label, freeLabels } from './models.js';
 import { FUNHOUSE_MODELS } from './funhouse-models.js';
@@ -76,7 +79,7 @@ addEventListener('resize', resize);
 resize();
 
 const ui = createUI();
-const fx = createFx(scene);
+const fx = createFx(scene, (x, z) => game.map.heightAt(x, z));
 const keys = {};
 const mouse = { fire: false, aim: false, clicked: false };
 // dev mode and test keys work only when the game is run on your own computer
@@ -91,23 +94,31 @@ function buildStations(map) {
   for (const s of map.stations) {
     const g = s.mesh;
     if (s.type === 'gun') {
-      part(g, 'box', 0x6b4a2a, 2.2, 1.0, 0.8, 0, 0.5, 0);
+      if (hasProps('counter')) prop(g, 'counter', 0, 0, 0, GUNS[s.gun].color);
+      else part(g, 'box', 0x6b4a2a, 2.2, 1.0, 0.8, 0, 0.5, 0);
       const gun = makeGun(s.gun);
       gun.scale.setScalar(1.8);
       gun.rotation.y = Math.PI / 2;
       gun.position.set(-0.3, 1.45, 0);
       g.add(gun);
+      if (hasProps('gun_' + s.gun)) s.shade = gun.children[0];
       s.title = `${GUNS[s.gun].name} · ${s.cost}`;
     } else if (s.type === 'chest') {
-      part(g, 'box', 0x7a4a22, 2.2, 1.0, 1.3, 0, 0.5, 0);
-      part(g, 'cyl', 0x8c5a2a, 1.3, 2.2, 1.3, 0, 1.0, 0).rotation.z = Math.PI / 2;
-      for (const x of [-0.8, 0.8]) part(g, 'box', 0xe0b840, 0.2, 1.75, 1.4, x, 0.8, 0);
+      if (hasProps('chest')) prop(g, 'chest', 0, 0, 0);
+      else {
+        part(g, 'box', 0x7a4a22, 2.2, 1.0, 1.3, 0, 0.5, 0);
+        part(g, 'cyl', 0x8c5a2a, 1.3, 2.2, 1.3, 0, 1.0, 0).rotation.z = Math.PI / 2;
+        for (const x of [-0.8, 0.8]) part(g, 'box', 0xe0b840, 0.2, 1.75, 1.4, x, 0.8, 0);
+      }
       s.title = `Mystery Chest · ${s.cost}`;
     } else {
       const c = PERKS[s.perk].color;
-      part(g, 'box', 0x8d877a, 1.8, 0.6, 1.8, 0, 0.3, 0);
-      part(g, 'cyl', 0x8d877a, 0.8, 1.0, 0.8, 0, 1.0, 0);
-      part(g, 'ball', c, 1.0, 1.0, 1.0, 0, 2.0, 0, { emissive: 0x222222 });
+      if (hasProps('shrine')) prop(g, 'shrine', 0, 0, 0, c);
+      else {
+        part(g, 'box', 0x8d877a, 1.8, 0.6, 1.8, 0, 0.3, 0);
+        part(g, 'cyl', 0x8d877a, 0.8, 1.0, 0.8, 0, 1.0, 0);
+        part(g, 'ball', c, 1.0, 1.0, 1.0, 0, 2.0, 0, { emissive: 0x222222 });
+      }
       s.title = `${s.name.split(' (')[0]} · ${s.cost}`;
     }
     const tag = label(s.title);
@@ -261,20 +272,25 @@ game.hitMonster = (m, dmg, cap, quiet, gun, claimed, bullet) => {
 };
 
 const dropTags = {};   // one label picture per kind of drop, shared by all of them
-function drop(at, item) {
-  const types = Object.keys(POWERUPS);
-  const type = item || types[Math.random() * types.length | 0];
-  const mesh = new THREE.Group();
-  mesh.position.set(at.x, 1 + (at.y || 0), at.z);
-  if (item) {
-    // items are spinning gift boxes in a ring, so they read differently from power-up balls
-    part(mesh, 'box', ITEMS[item].color, 0.7, 0.7, 0.7, 0, 0, 0, { emissive: 0x444444 });
-    part(mesh, 'ring', 0xffffff, 1.3, 1.3, 1.3, 0, 0, 0, { emissive: 0x888888 }).rotation.x = Math.PI / 2;
-  } else part(mesh, 'ball', POWERUPS[type].color, 0.8, 0.8, 0.8, 0, 0, 0, { emissive: 0x444444 });
-  const tag = new THREE.Sprite(dropTags[type] ||= label(item ? ITEMS[item].name : POWERUPS[type].name).material);
+function dropMesh(type) {
+  const info = ITEMS[type] || POWERUPS[type], mesh = new THREE.Group();
+  dropShape(mesh, type, info.color, !!ITEMS[type]);
+  const tag = new THREE.Sprite(dropTags[type] ||= label(info.name).material);
   tag.scale.set(2.6, 0.5, 1);
   tag.position.y = 0.9;
   mesh.add(tag);
+  return mesh;
+}
+// spins, and blinks when it is about to go
+function animateDrop(mesh, life, dt) {
+  mesh.rotation.y += dt * 2;
+  mesh.visible = life > 5 || (life * 5 % 1) > 0.3;
+}
+function drop(at, item) {
+  const types = Object.keys(POWERUPS);
+  const type = item || types[Math.random() * types.length | 0];
+  const mesh = dropMesh(type);
+  mesh.position.set(at.x, 1 + (at.y || 0), at.z);
   scene.add(mesh);
   game.drops.push({ type, mesh, life: item ? 25 : 20, item: !!item });
 }
@@ -290,8 +306,7 @@ function applyPower(type) {
 function updateDrops(dt) {
   game.drops = game.drops.filter(d => {
     d.life -= dt;
-    d.mesh.rotation.y += dt * 2;
-    d.mesh.visible = d.life > 5 || (d.life * 5 % 1) > 0.3;
+    animateDrop(d.mesh, d.life, dt);
     const players = coop.host() ? coop.players() : [game.player];
     const close = x => !x.down && Math.hypot(d.mesh.position.x - x.pos.x, d.mesh.position.z - x.pos.z) < 1.3;
     let near = false;
@@ -615,13 +630,21 @@ function render(dt = 0) {
   sky.position.copy(camera.position);
   // the sleepy pose and farewells keep playing after the last wave
   if (game.state === 'over') { game.player.sleep(dt); fx.update(dt); }
-  game.map.cull(game.state === 'menu' ? camera.position : focus, scene.fog.far);
+  const eye = game.state === 'menu' ? camera.position : focus;
+  if (game.state !== 'menu') game.map.offWall?.(camera.position);
+  game.map.cull(eye, scene.fog.far, camera.position);
+  for (const s of game.map.stations) {
+    const away = Math.hypot(s.x - eye.x, s.z - eye.z);
+    s.mesh.visible = away < scene.fog.far + 3 && !game.map.hides?.(s.x, s.z);   // not when lost in the fog, or behind the mansion's walls
+    if (s.shade) s.shade.castShadow = away < 20;   // the shadow of a gun on its counter is too small to see from further off
+  }
   dusk += ((look.dusk && focus.z < -80 ? 1 : 0) - dusk) * Math.min(1, dt * 2 || 1);
   scene.fog.color.copy(dayFog).lerp(nightFog, dusk);
   if (scene.background) scene.background.copy(scene.fog.color);
   hemi.intensity = shown.hemi - dusk * 0.6;
   sun.intensity = shown.sun - dusk * 1.5;
   if (look.sky) for (const [material, base] of skyColors) material.color.copy(base).multiply(tint.setRGB(1 - dusk * 0.8, 1 - dusk * 0.8, 1 - dusk * 0.55));
+  sky.userData.stars(dusk);
   game.map.animate(clock, game.state === 'paused' ? 0 : dt, focus);
   warmNext();
   renderer.shadowMap.needsUpdate = !(shadowTick++ & 1);
@@ -745,7 +768,8 @@ const coop = createCoop(game, {
   revive,
   killReward(coins) { game.poofs++; earn(coins); sfx.coin(); },
   power: applyPower,
-  powerColor: type => ITEMS[type]?.color ?? POWERUPS[type].color,
+  dropMesh,
+  animateDrop,
   gotItem: kind => game.items.give(kind),
   itemFx: d => game.items.remote(d),
   toMenu() { setState('menu'); lobby(); },
@@ -809,7 +833,7 @@ for (const id of ['quit', 'tomenu']) document.getElementById(id).onclick = () =>
   lobby();
 };
 
-await loadCharacters();
+await Promise.all([loadCharacters(), loadSculpted(), loadProps()]);
 ui.heroes();
 newGame();
 ui.show('menu');
