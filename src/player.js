@@ -6,6 +6,8 @@ import { sfx } from './audio.js';
 
 // base walking speed in units per second (the Grumpy Flutterbook's planes are 1.3x this)
 export const WALK_SPEED = 6;
+// sprint meter, in seconds: a full sprint, the pause before it refills, empty to full, and the wait after running out
+export const SPRINT = { max: 4, pause: 1, refill: 5, lock: 2.5 };
 const SLIP_TURN = 1.4, SLIP_FRICTION = 0.5;   // soaked: how fast the velocity eases toward the steering, and how fast it dies with no input (per second)
 const SPRING_VY = 14.8;   // a spring pad launches you ~5.5 units straight up
 
@@ -17,6 +19,7 @@ export function createPlayer(scene, camera, heroId) {
     pos: new THREE.Vector3(0, 0, 7), yaw: 0, pitch: -0.12, vy: 0,
     hp: info.hp || 100, maxHp: info.hp || 100, info, sinceHurt: 99, moving: 0, sprint: false, aim: 0, run: 0,
     perks: {}, hero, gunMesh: null, grounded: true,
+    stamina: SPRINT.max, sprintRest: 0, sprintLock: 0, sprintSpent: false,   // spent: ran out, so Shift must be let go first
   };
   p.equip = id => {
     if (p.gunMesh) hero.hand.remove(p.gunMesh);
@@ -34,12 +37,23 @@ export function createPlayer(scene, camera, heroId) {
     const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
     p.flip = Math.max(0, (p.flip || 0) - dt);   // 'flip' effect: left and right swapped
     const r = ((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)) * (p.flip > 0 ? -1 : 1);
-    p.sprint = !!(keys.ShiftLeft || keys.ShiftRight) && f > 0 && !aiming;
+    const shift = !!(keys.ShiftLeft || keys.ShiftRight);
+    p.sprintLock = Math.max(0, p.sprintLock - dt);
+    if (!shift) p.sprintSpent = false;
+    p.sprint = shift && f > 0 && !aiming && !p.sprintLock && !p.sprintSpent;
     p.chill = Math.max(0, (p.chill || 0) - dt);
     p.immune = Math.max(0, (p.immune || 0) - dt);
     if (p.prank && (p.prank.t -= dt) <= 0) p.prank = null;
     const fx = p.prank?.fx, rooted = fx === 'honey', floaty = fx === 'bubble';
     if (floaty || fx === 'zap') p.sprint = false;
+    if (!p.sprint) {
+      p.sprintRest += dt;
+      if (p.sprintRest > SPRINT.pause) p.stamina = Math.min(SPRINT.max, p.stamina + SPRINT.max / SPRINT.refill * dt);
+    } else {
+      p.sprintRest = 0;
+      if (!rooted && !p.dash) p.stamina = Math.max(0, p.stamina - dt);   // stuck in honey or charging costs nothing
+      if (!p.stamina) { p.sprintLock = SPRINT.lock; p.sprintSpent = true; }
+    }
     let speed = WALK_SPEED * (info.speed || 1) * (p.chill ? 0.6 : 1) * (floaty ? 0.7 : 1) * (fx === 'zap' ? 0.3 : 1) * (p.boost || 1) * (p.perks.swift ? 1.25 : 1) * (p.sprint ? 1.55 : 1) * (aiming ? 0.6 : 1);
     const len = rooted ? 0 : Math.hypot(f, r);
     p.moving = len ? speed : 0;

@@ -7,7 +7,7 @@ import { loadSculpted } from './sculpted.js';
 import { loadProps, hasProps, prop } from './props.js';
 import { createCoop, MAX_PLAYERS } from './coop.js';
 import { heroInfo, HEROES } from './classes.js';
-import { createPlayer } from './player.js';
+import { createPlayer, SPRINT } from './player.js';
 import { createMonsters, damageScale, TYPES } from './monsters.js';
 import { createWaves, POWERUPS } from './waves.js';
 import { GLARE_BACK, REFLECT_CAP } from './funhouse.js';
@@ -603,6 +603,7 @@ function revive() {
   if (!p.down) return;
   p.down = false;
   p.hp = p.maxHp / 2;
+  p.stamina = SPRINT.max; p.sprintLock = 0;
   p.sinceHurt = 0;
   p.hero.root.rotation.z = 0;
   p.hero.root.position.y = 0;

@@ -4,6 +4,7 @@ import { POWERUPS } from './waves.js';
 import { portraits } from './characters.js';
 import { PRANKS } from './pranks.js';
 import { ITEMS } from './items.js';
+import { SPRINT } from './player.js';
 
 const $ = id => document.getElementById(id);
 
@@ -73,6 +74,10 @@ export function createUI() {
       $('hpfill').style.width = `${p.hp / p.maxHp * 100}%`;
       text('hptext', `${Math.ceil(p.hp)} / ${p.maxHp}`);
       text('coins', g.coins);
+      const run = $('sprintbar');   // shown only while the sprint meter is not full; red while locked
+      run.classList.toggle('hidden', p.down || p.stamina >= SPRINT.max);
+      run.classList.toggle('locked', p.sprintLock > 0);
+      $('sprintfill').style.width = `${p.stamina / SPRINT.max * 100}%`;
     const owned = Object.keys(p.perks).filter(k => PERKS[k]), key = owned.join();
       if (key !== shownPerks) {   // rebuild the chips only when the set changes; a new perk pops
         const box = $('perks'), grew = owned.length > (shownPerks || '').split(',').filter(Boolean).length;

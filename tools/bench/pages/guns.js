@@ -23,7 +23,7 @@ try{while(!window.game||!window.booted)await new Promise(r=>setTimeout(r,50));
   // in the hand, from the play camera, zoomed in on the hero
   cam.aspect=W/H;const p=g.player;p.pos.set(0,0,13);p.yaw=.4;p.camK=undefined;   // sprinting, when the gun shows most
   const go={KeyW:1,KeyD:1,ShiftLeft:1};
-  await sheet('hand',ids,id=>{p.equip(id);for(let i=0;i<30;i++)p.update(.03,go,g.map,false);p.pos.set(0,0,13);p.update(.001,go,g.map,false);const at=p.hero.hand.getWorldPosition(new THREE.Vector3()).project(cam);cam.setViewOffset(W*2,H*2,(at.x+1)*W-W*.25,(1-at.y)*H-H*.25,W*.5,H*.5);g.render(0);g.render(0);cam.clearViewOffset();});
+  await sheet('hand',ids,id=>{p.equip(id);p.stamina=4;for(let i=0;i<30;i++)p.update(.03,go,g.map,false);p.pos.set(0,0,13);p.update(.001,go,g.map,false);const at=p.hero.hand.getWorldPosition(new THREE.Vector3()).project(cam);cam.setViewOffset(W*2,H*2,(at.x+1)*W-W*.25,(1-at.y)*H-H*.25,W*.5,H*.5);g.render(0);g.render(0);cam.clearViewOffset();});
   // as you see a teammate's gun: from the front and from the side
   await sheet('mate',ids,id=>{p.equip(id);for(let i=0;i<40;i++)p.update(.03,{},g.map,false);const at=p.hero.hand.getWorldPosition(new THREE.Vector3()),f=p.lookDir();cam.fov=30;cam.position.copy(at).addScaledVector(f,2.6).add(new THREE.Vector3(-f.z*-2.6,.9,f.x*-2.6));cam.lookAt(at.x+f.x*.3,at.y+.1,at.z+f.z*.3);cam.updateProjectionMatrix();g.render(0);g.render(0);});
   p.hero.root.visible=false;
