@@ -631,6 +631,7 @@ function render(dt = 0) {
   hemi.intensity = shown.hemi - dusk * 0.6;
   sun.intensity = shown.sun - dusk * 1.5;
   if (look.sky) for (const [material, base] of skyColors) material.color.copy(base).multiply(tint.setRGB(1 - dusk * 0.8, 1 - dusk * 0.8, 1 - dusk * 0.55));
+  sky.userData.stars(dusk);
   game.map.animate(clock, game.state === 'paused' ? 0 : dt, focus);
   warmNext();
   renderer.shadowMap.needsUpdate = !(shadowTick++ & 1);

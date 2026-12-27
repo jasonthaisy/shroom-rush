@@ -38,7 +38,7 @@ for (const [x0, z0, x1, z1] of [[22.1, 30, 83.6, 30], [86, 27.6, 86, -41.6], [83
   for (let k = 0; k < n; k++) STREAM.push(['creek', x0 + (x1 - x0) * (k + 0.5) / n, z0 + (z1 - z0) * (k + 0.5) / n, Math.atan2(x1 - x0, z1 - z0), length / n / 4]);
 }
 
-const inWater = (x, z, pad = 0) => WATER.some(([x0, x1, z0, z1]) => x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad);
+export const inWater = (x, z, pad = 0) => WATER.some(([x0, x1, z0, z1]) => x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad);
 const nearBridge = (x, z, r = 3.4) => BRIDGES.some(([bx, bz]) => Math.abs(x - bx) < r && Math.abs(z - bz) < 5);
 const nearBig = (x, z, r) => BIG.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < r);
 const inLane = (x, z) => Object.values(CREEK_AREAS).some(([x0, x1, z0, z1]) => x > x0 + 0.8 && x < x1 - 0.8 && z > z0 + 0.8 && z < z1 - 0.8);

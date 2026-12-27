@@ -2,7 +2,8 @@ import * as THREE from '../vendor/three.module.js';
 import { part, mat } from './models.js';
 import { blockOf, tagBlock, groupByBlock, solidMaterial, blank, pour, toGeometry } from './optimize.js';
 import { N, CELL, HALF, FLOOR, toCell } from './map.js';
-import { hasProps, prop, propShape, propPaint, bakeProps } from './props.js';
+import { hasProps, prop, propShape, propPaint, bakeProps, softDots } from './props.js';
+import { inWater } from './creek.js';
 
 // Merge a group of still meshes into one mesh per material, to save draw calls.
 export function bake(group) {
@@ -135,47 +136,104 @@ export function house(g, x, z, roofColor) {
   }
 }
 
+// Three plump clouds painted one above the other: puffs from back to front, white on top and bluish underneath.
+function cloudTex() {
+  const size = 512, high = size / 3, data = new Uint8Array(size * size * 4), step = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const clouds = [   // puffs: [x, y, radius]
+    [[250, 96, 66], [165, 76, 52], [345, 78, 56], [98, 54, 38], [420, 56, 40], [205, 58, 48], [300, 56, 50], [130, 46, 32], [385, 46, 34]],
+    [[205, 94, 64], [300, 76, 54], [122, 66, 46], [385, 54, 40], [250, 54, 46], [165, 50, 42], [335, 46, 36]],
+    [[315, 92, 62], [225, 80, 54], [140, 58, 42], [400, 60, 44], [270, 54, 46], [350, 50, 40], [185, 48, 38]],
+  ];
+  clouds.forEach((puffs, n) => {
+    for (let y = 0; y < Math.floor(high); y++) for (let x = 0; x < size; x++) {
+      let alpha = 0, light = 1;
+      for (const [cx, cy, r] of puffs) {
+        const dx = (x - cx) / r, dy = (y - cy) / r, d = Math.hypot(dx, dy), k = step(1.015, 0.955, d) * step(20, 34, y + dx * dx * 6);   // round above, flatter below
+        const lit = 0.55 * step(18, 100, y) + 0.45 * step(-0.9, 0.7, dy - dx * 0.35);
+        light += (lit - light) * k * step(1.0, 0.8, d);
+        alpha = Math.max(alpha, k);
+      }
+      const at = ((n * high + y | 0) * size + x) * 4;
+      data[at] = 186 + 69 * light; data[at + 1] = 203 + 50 * light; data[at + 2] = 230 + 16 * light; data[at + 3] = alpha * 255;
+    }
+  });
+  const t = new THREE.DataTexture(data, size, size);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = t.needsUpdate = true;
+  return t;
+}
+
+// Everything here stays put around the camera. sky.userData.stars(k) fades the stars in, 0 to 1.
 export function makeSky() {
-  const sky = new THREE.Group();
-  const geo = new THREE.SphereGeometry(180, 24, 16);
-  const top = new THREE.Color(0x4f86c6), horizon = new THREE.Color(0xc3d6cf), c = new THREE.Color(), col = [];
-  const p = geo.attributes.position;
+  const sky = new THREE.Group(), c = new THREE.Color(), d = new THREE.Color();
+  const add = (data, material) => {
+    const g = new THREE.BufferGeometry();
+    for (const k in data) g.setAttribute(k, new THREE.Float32BufferAttribute(data[k], k === 'uv' ? 2 : 3));
+    const m = new THREE.Mesh(g, material);
+    sky.add(m);
+    return m;
+  };
+  // the dome, from the haze over the horizon to deep blue
+  const geo = new THREE.SphereGeometry(180, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), p = geo.attributes.position, col = [];
+  const steps = [[0, 0xc3d6cf], [0.16, 0xb4d5da], [0.42, 0x84b7da], [1, 0x4f86c6], [9, 0x4f86c6]];
   for (let i = 0; i < p.count; i++) {
-    c.copy(horizon).lerp(top, Math.min(1, Math.max(0, p.getY(i) / 90)));
+    const h = Math.max(0, p.getY(i) / 100), n = steps.findIndex(s => s[0] > h);
+    c.setHex(steps[n - 1][1]).lerp(d.setHex(steps[n][1]), (h - steps[n - 1][0]) / (steps[n][0] - steps[n - 1][0]));
     col.push(c.r, c.g, c.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   sky.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })));
-  const flat = color => new THREE.MeshBasicMaterial({ color, fog: false });
-  const puff = new THREE.IcosahedronGeometry(1, 1), cloud = flat(0xf4f2e6);
+
+  // clouds: flat pictures turned to the camera
+  const cloud = { position: [], uv: [] };
   for (let k = 0; k < 14; k++) {
-    const a = k * 2.4, r = 130 + (k % 3) * 8, y = 34 + (k * 13) % 40;
-    for (let n = 0; n < 4; n++) {
-      const m = new THREE.Mesh(puff, cloud);
-      m.position.set(Math.cos(a) * r + (n - 1.5) * 7, y + (n % 2) * 2.5, Math.sin(a) * r);
-      m.scale.set(8, 3.5 + (n % 2) * 2, 6);
-      sky.add(m);
+    const a = k * 2.4, r = 130 + (k % 3) * 8, y = 38 + (k * 13) % 40, w = 19 + (k * 7 % 4) * 2.5, h = w / 3, flip = k % 2 ? 1 : -1;
+    const spot = (s, t) => [Math.cos(a) * (r - t * h * y / r) - Math.sin(a) * s * w, y + t * h, Math.sin(a) * (r - t * h * y / r) + Math.cos(a) * s * w];
+    for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
+      cloud.position.push(...spot(s, t));
+      cloud.uv.push(0.5 + s * flip * 0.5, (k % 3 + 0.5 + t * 0.49) / 3);
     }
   }
-  // distant blue mountains
-  const peak = new THREE.ConeGeometry(1, 1, 5), far = flat(0x87a6b4), near = flat(0x739486);
+  add(cloud, new THREE.MeshBasicMaterial({ map: cloudTex(), transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+
+  // two rows of rounded blue mountains, lit from one side, their feet lost in the haze
+  const hills = { position: [], color: [] }, haze = new THREE.Color(0xc3d6cf), cols = 12;
   for (let k = 0; k < 40; k++) {
-    const a = k / 40 * Math.PI * 2, h = 16 + (k * 29) % 22, m = new THREE.Mesh(peak, k % 2 ? far : near);
-    const r = k % 2 ? 160 : 150;
-    m.position.set(Math.cos(a) * r, h / 2 - 6, Math.sin(a) * r);
-    m.scale.set(22, h, 22);
-    sky.add(m);
+    const far = k % 2, a = k / 40 * Math.PI * 2, h = 14 + (k * 29) % 22, r = far ? 160 : 150, wide = 17 + (k * 17) % 7, lean = ((k * 11) % 5 - 2) * 0.06;
+    const point = (i, j) => {   // i across, j up
+      const u = i / cols * 2 - 1, top = (1 - Math.abs(u - lean * (1 - u * u)) ** 1.35) * (0.93 + 0.07 * Math.cos(u * 9 + k)), v = [0, 0.55, 1][j] * Math.max(0, top);
+      const b = a + Math.asin(u * wide / r);
+      c.setHex(far ? 0x87a6b4 : 0x739486).lerp(d.setHex(far ? 0xb3cbd2 : 0xa3bfa6), Math.max(0, v - 0.35) * 0.9);
+      c.multiplyScalar(1 - 0.16 * Math.max(0, Math.min(1, (u - lean + Math.sin(v * 7 + k) * 0.13) * 3 + 0.5)) * Math.min(1, v * 3));
+      c.lerp(haze, 0.85 * Math.max(0, 1 - (v * h) / 13));
+      return [[Math.cos(b) * r, v * h - 3, Math.sin(b) * r], [c.r, c.g, c.b]];
+    };
+    for (let i = 0; i < cols; i++) for (let j = 0; j < 2; j++) for (const [x, y] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) {
+      const [at, paint] = point(i + x, j + y);
+      hills.position.push(...at); hills.color.push(...paint);
+    }
   }
-  // clouds and mountains never move: one mesh per colour
-  const by = new Map();
-  for (const m of sky.children.slice(1)) { m.updateMatrix(); const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix); if (!by.has(m.material)) by.set(m.material, []); by.get(m.material).push(...g.attributes.position.array); }
-  sky.children.length = 1;
-  for (const [material, pos] of by) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sky.add(new THREE.Mesh(g, material)); }
+  add(hills, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }));
+
+  // a few stars over the Hollow
+  const stars = new THREE.Points(new THREE.BufferGeometry(), softDots(new THREE.PointsMaterial({ color: 0xfff4d8, size: 2.6, transparent: true, fog: false })));
+  stars.geometry.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 170 }, (_, k) => {
+    const y = 0.16 + 0.8 * (Math.abs(Math.sin(k * 127.1) * 437.5) % 1), a = Math.sin(k * 311.7) * 1758.5, w = Math.sqrt(1 - y * y);
+    return [Math.cos(a) * w * 172, y * 172, Math.sin(a) * w * 172];
+  }).flat(), 3));
+  sky.add(stars);
+  sky.userData.stars = k => { stars.visible = k > 0.02; stars.material.opacity = k; };
   return sky;
 }
 
+// Trees and grass in the Moonlit Hollow (z below -80) turn a cool blue-green.
+const moon = new THREE.Color(0.3, 0.52, 0.95), dim = new THREE.Color(), white = new THREE.Color(0xffffff);
+export const moonlit = (color, z) => color.multiply(dim.copy(white).lerp(moon, Math.min(1, Math.max(0, (-78 - z) / 8))));
+
 // Adds small non-blocking details and returns the per-frame animation function.
-export function decorate(scene, props, { grid, colors, blades }) {
+export function decorate(scene, props, { grid, colors, blades, bare }) {
   let seed = 99;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const free = (x, z) => grid[toCell(z) * N + toCell(x)] === FLOOR;
@@ -189,36 +247,59 @@ export function decorate(scene, props, { grid, colors, blades }) {
     if ([0x4f7a3a, 0x66705a, 0x9a8a4a, 0x3a5a4a].includes(hex)) {
       for (let k = 0; k < 3; k++) if (rnd() < 0.6) spots.tuft.push([...at(), hex]);
       if (rnd() < 0.16) spots[['red', 'yellow', 'white'][rnd() * 3 | 0]].push(at());
-    } else if (rnd() < 0.14) spots.pebble.push(at());
+    } else if (rnd() < 0.14) spots.pebble.push([...at(), hex]);
     if (hex === 0x6e5c4c && rnd() < 0.12) spots.shard.push(at());
   }
-  const scatter = (geo, material, list, y, sizes) => {
-    const d = new THREE.Object3D();
+  const posts = [28, 42, 56, 68].flatMap(d => [[4.6, -d], [-4.6, d], [d, 4.6], [-d, -4.6]]).filter(([x, z]) => free(x, z));
+  bare.push(...posts.map(p => [...p, 0.4]));
+  // scatter leaves out what would poke through water, burrows, shops and rails; the random calls stay the same
+  const covered = (x, z) => inWater(x, z, 0.6) || bare.some(([bx, bz, r]) => Math.hypot(x - bx, z - bz) < r)
+    || [[-6, -75.5, -23.5], [-121, -142, -108], [-151, -150, -108]].some(([rz, x0, x1]) => Math.abs(z - rz) < 1 && x > x0 && x < x1);
+  // place(block, its spots as [x, z, turn, size, ground colour])
+  const scatter = (list, sizes, place) => {
     for (const [block, spotsHere] of groupByBlock(list, s => [s[0], s[1]])) {
-      const m = new THREE.InstancedMesh(geo, material, spotsHere.length);
-      spotsHere.forEach(([x, z], k) => {
-        d.position.set(x, y, z);
-        d.rotation.y = rnd() * 6;
-        d.scale.setScalar(sizes[0] + rnd() * sizes[1]);
-        d.updateMatrix();
-        m.setMatrixAt(k, d.matrix);
-      });
-      m.receiveShadow = true;
-      scene.add(tagBlock(m, block));
+      const kept = spotsHere.map(([x, z, hex]) => [x, z, rnd() * 6, sizes[0] + rnd() * sizes[1], hex]).filter(([x, z]) => !covered(x, z));
+      if (kept.length) place(block, kept);
     }
+  };
+  const copies = (geo, material, y, tint) => (block, items) => {
+    const m = new THREE.InstancedMesh(geo, material, items.length), d = new THREE.Object3D(), c = new THREE.Color();
+    items.forEach(([x, z, turn, size, hex], k) => {
+      d.position.set(x, y, z);
+      d.rotation.y = turn;
+      d.scale.setScalar(size);
+      d.updateMatrix();
+      m.setMatrixAt(k, d.matrix);
+      if (tint) m.setColorAt(k, tint(c, z, hex, k));
+    });
+    m.receiveShadow = true;
+    scene.add(tagBlock(m, block));
   };
   // a tuft is three leaning blades
   const blade = (lean, turn) => new THREE.ConeGeometry(0.055, 0.34, 3).translate(0, 0.17, 0).rotateZ(lean).rotateY(turn);
   const blades3 = [blade(0.45, 0), blade(-0.4, 1.1), blade(0.1, 2.3)];
   const tuft = new THREE.BufferGeometry();
   for (const k of ['position', 'normal', 'uv']) tuft.setAttribute(k, new THREE.Float32BufferAttribute(blades3.flatMap(b => [...b.toNonIndexed().attributes[k].array]), k === 'uv' ? 2 : 3));
-  if (hasProps('tuft')) scatter(propShape('tuft'), propPaint, spots.tuft, 0, [0.6, 0.7]);
-  else scatter(tuft, mat(0x6d9440), spots.tuft, 0, [0.6, 0.7]);
-  scatter(new THREE.ConeGeometry(0.14, 0.55, 4), mat(0x80d8e8), spots.shard, 0.2, [0.5, 0.9]);
-  scatter(new THREE.OctahedronGeometry(0.12), mat(0xe0524a), spots.red, 0.22, [0.8, 0.5]);
-  scatter(new THREE.OctahedronGeometry(0.12), mat(0xf4d040), spots.yellow, 0.22, [0.8, 0.5]);
-  scatter(new THREE.OctahedronGeometry(0.12), mat(0xf0ecf8), spots.white, 0.22, [0.8, 0.5]);
-  scatter(new THREE.IcosahedronGeometry(0.16, 0), mat(0x8a8478), spots.pebble, 0.03, [0.5, 1]);
+  if (hasProps('tuft')) scatter(spots.tuft, [0.6, 0.7], copies(propShape('tuft'), propPaint, 0, (c, z, hex) => moonlit(c.setRGB(...hex === 0x9a8a4a ? [1.2, 1.02, 0.8] : hex === 0x66705a ? [0.9, 0.95, 0.95] : [1, 1, 1]), z)));
+  else scatter(spots.tuft, [0.6, 0.7], copies(tuft, mat(0x6d9440), 0));
+  if (hasProps('flower_trim')) {
+    // the sculpted ones are joined into one mesh per block
+    const small = new THREE.Group(), c = new THREE.Color();
+    scene.add(small);
+    const lay = (name, color) => (_, items) => items.forEach(([x, z, turn, size, hex], k) => {
+      const m = prop(small, typeof name === 'string' ? name : name(k), x, 0, z, color(z, hex));
+      m.rotation.y = turn;
+      m.scale.setScalar(size);
+    });
+    scatter(spots.shard, [0.5, 0.9], lay('shard_trim', () => undefined));
+    for (const [kind, color] of [['red', 0xf2584e], ['yellow', 0xffd23e], ['white', 0xfffaf4]]) scatter(spots[kind], [0.8, 0.5], lay('flower_trim', () => color));
+    scatter(spots.pebble, [0.5, 1], lay(k => `pebble${k % 2}_trim`, (z, hex) => c.setHex(hex).lerp(white, 0.42).getHex()));   // stones take after their ground
+    bakeProps(small);
+  } else {
+    scatter(spots.shard, [0.5, 0.9], copies(new THREE.ConeGeometry(0.14, 0.55, 4), mat(0x80d8e8), 0.2));
+    for (const [kind, color] of [['red', 0xe0524a], ['yellow', 0xf4d040], ['white', 0xf0ecf8]]) scatter(spots[kind], [0.8, 0.5], copies(new THREE.OctahedronGeometry(0.12), mat(color), 0.22));
+    scatter(spots.pebble, [0.5, 1], copies(new THREE.IcosahedronGeometry(0.16, 0), mat(0x8a8478), 0.03));
+  }
 
   // torches beside each gateway and lamp posts along the roads
   const flames = [];
@@ -232,7 +313,7 @@ export function decorate(scene, props, { grid, colors, blades }) {
     flames.push(f);
   };
   for (const s of [-1, 1]) for (const [x, z] of [[s * 4.7, -17.4], [s * 4.7, 17.4], [17.4, s * 4.7], [-17.4, s * 4.7]]) torch(x, z, 2);
-  for (const d of [28, 42, 56, 68]) for (const [x, z] of [[4.6, -d], [-4.6, d], [d, 4.6], [-d, -4.6]]) if (free(x, z)) torch(x, z, 2.4);
+  for (const [x, z] of posts) torch(x, z, 2.4);
   const fire = hasProps('torch') && new THREE.InstancedMesh(propShape('flame'), propPaint, flames.length), pose = new THREE.Object3D();
   if (fire) scene.add(fire);
   const flicker = t => flames.forEach((f, i) => {
@@ -273,18 +354,25 @@ export function decorate(scene, props, { grid, colors, blades }) {
   for (let i = 0; i < count * 3; i += 3) { motes[i] = rnd() * 40 - 20; motes[i + 1] = rnd() * 6 + 0.3; motes[i + 2] = rnd() * 40 - 20; }
   const moteGeo = new THREE.BufferGeometry();
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motes, 3));
-  const dust = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: 0xfff2a8, size: 0.09, transparent: true, opacity: 0.8 }));
+  const dust = new THREE.Points(moteGeo, softDots(new THREE.PointsMaterial({ color: 0xfff2a8, size: 0.13, transparent: true, opacity: 0.85 })));
   dust.frustumCulled = false;
   scene.add(dust);
-  const smoke = [];
-  const smokeMat = new THREE.MeshLambertMaterial({ color: 0xd8d4cc, transparent: true, opacity: 0.45 });
-  const smokeGeo = new THREE.IcosahedronGeometry(0.4, 0);
-  for (const [x, z] of [[-9.4, -12.4], [12.6, -12.4], [-9.4, 9.6], [12.6, 9.6]]) for (let k = 0; k < 4; k++) {
-    const m = new THREE.Mesh(smokeGeo, smokeMat);
-    m.userData = { x, z, phase: k / 4 };
-    scene.add(m);
-    smoke.push(m);
-  }
+  // smoke: soft puffs, one set of points for all four chimneys. `puff` is each one's width and how solid it is.
+  const smoke = [[-9.4, -12.4], [12.6, -12.4], [-9.4, 9.6], [12.6, 9.6]].flatMap(([x, z]) => [0, 1, 2, 3].map(k => ({ x, z, phase: k / 4 })));
+  const smokeGeo = new THREE.BufferGeometry(), smokeMat = new THREE.PointsMaterial({ color: 0xf0ece6, size: 1, transparent: true, opacity: 0.9, depthWrite: false });
+  smokeGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(smoke.length * 3), 3));
+  smokeGeo.setAttribute('puff', new THREE.BufferAttribute(new Float32Array(smoke.length * 2), 2));
+  smokeMat.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 puff; varying float vSolid;').replace('gl_PointSize = size;', 'gl_PointSize = size * puff.x; vSolid = puff.y;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSolid;')
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+        vec2 at = gl_PointCoord - 0.5;
+        gl_FragColor.rgb *= 1.0 - 0.3 * smoothstep(-0.25, 0.4, at.y - at.x * 0.4);   // shaded underneath
+        gl_FragColor.a *= vSolid * smoothstep(0.5, 0.32, length(at));`);
+  };
+  const smokePts = new THREE.Points(smokeGeo, smokeMat);
+  smokeGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(2, 8, -1), 19);
+  scene.add(smokePts);
 
   const water = mat(0x4ab0e0, { tex: 'water' }).map;
   return (t, dt, focus) => {
@@ -293,10 +381,11 @@ export function decorate(scene, props, { grid, colors, blades }) {
     flicker(t);
     dust.position.set(focus.x, Math.sin(t * 0.7) * 0.3, focus.z);
     dust.rotation.y = t * 0.02;
-    for (const m of smoke) {
-      const k = (t * 0.25 + m.userData.phase) % 1;
-      m.position.set(m.userData.x + k * 1.4, 6.2 + k * 3, m.userData.z);
-      m.scale.setScalar(0.5 + k * 1.3);
-    }
+    smoke.forEach(({ x, z, phase }, i) => {
+      const k = (t * 0.25 + phase) % 1;
+      smokeGeo.attributes.position.setXYZ(i, x + k * 1.4, 6.2 + k * 3, z);
+      smokeGeo.attributes.puff.setXY(i, 0.6 + k * 1.5, Math.min(1, k * 6) * (1 - k * k));
+    });
+    smokeGeo.attributes.position.needsUpdate = smokeGeo.attributes.puff.needsUpdate = true;
   };
 }

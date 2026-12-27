@@ -196,7 +196,7 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 | 2a | Town areas: graveyard, mine, pumpkins, pond | graveyard and lanterns, crystal mine, rails and cart, pumpkins and scarecrows, frosty pond and snowmen (`map.js`, `decorate()` in `scenery.js`) | done |
 | 2b | Wheatfield and creek | `wheatfield.js` (windmill, sacks, bales, coop and hens, fence, swaying wheat); `creek.js` (water, bridges, rocks, frogs, reeds, small toadstools, lily pads) | done |
 | 3 | Moonlit Hollow | `hollow.js`: moon well, caverns, orchard trees, forge, mineshaft, night market | done |
-| 4 | Ground, sky, small scatter | `textures.js` (the pixel-noise look, used by both maps), ground tiles, water, clouds, mountains, flowers, pebbles, shards | not started |
+| 4 | Ground, sky, small scatter | `textures.js` (the pixel-noise look, used by both maps), ground tiles, water, clouds, mountains, flowers, pebbles, shards | done |
 | 5 | Town monsters A | bramble, piglet, snowdrop, stump (+ grumpy). Extends `makeSculpted` with ears, arms, tail | not started |
 | 6 | Town monsters B | jelly, jellykid, slime ×3, kingslime, puffbee, peekamole (+ grumpy); their throwables: puddles, snowball, thorn, snow wall | not started |
 | 7 | Guns | all 14 in `makeGun()`: acorn, bramble, ironbark, thunder, longreach, bubble, honey, spark, drill, comet, popper (spinning `userData.key`), pinwheel, tripop, seltzer | not started |
@@ -232,6 +232,11 @@ Views closest to the limit: [40, -45, heading 0] +4.0%, [-24, -100, heading 3] +
 For later: `corner()` in `hollow.js` gives each part of an area its own group and `bake()`; keep a group inside one 40-unit block, or its draw calls double. After `runWater()` turn the water mesh to match its bank. Reusable: `paperlamp_trim` (colour), `hanglamp_trim`, `crates`, `barrel` (+ `_trim`), `orepile`, `glowcaps_trim` (colour), `potions_trim`, `fruits_trim`, `shrooms_trim`, `tube()` in `hollow.py`.
 Batch 4: the Hollow's trees and tufts are daytime green at night; the clouds are one 4,480-triangle mesh drawn in every view, so there is room to win.
 
+**Batch 4, done.** `src/textures.js` rewritten as painted patterns, still drawn in code; `tools/blender/nature.py` -> `assets/props/nature.glb` (11 KB). Town average 129 + 41 draw calls, 109.4k colour and 155.4k colour + shadow triangles; no view over 4% (tightest now [40, -45, heading 0] +2.2%). Mansion level at 312 + 130, 53.0k / 88.4k.
+Frame times on an M5, 3 rounds: town old 1.7 / 1.2 / 1.2 / 1.2 / 1.6 ms, new 1.4 / 1.0 / 1.0 / 1.1 / 1.3 (subagent); mansion level at about 1.8-2.2 on both sides (coordinator). First mansion load is about 0.1 s longer, town start 0.15-0.2 s (estimate, M5); slow machines take longer.
+For later: town ground is one shared material (`groundPaint` in `map.js`). A new ground colour must be added to `GROUND`, or it becomes dirt; the order of `SURFACES` decides which grows over which; no one-tile-wide strips. `moonlit(color, z)` in `scenery.js` is the night tint. `bare` in `map.js` lists round spots where no scatter grows. `SPAWNS` and `STATIONS` are constants at the top of `map.js`.
+Batch 9: the mansion courtyard still has straight path edges and ball-shaped flowers (`flower_trim` takes a colour, `pebble0_trim`, `pebble1_trim`); its fountain rim and plant pots show squeezed stones.
+
 Mansion batches 9 and 10 have to earn their own room by replacing costly old shapes.
 
 ## For Jason's play test
@@ -242,6 +247,7 @@ Mansion batches 9 and 10 have to earn their own room by replacing costly old sha
 - Batch 2a: some headstones and pumpkins have small happy sleeping faces, which is new. Snowmen now look at the pond (they all faced one way) and have scarves and twig arms. The ore cart has wheels. One smiling pumpkin sits inside the Longreach gun stand at (42, -42); that overlap was in the original too.
 - Batch 2b: the creek now flows along its bed all the way round (it ran crosswise on two of three stretches). Frogs are slightly larger so their faces read. Hens and frogs stand still, as they always did. Fireflies are round.
 - Batch 3: the moon over the well has a sleeping face, and the well has two gold-ringed horns. Glowing toadstools in the caverns, stall lamps and the lanterns under the market mushroom are additions. All three mine carts carry the same cyan and violet crystals (one was violet only).
+- Batch 4: Pumpkin Patch and Wheatfield have ploughed rows; creek banks are grass (they used the dirt pattern). Paths have ragged grassy edges. Faint stars fade in over the Hollow, and its trees and grass are moonlit. The trees hiding the Hollow gate keep their daytime green.
 
 ## Original cost of every monster
 

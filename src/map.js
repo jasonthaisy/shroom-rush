@@ -1,8 +1,8 @@
 import * as THREE from '../vendor/three.module.js';
 import { part, mat, label, freeLabels } from './models.js';
-import { tex } from './textures.js';
+import { groundTex, GROUND_TONE } from './textures.js';
 import { blockOf, tagBlock, groupByBlock, cullBlocks } from './optimize.js';
-import { bake, decorate, house, fountain, runWater, wallCell, batchEntrances } from './scenery.js';
+import { bake, decorate, moonlit, house, fountain, runWater, wallCell, batchEntrances } from './scenery.js';
 import { hasProps, prop, propShape, propPaint, mushroom } from './props.js';
 import { HOLLOW_AREAS, HOLLOW_PATHS, HOLLOW_ROCK, HOLLOW_NAMES, HOLLOW_GATE, HOLLOW_GATES, HOLLOW_SPAWNS, HOLLOW_STATIONS, buildHollow, makeCover } from './hollow.js';
 import { CREEK_AREAS, CREEK_PARTS, CREEK_NAMES, CREEK_GATES, CREEK_SPAWNS, buildCreek } from './creek.js';
@@ -31,6 +31,63 @@ export const areaAt = (x, z) => {
   const k = Object.keys(AREAS).find(k => { const [x0, x1, z0, z1] = AREAS[k]; return x >= x0 && x <= x1 && z >= z0 && z <= z1; });
   return CREEK_PARTS[k] || k;
 };
+
+// what the ground is made of; a surface later in the list grows over the earlier ones
+const SURFACES = ['dirt', 'cobble', 'soil', 'grass', 'snow'];
+const GROUND = { 0x4f7a3a: 'grass', 0x33502c: 'grass', 0x66705a: 'grass', 0x9a8a4a: 'grass', 0x3a5a4a: 'grass', 0x5a6a3a: 'grass', 0x8a8674: 'cobble', 0x55557a: 'cobble', 0x8a6638: 'soil', 0xc4a04c: 'soil', 0xdce8ee: 'snow' };
+const surface = hex => GROUND[hex] || 'dirt';
+
+// One material for all of it. `look`: this surface, the neighbour's, how much of the neighbour shows here, and who is on top.
+let paint = null;
+function groundPaint() {
+  if (paint) return paint;
+  paint = new THREE.MeshLambertMaterial({ vertexColors: true, map: groundTex() });
+  paint.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      attribute vec3 color2; attribute vec4 look;
+      varying vec3 vColor2; varying vec2 vEdge; varying vec4 vOwn, vOther;
+      // the share of each pattern: dirt, cobbles, soil, grass, and snow, which is a faint mix of two
+      vec4 pattern(float k) { return k < 0.5 ? vec4(0, 1, 0, 0) : k < 1.5 ? vec4(0, 0, 1, 0) : k < 2.5 ? vec4(0, 0, 0, 1) : k < 3.5 ? vec4(1, 0, 0, 0) : vec4(0.12, 0.22, 0, 0); }`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvColor2 = color2; vEdge = look.zw; vOwn = pattern(look.x); vOther = pattern(look.y);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vColor2; varying vec2 vEdge; varying vec4 vOwn, vOther;')
+      .replace('#include <map_fragment>', '')
+      .replace('#include <color_fragment>', `vec4 marks = texture2D(map, vMapUv) - TONE;
+        float over = vEdge.y * (0.5 - vEdge.x) - marks.r * 0.35;   // above 0: the upper surface
+        float mine = smoothstep(-0.012, 0.012, over * vEdge.y);
+        float tone = mix(dot(marks, vOther), dot(marks, vOwn), mine);
+        diffuseColor.rgb = mix(vColor2, vColor, mine) * (TONE + tone);
+        diffuseColor.rgb *= vec3(1.0 + tone * 0.25, 1.0, 1.0 - tone * 0.35);   // light strokes lean warm, dark ones cool
+        diffuseColor.rgb *= 1.0 - 0.3 * smoothstep(-0.1, 0.0, over) * (1.0 - smoothstep(-0.01, 0.01, over)) + 0.12 * smoothstep(0.0, 0.012, over) * (1.0 - smoothstep(0.012, 0.06, over));   // a soft shade under the edge, a light rim on it`)
+      .replaceAll('TONE', GROUND_TONE.toFixed(2));
+  };
+  return paint;
+}
+
+// shops: wall guns, mystery chest, perk shrines
+const STATIONS = [
+  { type: 'gun', gun: 'bramble', cost: 1000, x: 0, z: -15.5 },
+  { type: 'gun', gun: 'thunder', cost: 1200, x: 34, z: 0 },
+  { type: 'gun', gun: 'ironbark', cost: 1500, x: 0, z: 72 },
+  { type: 'gun', gun: 'longreach', cost: 2500, x: 42, z: -42 },
+  { type: 'chest', cost: 950, x: -56, z: 0 },
+  { type: 'chest', cost: 950, x: -28, z: 42 },
+  { type: 'perk', perk: 'hearty', name: 'Hearty Stew (more health)', cost: 2500, x: 0, z: -70 },
+  { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, x: 68, z: 0 },
+  { type: 'perk', perk: 'swift', name: 'Breeze Berry (faster run)', cost: 2000, x: -10, z: 46 },
+];
+// monster entrances
+const SPAWNS = [
+  [-16, -15], [16, 15], [-15, 16], [15, -16],
+  [-16, -24], [16, -30], [-16, -72], [16, -72],
+  [32, -16], [72, -14], [72, 14], [32, 16],
+  [-30, -16], [-72, -14], [-72, 14], [-52, 12],
+  [-16, 24], [-16, 72], [16, 72], [16, 40],
+  [60, -60], [60, -24], [24, -60],
+  [-60, 60], [-24, 60], [-60, 24],
+  ...HOLLOW_SPAWNS,
+  ...CREEK_SPAWNS,
+  ...WHEAT_SPAWNS,
+];
 
 export function buildMap(scene) {
   const grid = new Uint8Array(N * N).fill(SOLID);
@@ -86,30 +143,49 @@ export function buildMap(scene) {
     scene.add(g.mesh);
   }
 
-  // ground: vertex-coloured tiles, one mesh per surface texture
+  // ground: painted tiles, one mesh per block. Where two surfaces meet, each tile also knows its neighbour,
+  // and the shader lets one grow over the other along a ragged edge (see groundPaint).
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const surface = hex => [0x4f7a3a, 0x33502c, 0x66705a, 0x9a8a4a, 0x3a5a4a].includes(hex) ? 'grass' : hex === 0x8a8674 || hex === 0x55557a ? 'cobble' : hex === 0xdce8ee ? 'noise' : 'dirt';
   const layers = {}, c = new THREE.Color();
-  const shade = new Array((N + 1) * (N + 1)).fill(0).map(() => 0.86 + rnd() * 0.28);
+  const W = N + 1, shade = new Array(W * W).fill(0).map(() => 0.86 + rnd() * 0.28);
+  // the random shades, softened into broad light and dark patches
+  const patch = shade.map((_, k) => {
+    let sum = 0, n = 0;
+    for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const i = k % W + a, j = (k / W | 0) + b; if (i >= 0 && j >= 0 && i < W && j < W) { sum += shade[j * W + i]; n++; } }
+    return 1 + (sum / n - 1) * 3.4;
+  });
+  const inside = v => Math.min(N - 1, Math.max(0, v)), near = (i, j) => tiles[inside(j) * N + inside(i)];
+  // strips one tile wide (under walls and gates) are too narrow for a ragged edge on both sides, so they take the ground
+  // next to them: first those with the same ground on either side, then the rest
+  let tiles = colors;
+  for (const same of [true, false]) tiles = tiles.map((hex, k) => {
+    const i = k % N, j = k / N | 0;
+    for (const [a, b] of [[near(i, j - 1), near(i, j + 1)], [near(i - 1, j), near(i + 1, j)]]) if (a !== hex && b !== hex && (a === b || !same)) return b;
+    return hex;
+  });
+  const share = (i, j, hex) => ((near(i - 1, j - 1) === hex) + (near(i, j - 1) === hex) + (near(i - 1, j) === hex) + (near(i, j) === hex)) / 4;   // around a corner
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = -HALF + i * CELL, z = -HALF + j * CELL;
-    const l = layers[surface(colors[j * N + i]) + '|' + blockOf(x, z)] ||= { pos: [], col: [], uv: [] };
+    const x = -HALF + i * CELL, z = -HALF + j * CELL, own = near(i, j), votes = new Map();
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const h = near(i + a, j + b); if (h !== own) votes.set(h, (votes.get(h) || 0) + (a && b ? 1 : 3)); }
+    const other = [...votes].sort((p, q) => q[1] - p[1])[0]?.[0] ?? own;
+    const over = SURFACES.indexOf(surface(own)) - SURFACES.indexOf(surface(other)) || own - other, side = over < 0 ? -1 : 1;   // which one grows over the other
+    const l = layers[blockOf(x, z)] ||= { position: [], color: [], uv: [], color2: [], look: [] };
     for (const [dx, dz] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) {
-      c.setHex(colors[j * N + i]).multiplyScalar(shade[(j + dz) * (N + 1) + i + dx] * 1.12);
-      l.pos.push(x + dx * CELL, 0, z + dz * CELL);
-      l.col.push(c.r, c.g, c.b);
-      l.uv.push(dx, dz);
+      const k = (j + dz) * W + i + dx, light = patch[k] * 0.9 / GROUND_TONE;
+      l.position.push(x + dx * CELL, 0, z + dz * CELL);
+      for (const [to, hex] of [[l.color, own], [l.color2, other]]) { c.setHex(hex).multiplyScalar(light); to.push(c.r, c.g, c.b); }
+      l.uv.push((x + dx * CELL) / 8, -(z + dz * CELL) / 8);
+      const shown = other === own ? 0 : share(i + dx, j + dz, other);
+      l.look.push(SURFACES.indexOf(surface(own)), SURFACES.indexOf(surface(other)), shown && shown + side * (shade[k] - 1) * 0.9, side);
     }
   }
-  for (const [id, l] of Object.entries(layers)) {
-    const [kind, block] = id.split('|');
+  const size = { uv: 2, look: 4 };
+  for (const [block, l] of Object.entries(layers)) {
     const gg = new THREE.BufferGeometry();
-    gg.setAttribute('position', new THREE.Float32BufferAttribute(l.pos, 3));
-    gg.setAttribute('color', new THREE.Float32BufferAttribute(l.col, 3));
-    gg.setAttribute('uv', new THREE.Float32BufferAttribute(l.uv, 2));
-    gg.computeVertexNormals();
-    const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ vertexColors: true, map: tex(kind) }));
+    for (const k in l) gg.setAttribute(k, new THREE.Float32BufferAttribute(l[k], size[k] || 3));
+    gg.setAttribute('normal', new THREE.Float32BufferAttribute(l.position.map((_, k) => +(k % 3 === 1)), 3));
+    const ground = new THREE.Mesh(gg, groundPaint());
     ground.receiveShadow = true;
     scene.add(tagBlock(ground, block));
   }
@@ -131,7 +207,7 @@ export function buildMap(scene) {
     const numbered = list.map((cell, k) => [cell, k]);
     for (const [block, part_] of groupByBlock(numbered, ([cell]) => [cellMid(cell[0]), cellMid(cell[1])])) {
       const m = new THREE.InstancedMesh(geometry, material, part_.length);
-      part_.forEach(([cell, k], n) => { d.scale.set(1, 1, 1); d.rotation.set(0, 0, 0); place(d, cellMid(cell[0]), cellMid(cell[1]), k); d.updateMatrix(); m.setMatrixAt(n, d.matrix); if (colour) m.setColorAt(n, colour(k)); });
+      part_.forEach(([cell, k], n) => { d.scale.set(1, 1, 1); d.rotation.set(0, 0, 0); place(d, cellMid(cell[0]), cellMid(cell[1]), k); d.updateMatrix(); m.setMatrixAt(n, d.matrix); if (colour) m.setColorAt(n, colour(k, cellMid(cell[1]))); });
       m.castShadow = m.receiveShadow = true;
       scene.add(tagBlock(m, block));
     }
@@ -146,7 +222,7 @@ export function buildMap(scene) {
   if (hasProps('pine')) {
     // every tree gets its own size, turn and shade of green
     const grown = (d, x, z, k) => { const s = 0.85 + (k % 5) * 0.09; d.position.set(x, 0, z); d.rotation.y = k; d.scale.set(s, s * (0.95 + (k % 3) * 0.07), s); };
-    const leaf = new THREE.Color(), green = k => leaf.setRGB(0.88 + (k * 7 % 5) * 0.06, 0.9 + (k * 3 % 4) * 0.05, 0.85 + (k * 5 % 6) * 0.05);
+    const leaf = new THREE.Color(), green = (k, z) => moonlit(leaf.setRGB(0.88 + (k * 7 % 5) * 0.06, 0.9 + (k * 3 % 4) * 0.05, 0.85 + (k * 5 % 6) * 0.05), z);
     inst(propShape('pine'), propPaint, pines, grown, green);
     inst(propShape('oak'), propPaint, oaks, grown, green);
   } else {
@@ -291,7 +367,10 @@ export function buildMap(scene) {
   const creekAnimate = buildCreek(scene, g, block);
   const wheatAnimate = buildWheatfield(scene, g, block);
 
-  const townAnimate = decorate(scene, g, { grid, colors, blades });
+  // round spots where nothing small may grow: [x, z, radius]
+  const bare = [[0, 0, 3.2], [-42, 42, 10.8], [0, -106, 3.2], ...SPAWNS.map(s => [...s, 1.7]), ...[...STATIONS, ...HOLLOW_STATIONS].map(s => [s.x, s.z, 1])];
+  for (let x = 44; x <= 88; x += 14) for (const z of [-124, -94]) bare.push([x, z, 3.4]);   // orchard pools
+  const townAnimate = decorate(scene, g, { grid, colors, blades, bare });
   const animate = (t, dt, focus) => { townAnimate(t, dt, focus); creekAnimate(t, dt, focus); wheatAnimate(t, dt, focus); };
   g.remove(blades);
   scene.add(blades);
@@ -370,18 +449,7 @@ export function buildMap(scene) {
   };
 
   // monster entrances: a burrow or broken fence with 4 repairable boards
-  map.spawns = [
-    [-16, -15], [16, 15], [-15, 16], [15, -16],
-    [-16, -24], [16, -30], [-16, -72], [16, -72],
-    [32, -16], [72, -14], [72, 14], [32, 16],
-    [-30, -16], [-72, -14], [-72, 14], [-52, 12],
-    [-16, 24], [-16, 72], [16, 72], [16, 40],
-    [60, -60], [60, -24], [24, -60],
-    [-60, 60], [-24, 60], [-60, 24],
-    ...HOLLOW_SPAWNS,
-    ...CREEK_SPAWNS,
-    ...WHEAT_SPAWNS,
-  ].map(([x, z]) => {
+  map.spawns = SPAWNS.map(([x, z]) => {
     const s = { x, z, boards: 4, timer: 0, meshes: [] };
     const hole = new THREE.Group();
     hole.position.set(x, 0, z);
@@ -406,18 +474,7 @@ export function buildMap(scene) {
   scene.traverse(o => { if (o.userData.block) blocks.push(o); });
 
   // shops: wall guns, mystery chest, perk shrines
-  map.stations = [
-    { type: 'gun', gun: 'bramble', cost: 1000, x: 0, z: -15.5 },
-    { type: 'gun', gun: 'thunder', cost: 1200, x: 34, z: 0 },
-    { type: 'gun', gun: 'ironbark', cost: 1500, x: 0, z: 72 },
-    { type: 'gun', gun: 'longreach', cost: 2500, x: 42, z: -42 },
-    { type: 'chest', cost: 950, x: -56, z: 0 },
-    { type: 'chest', cost: 950, x: -28, z: 42 },
-    { type: 'perk', perk: 'hearty', name: 'Hearty Stew (more health)', cost: 2500, x: 0, z: -70 },
-    { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, x: 68, z: 0 },
-    { type: 'perk', perk: 'swift', name: 'Breeze Berry (faster run)', cost: 2000, x: -10, z: 46 },
-  ];
-  map.stations.push(...HOLLOW_STATIONS.map(s => ({ ...s })));
+  map.stations = [...STATIONS, ...HOLLOW_STATIONS].map(s => ({ ...s }));
   for (const s of map.stations) {
     s.mesh = new THREE.Group();
     s.mesh.position.set(s.x, 0, s.z);

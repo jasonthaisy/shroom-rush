@@ -352,11 +352,12 @@ export function buildMansion(scene) {
     if (!hasFloor[k]) continue;
     const x = -HALF + i * CELL, z = -HALF + j * CELL;
     const l = layers[tileKind[k] + '|' + blockOf(x, z)] ||= { pos: [], col: [], uv: [] };
+    const wide = tileKind[k] === 'planks' || tileKind[k] === 'stone' ? 1 : 4;   // cells to one picture
     c.setHex(tile[k]).multiplyScalar((0.94 + rnd() * 0.12) * 1.05);
     for (const [dx, dz] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) {
       l.pos.push(x + dx * CELL, springId[k] ? CELLAR : H[k], z + dz * CELL);
       l.col.push(c.r, c.g, c.b);
-      l.uv.push(dx, dz);
+      l.uv.push((i % 4 + dx) / wide, -(j % 4 + dz) / wide);
     }
   }
   for (const [id, l] of Object.entries(layers)) {
