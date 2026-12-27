@@ -1,4 +1,4 @@
-"""Small modelling kit for Shroom Rush monsters. Runs inside Blender (see docs/graphics-upgrade.md).
+"""Small modelling kit for Shroom Rush monsters and props. Runs inside Blender (see docs/graphics-upgrade.md).
 
 Shapes are described in GAME space: x = the model's left, y = up, z = the way it faces, ground at y = 0.
 Colour is painted into the vertices: `color` (sRGB 0-1), `glow` (light it gives off by itself, as a share of its colour)
@@ -246,6 +246,28 @@ class Part:
         return self
 
 
+# ---------- shared paint for props ----------
+WOOD, WOOD_DARK, WOOD_LIGHT = rgb(0x8a5a34), rgb(0x52301e), rgb(0xc48a52)
+STONE, STONE_DARK, STONE_LIGHT = rgb(0xa79f98), rgb(0x6d6470), rgb(0xd6cec0)
+GOLD, GOLD_DARK, GOLD_LIGHT = rgb(0xf2bc3e), rgb(0xa8661c), rgb(0xffe794)
+IRON, IRON_LIGHT = rgb(0x4a4756), rgb(0x8d8a9c)
+grey = lambda v: (v, v, v)
+
+
+def shade(dark, main, light, h):
+    """Painted light on a box: light on top, darker towards the ground."""
+    def paint(p, n):
+        if n.y > 0.5:
+            return light
+        return mix(dark, main, smooth(-h / 2, h / 2, p.y) * 0.85 + 0.15)
+    return paint
+
+
+wood = lambda h: shade(WOOD_DARK, WOOD, WOOD_LIGHT, h)
+stone = lambda h: shade(STONE_DARK, STONE, STONE_LIGHT, h)
+gold = lambda h: shade(GOLD_DARK, GOLD, GOLD_LIGHT, h)
+
+
 # ---------- into Blender and out to the game ----------
 def preview_material():
     m = bpy.data.materials.get('shroom_paint')
@@ -264,8 +286,8 @@ def preview_material():
     return m
 
 
-def build(model, parts, place=(0, 0, 0)):
-    """parts: name -> (Part or None, parent name or None, pivot in game space). Objects are called <model>__<name>."""
+def build(model, parts, place=(0, 0, 0), slim=False):
+    """slim leaves out glow and tint where a mesh has none, for a smaller file. parts: name -> (Part or None, parent name or None, pivot in game space). Objects are called <model>__<name>."""
     scene = bpy.context.scene
     old = bpy.data.collections.get(model)
     if old:
@@ -286,13 +308,15 @@ def build(model, parts, place=(0, 0, 0)):
             mesh = bpy.data.meshes.new(full)
             mesh.from_pydata([blender(v - pivot) for v in part.v], [], part.f)
             col = mesh.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT')
-            glow = mesh.attributes.new('_GLOW', 'FLOAT_VECTOR', 'POINT')
-            tint = mesh.attributes.new('_TINT', 'FLOAT', 'POINT')
+            glow = None if slim and not any(part.g) else mesh.attributes.new('_GLOW', 'FLOAT_VECTOR', 'POINT')
+            tint = None if slim and not any(part.t) else mesh.attributes.new('_TINT', 'FLOAT', 'POINT')
             for i, (c, g, t) in enumerate(zip(part.c, part.g, part.t)):
                 c = linear(c)
                 col.data[i].color = (*c, 1)
-                glow.data[i].vector = tuple(v * g for v in c)
-                tint.data[i].value = t
+                if glow:
+                    glow.data[i].vector = tuple(v * g for v in c)
+                if tint:
+                    tint.data[i].value = t
             mesh.color_attributes.active_color = mesh.color_attributes['Color']
             mesh.shade_smooth()
             mesh.materials.append(preview_material())

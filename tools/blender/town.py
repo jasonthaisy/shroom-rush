@@ -9,26 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib, kit
 importlib.reload(kit)
 from kit import Part, Vector, Matrix, rgb, mix, smooth, curve, build, export, triangles, TAU
-
-WOOD, WOOD_DARK, WOOD_LIGHT = rgb(0x8a5a34), rgb(0x52301e), rgb(0xc48a52)
-STONE, STONE_DARK, STONE_LIGHT = rgb(0xa79f98), rgb(0x6d6470), rgb(0xd6cec0)
-GOLD, GOLD_DARK, GOLD_LIGHT = rgb(0xf2bc3e), rgb(0xa8661c), rgb(0xffe794)
-IRON, IRON_LIGHT = rgb(0x4a4756), rgb(0x8d8a9c)
-grey = lambda v: (v, v, v)
-
-
-def shade(dark, main, light, h):
-    """Painted light on a box: light on top, darker towards the ground."""
-    def paint(p, n):
-        if n.y > 0.5:
-            return light
-        return mix(dark, main, smooth(-h / 2, h / 2, p.y) * 0.85 + 0.15)
-    return paint
-
-
-wood = lambda h: shade(WOOD_DARK, WOOD, WOOD_LIGHT, h)
-stone = lambda h: shade(STONE_DARK, STONE, STONE_LIGHT, h)
-gold = lambda h: shade(GOLD_DARK, GOLD, GOLD_LIGHT, h)
+from kit import WOOD, WOOD_DARK, WOOD_LIGHT, STONE, STONE_DARK, STONE_LIGHT, GOLD, GOLD_DARK, GOLD_LIGHT, IRON, IRON_LIGHT, grey, wood, stone, gold, shade
 
 
 # ---------- house: the same timber cottage, plumper, with a swooping scalloped roof ----------

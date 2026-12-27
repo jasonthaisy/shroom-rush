@@ -26,16 +26,18 @@ export function bake(group) {
 }
 
 // Monster entrances: the still parts join the baked scenery, the boards become one instanced mesh per material.
+// Pass the map's own scenery group and the still parts are baked along with it, and the boards split per map block.
 // Returns setBoards(spawn, count).
-export function batchEntrances(scene, spawns) {
+export function batchEntrances(scene, spawns, scenery) {
   scene.updateMatrixWorld(true);
-  const rims = new THREE.Group(), sets = new Map(), none = new THREE.Matrix4().makeScale(0, 0, 0);
+  const rims = scenery || new THREE.Group(), sets = new Map(), none = new THREE.Matrix4().makeScale(0, 0, 0);
   scene.add(rims);
   for (const s of spawns) {
     const parent = s.meshes[0].parent;
     s.slots = s.meshes.map(m => {
-      if (!sets.has(m.material)) sets.set(m.material, { geo: m.geometry, list: [] });
-      const set = sets.get(m.material), slot = { set, i: set.list.length, matrix: m.matrixWorld.clone() };
+      const block = scenery && blockOf(s.x, s.z), key = m.material.uuid + '|' + block;
+      if (!sets.has(key)) sets.set(key, { geo: m.geometry, material: m.material, block, list: [] });
+      const set = sets.get(key), slot = { set, i: set.list.length, matrix: m.matrixWorld.clone() };
       set.list.push(slot); m.removeFromParent();
       return slot;
     });
@@ -43,14 +45,43 @@ export function batchEntrances(scene, spawns) {
     rims.attach(parent);
   }
   bake(rims);
-  for (const [material, set] of sets) {
-    const mesh = set.mesh = new THREE.InstancedMesh(set.geo, material, set.list.length);
+  for (const set of sets.values()) {
+    const mesh = set.mesh = new THREE.InstancedMesh(set.geo, set.material, set.list.length);
     set.list.forEach(l => mesh.setMatrixAt(l.i, l.matrix));
     mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);
     mesh.computeBoundingSphere();
+    if (set.block) tagBlock(mesh, set.block);
   }
   return (s, n) => { s.boards = n; s.slots.forEach((l, k) => { l.set.mesh.setMatrixAt(l.i, k < n ? l.matrix : none); l.set.mesh.instanceMatrix.needsUpdate = true; }); };
+}
+
+// One cell of the stone walls: a face for every side that meets no other wall, and the top. open(dx, dz) asks about a neighbour.
+export function wallCell(g, x, z, open) {
+  const sides = [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([dx, dz], k) => open(dx, dz) && k).filter(k => k !== false);
+  const ivy = Math.max(Math.abs(x), Math.abs(z)) < 20;   // not on the rock in the mineshaft
+  for (const k of sides) {
+    const look = [0, 1, 0, 2, 1][Math.abs(x * 5 + z * 3 + k * 7) % 5] % (ivy ? 3 : 2);
+    for (const piece of ['', '_trim']) prop(g, `wall${look}${piece}`, x, 0, z).rotation.y = k * Math.PI / 2;
+  }
+  prop(g, sides.length ? 'wall_top' : 'wall_inside', x, 0, z);
+}
+
+export function fountain(g, x, y, z) {
+  if (!hasProps('fountain')) {
+    part(g, 'cyl', 0x9a948a, 5.6, 0.8, 5.6, x, y + 0.4, z, { tex: 'stone' });
+    part(g, 'cyl', 0x4ab0e0, 4.6, 0.1, 4.6, x, y + 0.82, z, { tex: 'water' });
+    part(g, 'cyl', 0x9a948a, 0.8, 2.4, 0.8, x, y + 1.4, z);
+    part(g, 'ball', 0x7ac8e8, 1.2, 1.2, 1.2, x, y + 2.8, z);
+    return;
+  }
+  for (const piece of ['fountain', 'fountain_trim']) prop(g, piece, x, y, z);
+  // the water texture lies flat on the pools and runs down the spouts
+  const water = prop(g, 'fountain_water', x, y, z), shape = water.geometry = water.geometry.clone();
+  const { position: p, normal: n } = shape.attributes, uv = [];
+  for (let i = 0; i < p.count; i++) uv.push(...n.getY(i) > 0.95 ? [p.getX(i) * 0.25, p.getZ(i) * 0.25] : [Math.atan2(p.getX(i), p.getZ(i)) * 1.5, p.getY(i) * 0.12]);
+  shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  water.material = mat(0xffffff, { tex: 'water', emissive: 0x1c4258 });
 }
 
 // a triangular prism: a pitched roof of width 1, height 1, depth 1
@@ -68,7 +99,7 @@ function prism() {
 
 // timber-framed cottage, 5.6 wide
 export function house(g, x, z, roofColor) {
-  if (hasProps()) { prop(g, 'house', x, 0, z); prop(g, 'house_trim', x, 0, z, roofColor); return; }
+  if (hasProps('house')) { prop(g, 'house', x, 0, z); prop(g, 'house_trim', x, 0, z, roofColor); return; }
   const box = (c, sx, sy, sz, dx, y, dz, extra) => part(g, 'box', c, sx, sy, sz, x + dx, y, z + dz, extra);
   const beam = 0x5a3a22;
   box(0x8d877a, 5.9, 0.7, 5.9, 0, 0.35, 0, { tex: 'stone' });
@@ -177,7 +208,7 @@ export function decorate(scene, props, { grid, colors, blades }) {
   const blades3 = [blade(0.45, 0), blade(-0.4, 1.1), blade(0.1, 2.3)];
   const tuft = new THREE.BufferGeometry();
   for (const k of ['position', 'normal', 'uv']) tuft.setAttribute(k, new THREE.Float32BufferAttribute(blades3.flatMap(b => [...b.toNonIndexed().attributes[k].array]), k === 'uv' ? 2 : 3));
-  if (hasProps()) scatter(propShape('tuft'), propPaint, spots.tuft, 0, [0.6, 0.7]);
+  if (hasProps('tuft')) scatter(propShape('tuft'), propPaint, spots.tuft, 0, [0.6, 0.7]);
   else scatter(tuft, mat(0x6d9440), spots.tuft, 0, [0.6, 0.7]);
   scatter(new THREE.ConeGeometry(0.14, 0.55, 4), mat(0x80d8e8), spots.shard, 0.2, [0.5, 0.9]);
   scatter(new THREE.OctahedronGeometry(0.12), mat(0xe0524a), spots.red, 0.22, [0.8, 0.5]);
@@ -188,6 +219,7 @@ export function decorate(scene, props, { grid, colors, blades }) {
   // torches beside each gateway and lamp posts along the roads
   const flames = [];
   const torch = (x, z, h) => {
+    if (hasProps('torch')) { prop(props, 'torch', x, h, z); flames.push([x, h + 0.12, z]); return; }
     part(props, 'cyl', 0x4a3420, 0.18, h, 0.18, x, h / 2, z, { tex: 'planks' });
     part(props, 'cyl', 0x3a3a40, 0.4, 0.22, 0.4, x, h, z);
     const f = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.55, 5), mat(0xffa030, { emissive: 0xd06000 }));
@@ -197,6 +229,19 @@ export function decorate(scene, props, { grid, colors, blades }) {
   };
   for (const s of [-1, 1]) for (const [x, z] of [[s * 4.7, -17.4], [s * 4.7, 17.4], [17.4, s * 4.7], [-17.4, s * 4.7]]) torch(x, z, 2);
   for (const d of [28, 42, 56, 68]) for (const [x, z] of [[4.6, -d], [-4.6, d], [d, 4.6], [-d, -4.6]]) if (free(x, z)) torch(x, z, 2.4);
+  const fire = hasProps('torch') && new THREE.InstancedMesh(propShape('flame'), propPaint, flames.length), pose = new THREE.Object3D();
+  if (fire) scene.add(fire);
+  const flicker = t => flames.forEach((f, i) => {
+    const k = 1 + Math.sin(t * 13 + i * 2) * 0.15 + Math.sin(t * 23 + i) * 0.1, o = fire ? pose : f;
+    o.scale.set(1, k, 1);
+    o.rotation.y = t * 3 + i;
+    if (!fire) return;
+    pose.position.set(...f);
+    pose.updateMatrix();
+    fire.setMatrixAt(i, pose.matrix);
+    fire.instanceMatrix.needsUpdate = true;
+  });
+  flicker(0);
 
   // mine cart track and a cart of ore
   for (let x = -74; x <= -24; x += 1.2) part(props, 'box', 0x5a3e24, 0.4, 0.06, 1.7, x, 0.03, -6, { tex: 'planks' });
@@ -206,6 +251,7 @@ export function decorate(scene, props, { grid, colors, blades }) {
 
   // banners on the square walls
   for (const [x, z, turn] of [[-11, -17.9, 0], [11, -17.9, 0], [-11, 17.9, 0], [11, 17.9, 0], [17.9, -11, 1], [17.9, 11, 1], [-17.9, -11, 1], [-17.9, 11, 1]]) {
+    if (hasProps('banner_trim')) { prop(props, 'banner_trim', x, 1.55, z).rotation.y = turn ? -Math.sign(x) * Math.PI / 2 : z > 0 ? Math.PI : 0; continue; }
     const w = turn ? 0.1 : 1.1, d = turn ? 1.1 : 0.1;
     part(props, 'box', 0xa83830, w, 1.5, d, x, 1.55, z);
     part(props, 'box', 0xe0b840, turn ? 0.14 : 1.3, 0.12, turn ? 1.3 : 0.14, x, 2.32, z);
@@ -234,11 +280,7 @@ export function decorate(scene, props, { grid, colors, blades }) {
   return (t, dt, focus) => {
     blades.rotation.z += dt * 0.6;
     water.offset.set(Math.sin(t * 0.5) * 0.15, t * 0.08 % 1);
-    flames.forEach((f, i) => {
-      const k = 1 + Math.sin(t * 13 + i * 2) * 0.15 + Math.sin(t * 23 + i) * 0.1;
-      f.scale.set(1, k, 1);
-      f.rotation.y = t * 3 + i;
-    });
+    flicker(t);
     dust.position.set(focus.x, Math.sin(t * 0.7) * 0.3, focus.z);
     dust.rotation.y = t * 0.02;
     for (const m of smoke) {

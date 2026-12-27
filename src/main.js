@@ -93,7 +93,7 @@ function buildStations(map) {
   for (const s of map.stations) {
     const g = s.mesh;
     if (s.type === 'gun') {
-      if (hasProps()) prop(g, 'counter', 0, 0, 0, GUNS[s.gun].color);
+      if (hasProps('counter')) prop(g, 'counter', 0, 0, 0, GUNS[s.gun].color);
       else part(g, 'box', 0x6b4a2a, 2.2, 1.0, 0.8, 0, 0.5, 0);
       const gun = makeGun(s.gun);
       gun.scale.setScalar(1.8);
@@ -102,7 +102,7 @@ function buildStations(map) {
       g.add(gun);
       s.title = `${GUNS[s.gun].name} · ${s.cost}`;
     } else if (s.type === 'chest') {
-      if (hasProps()) prop(g, 'chest', 0, 0, 0);
+      if (hasProps('chest')) prop(g, 'chest', 0, 0, 0);
       else {
         part(g, 'box', 0x7a4a22, 2.2, 1.0, 1.3, 0, 0.5, 0);
         part(g, 'cyl', 0x8c5a2a, 1.3, 2.2, 1.3, 0, 1.0, 0).rotation.z = Math.PI / 2;
@@ -111,7 +111,7 @@ function buildStations(map) {
       s.title = `Mystery Chest · ${s.cost}`;
     } else {
       const c = PERKS[s.perk].color;
-      if (hasProps()) prop(g, 'shrine', 0, 0, 0, c);
+      if (hasProps('shrine')) prop(g, 'shrine', 0, 0, 0, c);
       else {
         part(g, 'box', 0x8d877a, 1.8, 0.6, 1.8, 0, 0.3, 0);
         part(g, 'cyl', 0x8d877a, 0.8, 1.0, 0.8, 0, 1.0, 0);

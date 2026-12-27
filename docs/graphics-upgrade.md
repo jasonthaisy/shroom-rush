@@ -167,7 +167,7 @@ Testing: the test server must allow a long connection queue (`request_queue_size
 
 1. (done) Monster loader: preload before the first `newGame()`, clone per spawn, build the rig object, bypass `compact()`.
 2. (done) In the loader: convert normalised Uint16 RGBA colours to float RGB, build the `glow` attribute, make the grumpy copy, set shadow flags by node.
-3. `pour()` (`optimize.js`): read colours and positions through accessors, and multiply in vertex colours when present.
+3. (done) `pour()` (`optimize.js`) multiplies in painted vertex colours, so a painted shape can also use a game texture (see `fountain()` in `scenery.js`).
 4. Clone every prop template before `bake()`: it removes meshes from the group it is given.
 5. (done) Keep the procedural builder as fallback for any kind without a GLB, so assets land one at a time.
 6. Leave `block()` / `prop()` calls, gate order, spawn order and `renderer.info.render.frame++` (`main.js:150`) untouched.
@@ -192,8 +192,9 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 
 | # | Batch | Contents (code) | State |
 |---|---|---|---|
-| 1 | Town square and roads | fountain, Old Mill and turning blades, stone walls and battlements, torches and flames, banners, hay bales (`map.js` 160-190, `decorate()` in `scenery.js`), monster entrances: burrow / broken fence with 4 boards (`map.js` ~340, `batchEntrances`) | not started |
-| 2 | Town areas | graveyard and lanterns, crystal mine, rails and cart, pumpkins and scarecrows, frosty pond and snowmen (`map.js` 190-250); `wheatfield.js` (windmill, sacks, bales, coop and hens, fence, swaying wheat); `creek.js` (water, bridges, rocks, frogs, reeds, small toadstools, lily pads) | not started |
+| 1 | Town square and roads | fountain, Old Mill and turning blades, stone walls and battlements, torches and flames, banners, hay bales (`map.js` 160-190, `decorate()` in `scenery.js`), monster entrances: burrow / broken fence with 4 boards (`map.js` ~340, `batchEntrances`) | done |
+| 2a | Town areas: graveyard, mine, pumpkins, pond | graveyard and lanterns, crystal mine, rails and cart, pumpkins and scarecrows, frosty pond and snowmen (`map.js`, `decorate()` in `scenery.js`) | not started |
+| 2b | Wheatfield and creek | `wheatfield.js` (windmill, sacks, bales, coop and hens, fence, swaying wheat); `creek.js` (water, bridges, rocks, frogs, reeds, small toadstools, lily pads) | not started |
 | 3 | Moonlit Hollow | `hollow.js`: moon well, caverns, orchard trees, forge, mineshaft, night market | not started |
 | 4 | Ground, sky, small scatter | `textures.js` (the pixel-noise look, used by both maps), ground tiles, water, clouds, mountains, flowers, pebbles, shards | not started |
 | 5 | Town monsters A | bramble, piglet, snowdrop, stump (+ grumpy). Extends `makeSculpted` with ears, arms, tail | not started |
@@ -210,11 +211,20 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 
 ## Batch results
 
-(none yet)
+Branch `graphics-upgrade`, one commit per batch. Room against the original at the start of batch 1, average per view, colour / colour + shadow triangles: town 17.7k / 21.2k, mansion -1.0k / -1.6k (already over).
+Town room is shared out as: batch 1 4k / 5k, batch 2 5k / 6k, batch 3 3k / 4k, batch 4 2k / 2k, rest for guns, heroes and items.
+
+**Batch 1, done.** `tools/blender/square.py` -> `assets/props/square.glb` (222 KB). Town average 285 + 129 -> 183 + 52 draw calls, 125.6k -> 111.4k colour and 179.4k -> 156.2k colour + shadow triangles; no view over 4%. Mansion unchanged (its burrows and fountain still have the old look).
+Frame times, M5 in normal use (noisy, load about 10), median of 3 rounds at 5 spots: old 5.8 / 4.4 / 4.5 / 4.5 / 5.5 ms, new 5.3 / 4.1 / 4.1 / 4.6 / 5.3 ms. Repeat on a quiet machine in batch 15.
+For later: `fountain(g, x, y, z)` in `scenery.js` is ready for the mansion courtyard (batch 9). `batchEntrances(scene, spawns, g)` also bakes `g` and splits boards per block; the mansion still calls it without `g`. Grass tufts poke up inside open burrows: batch 4 should hide those without changing the random calls.
+
+Mansion batches 9 and 10 have to earn their own room by replacing costly old shapes.
 
 ## For Jason's play test
 
 (choices made on his behalf, compromises, anything left in the old look, and spots worth a close look)
+
+- Batch 1: hay bales are now round straw rolls lying on their side (they were upright drums); same place, size and collision. The fountain gained a small dish and four falling streams. The mill has doors and lit windows, for looks only.
 
 ## Original cost of every monster
 
@@ -268,8 +278,10 @@ print([l for l in f.getvalue().splitlines() if 'bytes' in l])   # triangle count
 ```
 
 - **Monster:** add the file to `FILES` in `src/sculpted.js`, extend `makeSculpted` for its extra nodes. Today it assumes a cap, two feet and a frown mesh; make those optional rather than special-casing each kind. `makeMonster` already tries it first and falls back.
-- **Still prop:** `prop(group, piece, x, y, z, color)` from `src/props.js` inside the group that `bake()` receives. It is then merged per map block. Pieces named `*trim*` or `*spots*` throw no shadow. `loadProps()` reads only `town.glb` today; extend it to a list of files, each allowed to fail alone.
-- **Moving prop:** same call, but parent it to the scene or a kept-out group, and tag it with `tagBlock` so fog culling still works.
+- **Still prop:** `prop(group, piece, x, y, z, color)` from `src/props.js` inside the group that `bake()` receives. It is then merged per map block. Pieces named `*trim*` or `*spots*` throw no shadow. New file: add its name to `FILES` in `src/props.js`; each file may fail alone. Piece names must be unique across all files, and `hasProps('piece')` asks for one piece.
+- **Moving prop:** a `Group` tagged with `tagBlock`, with the `prop()` mesh inside it. Never tag the moving mesh itself: `newGame()` freezes childless tagged objects. Prove movement with two pictures taken at different times.
+- **Smaller files:** `build(..., slim=True)` in `kit.py` leaves out glow and tint data where a mesh has none.
+- **Shared paints** for props (WOOD, STONE, GOLD, IRON, `shade`, `wood`, `stone`, `gold`, `grey`) live in `kit.py`.
 - **Repeated prop:** `InstancedMesh` with `propShape(piece)` and `propPaint`, grouped by block, `setColorAt` for variation.
 - **Always:** keep the old builder behind `hasProps()` as fallback; keep every `block()` / `prop(x, z, w, d, h)` collision stamp, random-number call, gate order and spawn order exactly as they are (co-op syncs by index). Note that `mansion.js` has its own local `prop()` for collision, so import the drawing one under another name there.
 

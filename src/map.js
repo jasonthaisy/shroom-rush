@@ -2,7 +2,7 @@ import * as THREE from '../vendor/three.module.js';
 import { part, mat, label, freeLabels } from './models.js';
 import { tex } from './textures.js';
 import { blockOf, tagBlock, groupByBlock, cullBlocks } from './optimize.js';
-import { decorate, bake, house, batchEntrances } from './scenery.js';
+import { decorate, house, fountain, wallCell, batchEntrances } from './scenery.js';
 import { hasProps, prop, propShape, propPaint, mushroom } from './props.js';
 import { HOLLOW_AREAS, HOLLOW_PATHS, HOLLOW_ROCK, HOLLOW_NAMES, HOLLOW_GATE, HOLLOW_GATES, HOLLOW_SPAWNS, HOLLOW_STATIONS, buildHollow, makeCover } from './hollow.js';
 import { CREEK_AREAS, CREEK_PARTS, CREEK_NAMES, CREEK_GATES, CREEK_SPAWNS, buildCreek } from './creek.js';
@@ -74,12 +74,12 @@ export function buildMap(scene) {
     g.mesh.position.set(g.x, 0, g.z);
     const along = g.x1 - g.x0 > g.z1 - g.z0;
     const len = along ? g.x1 - g.x0 : g.z1 - g.z0;
-    if (hasProps()) for (const piece of ['', '_trim']) prop(g.mesh, `gate${len}${piece}`, 0, 0, 0).rotation.y = along ? 0 : Math.PI / 2;
+    if (hasProps('gate8')) for (const piece of ['', '_trim']) prop(g.mesh, `gate${len}${piece}`, 0, 0, 0).rotation.y = along ? 0 : Math.PI / 2;
     else for (let k = 0; k < len; k++) {
       const o = k - len / 2 + 0.5;
       part(g.mesh, 'box', k % 2 ? 0x7a5028 : 0x8c5c30, along ? 0.8 : 0.6, 2.6 + (k % 2) * 0.3, along ? 0.6 : 0.8, along ? o : 0, 1.3, along ? 0 : o, { tex: 'planks' });
     }
-    if (!hasProps()) for (const y of [0.7, 2]) part(g.mesh, 'box', 0x3c3c40, along ? len : 0.75, 0.2, along ? 0.75 : len, 0, y, 0);
+    if (!hasProps('gate8')) for (const y of [0.7, 2]) part(g.mesh, 'box', 0x3c3c40, along ? len : 0.75, 0.2, along ? 0.75 : len, 0, y, 0);
     const s = label(`${g.name} · ${g.cost}`);
     s.position.y = 4;
     g.mesh.add(s);
@@ -136,12 +136,14 @@ export function buildMap(scene) {
       scene.add(tagBlock(m, block));
     }
   };
-  inst(new THREE.BoxGeometry(CELL, 2.4, CELL), mat(0x9a9284, { tex: 'stone' }), walls, (d, x, z) => d.position.set(x, 1.2, z));
-  inst(new THREE.BoxGeometry(CELL * 1.08, 0.25, CELL * 1.08), mat(0x7a7366, { tex: 'stone' }), walls, (d, x, z) => d.position.set(x, 2.5, z));
-  inst(new THREE.BoxGeometry(0.8, 0.5, 0.8), mat(0x8d877a, { tex: 'stone' }), walls, (d, x, z) => d.position.set(x, 2.85, z));
+  if (!hasProps('wall_top')) {
+    inst(new THREE.BoxGeometry(CELL, 2.4, CELL), mat(0x9a9284, { tex: 'stone' }), walls, (d, x, z) => d.position.set(x, 1.2, z));
+    inst(new THREE.BoxGeometry(CELL * 1.08, 0.25, CELL * 1.08), mat(0x7a7366, { tex: 'stone' }), walls, (d, x, z) => d.position.set(x, 2.5, z));
+    inst(new THREE.BoxGeometry(0.8, 0.5, 0.8), mat(0x8d877a, { tex: 'stone' }), walls, (d, x, z) => d.position.set(x, 2.85, z));
+  }
   const pines = trees.filter((_, k) => k % 3), oaks = trees.filter((_, k) => !(k % 3));
   const sized = (y) => (d, x, z, k) => { d.position.set(x, y + (k % 3) * 0.3, z); d.rotation.y = k; d.scale.setScalar(0.85 + (k % 5) * 0.09); };
-  if (hasProps()) {
+  if (hasProps('pine')) {
     // every tree gets its own size, turn and shade of green
     const grown = (d, x, z, k) => { const s = 0.85 + (k % 5) * 0.09; d.position.set(x, 0, z); d.rotation.y = k; d.scale.set(s, s * (0.95 + (k % 3) * 0.07), s); };
     const leaf = new THREE.Color(), green = k => leaf.setRGB(0.88 + (k * 7 % 5) * 0.06, 0.9 + (k * 3 % 4) * 0.05, 0.85 + (k * 5 % 6) * 0.05);
@@ -162,22 +164,23 @@ export function buildMap(scene) {
   const g = new THREE.Group();
   scene.add(g);
   const box = (color, sx, sy, sz, x, y, z, extra) => part(g, 'box', color, sx, sy, sz, x, y, z, extra);
-  // fountain
-  part(g, 'cyl', 0x9a948a, 5.6, 0.8, 5.6, 0, 0.4, 0, { tex: 'stone' });
-  part(g, 'cyl', 0x4ab0e0, 4.6, 0.1, 4.6, 0, 0.82, 0, { tex: 'water' });
-  part(g, 'cyl', 0x9a948a, 0.8, 2.4, 0.8, 0, 1.4, 0);
-  part(g, 'ball', 0x7ac8e8, 1.2, 1.2, 1.2, 0, 2.8, 0);
+  if (hasProps('wall_top')) for (const [i, j] of walls) wallCell(g, cellMid(i), cellMid(j), (di, dj) => grid[(j + dj) * N + i + di] !== WALL);
+  fountain(g, 0, 0, 0);
   block(0, 0, 4, 4);
   for (const [x, z, roof] of [[-11, -11, 0xb04a32], [11, -11, 0x3f7090], [-11, 11, 0x74508f], [11, 11, 0xb04a32]]) {
     house(g, x, z, roof);
     block(x, z, 6, 6);
   }
   // mill
-  part(g, 'cyl', 0xbfae8a, 6, 7, 6, -11, 3.5, -40, { tex: 'stone' });
-  part(g, 'cone', 0x8a3a28, 7, 3, 7, -11, 8.5, -40, { tex: 'shingle' });
-  const blades = new THREE.Group();
+  if (hasProps('mill')) for (const piece of ['mill', 'mill_trim']) prop(g, piece, -11, 0, -40);
+  else {
+    part(g, 'cyl', 0xbfae8a, 6, 7, 6, -11, 3.5, -40, { tex: 'stone' });
+    part(g, 'cone', 0x8a3a28, 7, 3, 7, -11, 8.5, -40, { tex: 'shingle' });
+  }
+  const blades = tagBlock(new THREE.Group(), blockOf(-11, -36.6));   // a group: the game stops moving lone tagged meshes
   blades.position.set(-11, 6, -36.6);
-  for (let k = 0; k < 4; k++) {
+  if (hasProps('blades')) prop(blades, 'blades', 0, 0, 0);
+  else for (let k = 0; k < 4; k++) {
     const arm = new THREE.Group();
     arm.rotation.z = k * Math.PI / 2;
     part(arm, 'box', 0xe8dcc0, 1, 4.2, 0.12, 0.4, 2.4, 0);
@@ -186,7 +189,12 @@ export function buildMap(scene) {
   }
   g.add(blades);
   block(-11, -40, 6, 6);
-  for (const [x, z] of [[9, -30], [11, -30], [9, -32], [13, -46], [-9, -26], [14, -38]]) { part(g, 'cyl', 0xd8b848, 1.7, 1.4, 1.7, x, 0.7, z); block(x, z); }
+  const hay = (x, z, turn, wide, high) => {   // turn: 1.57 shows a wound end to the road, 0 the side
+    if (hasProps('hay')) for (const piece of ['hay', 'hay_trim']) { const m = prop(g, piece, x, 0, z); m.scale.set(wide / 1.7, high / 1.4, wide / 1.7); m.rotation.y = turn; }
+    else part(g, 'cyl', 0xd8b848, wide, high, wide, x, high / 2, z);
+    block(x, z);
+  };
+  for (const [x, z, turn] of [[9, -30, 1.4], [11, -30, 0.15], [9, -32, 0.25], [13, -46, 1.2], [-9, -26, 1.9], [14, -38, 0.3]]) hay(x, z, turn, 1.7, 1.4);
   // graveyard
   for (let x = 27; x <= 47; x += 5) for (const z of [-11, -7, 9, 13]) {
     box(0x9a9a94, 1.1, 1.3, 0.35, x, 0.65, z);
@@ -205,7 +213,7 @@ export function buildMap(scene) {
   }
   // giant grove mushrooms
   for (const [x, z, h, c2] of [[-11, 30, 4, 0xc0503c], [11, 42, 6, 0x8a5ac0], [-9, 50, 3, 0xe09030], [13, 26, 3, 0x3a90a8]]) {
-    if (hasProps()) { mushroom(g, x, z, h, c2); block(x, z); continue; }
+    if (hasProps('cap')) { mushroom(g, x, z, h, c2); block(x, z); continue; }
     part(g, 'cyl', 0xf0e4c8, 1.5, h, 1.5, x, h / 2, z);
     part(g, 'dome', c2, 6, 4, 6, x, h, z);
     block(x, z);
@@ -237,9 +245,9 @@ export function buildMap(scene) {
     block(x, z);
   }
   // extra scenery for the longer arms of the map
-  for (const [x, z] of [[-13, -66], [12, -62]]) { part(g, 'cyl', 0xd8b848, 2.4, 2, 2.4, x, 1, z); block(x, z); }
+  for (const [x, z, turn] of [[-13, -66, 1.1], [12, -62, 0.35]]) hay(x, z, turn, 2.4, 2);
   for (const [x, z, h, c2] of [[-12, 66, 5, 0x3a90a8], [12, 60, 4, 0xc0503c]]) {
-    if (hasProps()) { mushroom(g, x, z, h, c2); block(x, z); continue; }
+    if (hasProps('cap')) { mushroom(g, x, z, h, c2); block(x, z); continue; }
     part(g, 'cyl', 0xf0e4c8, 1.5, h, 1.5, x, h / 2, z);
     part(g, 'dome', c2, 6, 4, 6, x, h, z);
     block(x, z);
@@ -262,7 +270,6 @@ export function buildMap(scene) {
   const animate = (t, dt, focus) => { townAnimate(t, dt, focus); creekAnimate(t, dt, focus); wheatAnimate(t, dt, focus); };
   g.remove(blades);
   scene.add(blades);
-  bake(g);
   const blocks = [];
 
   gates[0].mesh.visible = false;
@@ -353,17 +360,21 @@ export function buildMap(scene) {
     const s = { x, z, boards: 4, timer: 0, meshes: [] };
     const hole = new THREE.Group();
     hole.position.set(x, 0, z);
-    part(hole, 'cyl', 0x2a1c10, 2.2, 0.06, 2.2, 0, 0.04, 0);
-    for (let k = 0; k < 6; k++) part(hole, 'ball', 0x6a4a2a, 0.7, 0.4, 0.7, Math.cos(k) * 1.15, 0.1, Math.sin(k) * 1.15);
+    if (hasProps('burrow_trim')) prop(hole, 'burrow_trim', 0, 0, 0).rotation.y = x + z;
+    else {
+      part(hole, 'cyl', 0x2a1c10, 2.2, 0.06, 2.2, 0, 0.04, 0);
+      for (let k = 0; k < 6; k++) part(hole, 'ball', 0x6a4a2a, 0.7, 0.4, 0.7, Math.cos(k) * 1.15, 0.1, Math.sin(k) * 1.15);
+    }
     for (let k = 0; k < 4; k++) {
-      const b = part(hole, 'box', 0xb08048, 2.2, 0.12, 0.34, 0, 0.3 + k * 0.05, -0.65 + k * 0.43);
+      const at = [0, 0.3 + k * 0.05, -0.65 + k * 0.43];
+      const b = hasProps('board') ? prop(hole, 'board', ...at) : part(hole, 'box', 0xb08048, 2.2, 0.12, 0.34, ...at);
       b.rotation.y = (k % 2 ? 1 : -1) * 0.12;
       s.meshes.push(b);
     }
     scene.add(hole);
     return s;
   });
-  map.setBoards = batchEntrances(scene, map.spawns);
+  map.setBoards = batchEntrances(scene, map.spawns, g);   // bakes the scenery in g as well
   scene.traverse(o => { if (o.userData.block) blocks.push(o); });
 
   // shops: wall guns, mystery chest, perk shrines

@@ -28,11 +28,11 @@ paint.customProgramCacheKey = () => 'sculpted';
 // `shade` colours the parts marked for it: the grumpy twins here, roofs and mushroom caps in props.js
 export function finish(source, shade) {
   const { position, normal, color, _glow, _tint } = source.attributes, n = position.count;
-  const rgb = new Float32Array(n * 3), glow = new Float32Array(n * 3), c = new THREE.Color(), g = new THREE.Color();
+  const rgb = new Float32Array(n * 3), glow = new Float32Array(n * 3), c = new THREE.Color(), g = new THREE.Color(0);
   for (let i = 0; i < n; i++) {
     c.setRGB(color.getX(i), color.getY(i), color.getZ(i));
-    g.setRGB(_glow.getX(i), _glow.getY(i), _glow.getZ(i));
-    if (shade && _tint.getX(i) > 0.5) { c.multiply(shade); g.multiply(shade); }
+    if (_glow) g.setRGB(_glow.getX(i), _glow.getY(i), _glow.getZ(i));
+    if (shade && _tint?.getX(i) > 0.5) { c.multiply(shade); g.multiply(shade); }
     c.toArray(rgb, i * 3);
     g.toArray(glow, i * 3);
   }

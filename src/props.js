@@ -1,11 +1,13 @@
-// Town landmarks sculpted in Blender (assets/props/town.glb, made by tools/blender/town.py): houses, trees, gates, shops
-// and giant mushrooms. If the file is missing, hasProps() is false and every builder draws its simple version instead.
+// Scenery sculpted in Blender (assets/props/*.glb, made by the scripts of the same name in tools/blender).
+// town: houses, trees, gates, shops, giant mushrooms. square: fountain, mill, walls, torches, banners, hay, burrows.
+// If a file is missing, hasProps() is false for its pieces and their builders draw the simple version instead.
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { finish, addGlow } from './sculpted.js';
 import { blockOf, tagBlock } from './optimize.js';
 
+const FILES = ['town', 'square'];
 const sources = new Map();   // piece -> the shape as it came from Blender
 const shapes = new Map();    // piece + colour -> the shape as the game draws it, shared by every copy
 
@@ -15,12 +17,15 @@ propPaint.onBeforeCompile = addGlow;
 propPaint.customProgramCacheKey = () => 'prop';
 
 export async function loadProps() {
-  try {
-    const { scene } = await new GLTFLoader().loadAsync('assets/props/town.glb');
-    scene.traverse(o => { if (o.isMesh) sources.set(o.name.split('__').pop(), o.geometry); });
-  } catch (error) { console.warn('No sculpted town, using the simple one', error); }
+  const loader = new GLTFLoader();
+  await Promise.all(FILES.map(async file => {
+    try {
+      const { scene } = await loader.loadAsync(`assets/props/${file}.glb`);
+      scene.traverse(o => { if (o.isMesh) sources.set(o.name.split('__').pop(), o.geometry); });
+    } catch (error) { console.warn(`No sculpted ${file}, using the simple one`, error); }
+  }));
 }
-export const hasProps = () => sources.size > 0;
+export const hasProps = piece => sources.has(piece);
 
 // the shape of a piece; `color` fills the parts meant to vary (roof, cap, cloth, orb)
 export function propShape(name, color) {

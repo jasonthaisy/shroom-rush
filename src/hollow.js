@@ -131,7 +131,7 @@ function buildMarket(g, block) {
   const glow = (color) => ({ emissive: color });
   const wood = { tex: 'planks' };
   // pavilion
-  if (hasProps()) mushroom(g, 124, -118, 5, 0xb8344a, 1.55, false);
+  if (hasProps('cap')) mushroom(g, 124, -118, 5, 0xb8344a, 1.55, false);
   else {
     part(g, 'cyl', 0xf0e4c8, 2.4, 5, 2.4, 124, 2.5, -118);
     part(g, 'dome', 0xb8344a, 9, 7, 9, 124, 4.8, -118);
@@ -191,7 +191,7 @@ export function makeCover(scene) {
   const cover = new THREE.Group();
   scene.add(cover);
   for (const x of [-3, -1, 1, 3]) {
-    if (hasProps()) {
+    if (hasProps('pine')) {
       const tree = prop(cover, 'pine', x, 0, -77 - Math.abs(x % 2) * 0.4);
       tree.rotation.y = x;
       tree.scale.setScalar(1.12);

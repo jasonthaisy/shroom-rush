@@ -38,8 +38,8 @@ export function pour(data, m, matrix) {
   geo.applyMatrix4(matrix);
   if (m.material.flatShading) geo.computeVertexNormals();   // unshared corners, so this gives flat faces
   for (const k of ['position', 'normal', 'uv']) { const a = geo.attributes[k].array; for (let i = 0; i < a.length; i++) data[k].push(a[i]); }
-  const { color: c, emissive: e, map } = m.material;
-  for (let i = 0; i < geo.attributes.position.count; i++) { data.color.push(c.r, c.g, c.b); data.glow.push(e.r, e.g, e.b, map ? 1 : 0); }
+  const { color: c, emissive: e, map } = m.material, paint = geo.attributes.color;
+  for (let i = 0; i < geo.attributes.position.count; i++) { if (paint) data.color.push(c.r * paint.getX(i), c.g * paint.getY(i), c.b * paint.getZ(i)); else data.color.push(c.r, c.g, c.b); data.glow.push(e.r, e.g, e.b, map ? 1 : 0); }
   geo.dispose();
 }
 export function toGeometry(data) {
