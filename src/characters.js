@@ -93,8 +93,8 @@ export function makeHero(id, copy) {
   const root = new THREE.Group();
   const body = new THREE.Group();   // for leaning, hopping and squash
   root.add(body);
-  // bulkier looks are drawn a bit smaller so the classes match; guns stay the same size
-  const size = heroInfo(id).size || 1;
+  // Quickfinger's simple look has a big separate hat, so it is drawn a bit smaller; the sculpted heroes match as they are
+  const size = model.painted ? 1 : heroInfo(id).size || 1;
   model.scene.scale.setScalar(SCALE * size);
   body.add(model.scene);
   model.hand.clear();

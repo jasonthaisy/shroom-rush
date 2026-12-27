@@ -210,9 +210,9 @@ def rogue():
         h.blob((s * 0.44, 1.2, -0.18), (0.13, 0.17, 0.17), 6, 3, soft(BOOT, -0.09, 0.09), 0.2, e=0.9)
     # hat: curled brim, pinched crown, tipped back so the face shows
     n = len(h.v)
-    brim = lambda p: (p.x, p.y + 0.42 * p.x * p.x - 0.1 * p.z * p.z, p.z * 0.95)
+    brim = lambda p: (p.x, p.y + 0.55 * p.x * p.x - 0.1 * p.z * p.z, p.z * 0.95)
     under, over = soft(LEATHER, 0.1, -0.2, 0.1, 0), soft(LEATHER, -0.06, 0.28, 0.35, 0.45)
-    h.lathe([(0.3, -0.02), (0.7, -0.005), (0.725, 0.02), (0.69, 0.04), (0.34, 0.03)], 18, lambda p, t, a: mix(LEATHER, SHADE, 0.55) if t < 0.3 else mix(LEATHER, SUN, 0.5) if t < 0.8 else mix(LEATHER, SHADE, 0.3), 0.13, bend=brim, away=(0, 0.01, 0))
+    h.lathe([(0.3, -0.02), (0.57, -0.005), (0.595, 0.02), (0.56, 0.04), (0.34, 0.03)], 18, lambda p, t, a: mix(LEATHER, SHADE, 0.55) if t < 0.3 else mix(LEATHER, SUN, 0.5) if t < 0.8 else mix(LEATHER, SHADE, 0.3), 0.13, bend=brim, away=(0, 0.01, 0))
     pinch = lambda p: (p.x * (1 - 0.32 * smooth(0.1, 0.32, p.y) * smooth(-0.1, 0.3, p.z)), p.y - 0.09 * smooth(0.16, 0.0, abs(p.x)) * smooth(0.28, 0.4, p.y) + 0.02 * p.z, p.z)
     h.lathe([(0.37, 0.0), (0.35, 0.22), (0.29, 0.38), (0.14, 0.42), (0, 0.41)], 12, lambda p, t, a: soft(LEATHER, -0.02, 0.44, 0.45, 0.45)(p), 0.13, bend=pinch, away=(0, 0.15, 0))
     h.band((0.385, 0.365), 0.015, 0.115, 12, lambda *_: rgb(0x6a3020), (0, 0, 0), 1, 0.012)
