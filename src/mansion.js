@@ -811,12 +811,13 @@ export function buildMansion(scene) {
   const setBoards = batchEntrances(scene, spawns);
 
   // ---------- shops ----------
+  // maze: out of sight from every higher floor, so not drawn from there
   const stations = [
     { type: 'gun', gun: 'ironbark', cost: 1500, x: -14, z: -8, h: UPPER },
     { type: 'perk', perk: 'hearty', name: 'Hearty Stew (more health)', cost: 2500, x: -44, z: -8, h: UPPER },
-    { type: 'gun', gun: 'thunder', cost: 1200, ...pos(room(2, 5)), h: CELLAR },
-    { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, ...pos(room(5, 3)), h: CELLAR },
-    { type: 'chest', cost: 950, ...pos(room(3, 6)), h: CELLAR },
+    { type: 'gun', gun: 'thunder', cost: 1200, ...pos(room(2, 5)), h: CELLAR, maze: true },
+    { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, ...pos(room(5, 3)), h: CELLAR, maze: true },
+    { type: 'chest', cost: 950, ...pos(room(3, 6)), h: CELLAR, maze: true },
     { type: 'gun', gun: 'bramble', cost: 1000, x: 34, z: -43, h: UPPER },
     { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, x: 10, z: -23, h: UPPER },
     { type: 'chest', cost: 950, x: 31, z: -33, h: UPPER },

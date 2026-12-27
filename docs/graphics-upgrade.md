@@ -199,7 +199,7 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 | 4 | Ground, sky, small scatter | `textures.js` (the pixel-noise look, used by both maps), ground tiles, water, clouds, mountains, flowers, pebbles, shards | done |
 | 5 | Town monsters A | bramble, piglet, snowdrop, stump (+ grumpy). Extends `makeSculpted` with ears, arms, tail | done |
 | 6 | Town monsters B | jelly, jellykid, slime ×3, kingslime, puffbee, peekamole (+ grumpy); their throwables: puddles, snowball, thorn, snow wall | done |
-| 7 | Guns | all 14 in `makeGun()`: acorn, bramble, ironbark, thunder, longreach, bubble, honey, spark, drill, comet, popper (spinning `userData.key`), pinwheel, tripop, seltzer | not started |
+| 7 | Guns | all 14 in `makeGun()`: acorn, bramble, ironbark, thunder, longreach, bubble, honey, spark, drill, comet, popper (spinning `userData.key`), pinwheel, tripop, seltzer | done |
 | 8 | Heroes | 5 classes, shield, arrow (see Hero contract). Upgrade approved by Jason 2026-12-26. Finish and check one hero first, then use it as the pattern for the other four | not started |
 | 9 | Mansion rooms A | walls, floors, stairs, gates, entrances, foyer, courtyard, library | not started |
 | 10 | Mansion rooms B | basement maze, Pendulum Shaft, Big Top, Bunker | not started |
@@ -291,6 +291,13 @@ Batch 15, shadows: idea, not tried: in `onBeforeShadow` / `onAfterShadow` narrow
 Traps: opaque parts behind a see-through body show through it; do not rewrite a shared bench page while another side is running it.
 Not triggered in play yet: the two mansion hazards above. Batch 11 must check them.
 
+**Batch 7, done.** `tools/blender/guns.py` -> `assets/props/guns.glb` (232 KB, over its 200 KB target, accepted). All 14 guns, in every hero's hand, on the shop counters of both maps and on the class cards. One mesh each (popper two, for its key) instead of 3-14; 314-599 triangles each instead of 42-620.
+Town average now 108 + 39 draw calls, 108.2k colour and 154.3k colour + shadow triangles; no view over 4%. Mansion 296 + 128, 52.6k / 88.1k (+1.3% / +1.6%).
+Shops beyond the fog are no longer drawn, counter guns throw a shadow only within 20 units, and the three maze shops (`maze: true` in `mansion.js`) are not drawn from higher floors (`render()` in `main.js`).
+**Open, for batches 9 and 10:** 15 single mansion views are over 4% in triangles in all of three runs, up to +5.8% at [41, 8, heading 1], because shops and guns are drawn through walls. Hide what no one can see, room by room.
+For later: grip at the origin, barrel along +z. `tools/bench/pages/guns.js` shows every gun in the hand and on a counter. Helpers in `guns.py`: `spin`, `loft`, `band`, `bore`, `star`, `leaf`, `grip`, `knobbly`. The muzzle flash starts 0.6 in front of the hand for every gun, halfway along the long barrels, as it always did (batch 14).
+Traps: a `bend` that scales the whole point also moves it along the axis; `lathe` can turn a hollow cone inside out, use a flat `bore` plate; rings round a barrel need as many sides as the barrel.
+
 Mansion batches 9 and 10 have to earn their own room by replacing costly old shapes.
 
 ## For Jason's play test
@@ -304,6 +311,7 @@ Mansion batches 9 and 10 have to earn their own room by replacing costly old sha
 - Batch 4: Pumpkin Patch and Wheatfield have ploughed rows; creek banks are grass (they used the dirt pattern). Paths have ragged grassy edges. Faint stars fade in over the Hollow, and its trees and grass are moonlit. The trees hiding the Hollow gate keep their daytime green.
 - Batch 5: Bramblecap has five or six extra small thorns, and laughs like King Truffle, as does Snowdrop (both had a tiny "o" mouth). Snuffle's cheeks sit beside its snout and its hooves are darker. Snowdrop has a striped woolly hat, ice buttons, mitten thumbs and a cream stripe in the scarf. Stump has tree rings, a knot on its back, rounded roots and leafy hands.
 - Batch 6: slimes are a flowing bell with a wavy hem (they were a dome on a flat ring); they and King Slime laugh and have painted bubbles, and King Slime's crown has a red lining. Jellybun has two small paws and is a little less see-through. Puffbee has little feet and two-lobed wings. Peekamole has claws, a stubby tail and a small smile, and its daisy pokes out of the moving mound, so it is easier to spot. Bomb marks have a yellow rim and wedges, puddles a shiny rim at their true edge, thorns are spiky burrs.
+- Batch 7: the Bubble Blaster's tank and the seltzer bottle are painted, opaque glass (they were see-through). The Honey Cannon's ball is a dripping beehive, the Acorn Pistol is a real acorn, the Pinwheel Barrage has paper sails (it does not spin, as before), the popper's key is a brass butterfly. The seltzer still floats a little above its counter, as in the original.
 
 ## Original cost of every monster
 

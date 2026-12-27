@@ -2,6 +2,7 @@ import * as THREE from '../vendor/three.module.js';
 import { tex } from './textures.js';
 import { compact } from './optimize.js';
 import { makeSculpted } from './sculpted.js';
+import { hasProps, prop } from './props.js';
 import { FUNHOUSE_MODELS, buildFunhouse, finishMirage } from './funhouse-models.js';
 
 const geo = {}, mats = {};
@@ -49,8 +50,14 @@ const eyes = (p, y, z, gap, size = 0.1) => {
   }
 };
 
+// The grip is at the origin and the barrel points along +z. Sculpted in tools/blender/guns.py, or built from simple shapes if that file is missing.
 export function makeGun(id) {
   const g = new THREE.Group();
+  if (hasProps('gun_' + id)) {
+    prop(g, 'gun_' + id, 0, 0, 0);
+    if (hasProps(`gun_${id}_key_trim`)) g.userData.key = prop(g, `gun_${id}_key_trim`, 0, 0.05, -0.1);   // the popper's wind-up key
+    return g;
+  }
   const wood = 0x7a4a24, iron = 0x4c5258, dark = 0x2c2e33;
   const box = (c, sx, sy, sz, y, z, x = 0) => part(g, 'box', c, sx, sy, sz, x, y, z);
   const tube = (c, d, len, y, z, x = 0) => { part(g, 'cyl', c, d, len, d, x, y, z).rotation.x = Math.PI / 2; };

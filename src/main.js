@@ -100,6 +100,7 @@ function buildStations(map) {
       gun.rotation.y = Math.PI / 2;
       gun.position.set(-0.3, 1.45, 0);
       g.add(gun);
+      if (hasProps('gun_' + s.gun)) s.shade = gun.children[0];
       s.title = `${GUNS[s.gun].name} · ${s.cost}`;
     } else if (s.type === 'chest') {
       if (hasProps('chest')) prop(g, 'chest', 0, 0, 0);
@@ -624,7 +625,14 @@ function render(dt = 0) {
   sky.position.copy(camera.position);
   // the sleepy pose and farewells keep playing after the last wave
   if (game.state === 'over') { game.player.sleep(dt); fx.update(dt); }
-  game.map.cull(game.state === 'menu' ? camera.position : focus, scene.fog.far);
+  const eye = game.state === 'menu' ? camera.position : focus;
+  game.map.cull(eye, scene.fog.far);
+  const ground = game.state === 'menu' ? -Infinity : game.map.heightAt(focus.x, focus.z);   // the menu looks in from above, without ceilings
+  for (const s of game.map.stations) {
+    const away = Math.hypot(s.x - eye.x, s.z - eye.z);
+    s.mesh.visible = away < scene.fog.far + 3 && !(s.maze && ground > s.h + 3);   // not when lost in the fog, or down in the maze
+    if (s.shade) s.shade.castShadow = away < 20;   // the shadow of a gun on its counter is too small to see from further off
+  }
   dusk += ((look.dusk && focus.z < -80 ? 1 : 0) - dusk) * Math.min(1, dt * 2 || 1);
   scene.fog.color.copy(dayFog).lerp(nightFog, dusk);
   if (scene.background) scene.background.copy(scene.fog.color);
