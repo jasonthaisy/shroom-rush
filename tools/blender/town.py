@@ -307,25 +307,38 @@ def counter():
     return g
 
 
+CHEST_W, CHEST_D, CHEST_H = 2.1, 1.3, 0.86
+LID_SEG = 8
+lid_arc = lambda k, r=1.0: (math.cos(k / LID_SEG * math.pi) * CHEST_D / 2 * r * 1.03, CHEST_H + 0.08 + math.sin(k / LID_SEG * math.pi) * 0.72 * r)
+
+
+def lid_slice(g, x0, x1, r, dark, light, glow=0.05, band=False):
+    """A slice of the chest's round lid, from x0 to x1, closed at both ends. band: only a hoop around the lid, nothing inside it."""
+    H, seg, arc = CHEST_H, LID_SEG, lid_arc
+    rows = []
+    for x in (x0, x1):
+        row = []
+        for k in range(seg + 1):
+            z, y = arc(k, r)
+            row.append(g._vert((x, y, z), mix(dark, light, smooth(H, H + 0.75, y)), glow, 1))
+        rows.append(row)
+    g._faces([[rows[0][k], rows[0][k + 1], rows[1][k + 1], rows[1][k]] for k in range(seg)], (0, H, 0))
+    if band:
+        for x, s in ((x0, -1), (x1, 1)):
+            for k in range(seg):
+                g.poly([(x, arc(j, q)[1], arc(j, q)[0]) for j, q in ((k, r), (k + 1, r), (k + 1, 0.99), (k, 0.99))], (s, 0, 0), lambda p: mix(dark, light, smooth(H, H + 0.75, p.y) * 0.7), glow)
+        return
+    for x, s in ((x0, -1), (x1, 1)):
+        g.poly([(x, arc(k, r)[1], arc(k, r)[0]) for k in range(seg + 1)], (s, 0, 0), lambda p: mix(dark, light, smooth(H, H + 0.75, p.y) * 0.7), glow)
+
+
 def chest():
     """Mystery Chest: a fat round lid, golden bands and light spilling from inside."""
     g = Part(0)
     W, D, H = 2.1, 1.3, 0.86
     g.box((0, H / 2, 0), (W, H, D), shade(rgb(0x5a2c20), rgb(0xa85a34), rgb(0xc87a48), H), bevel=0.06, skip=('-y', '+y'))
     g.box((0, H + 0.03, 0), (W - 0.08, 0.1, D - 0.08), rgb(0xfff0a0), glow=0.9, tint=0, skip=('-y', '+y'))
-    seg = 8
-    arc = lambda k, r=1.0: (math.cos(k / seg * math.pi) * D / 2 * r * 1.03, H + 0.08 + math.sin(k / seg * math.pi) * 0.72 * r)
-    def lid(x0, x1, r, dark, light, glow=0.05):
-        rows = []
-        for x in (x0, x1):
-            row = []
-            for k in range(seg + 1):
-                z, y = arc(k, r)
-                row.append(g._vert((x, y, z), mix(dark, light, smooth(H, H + 0.75, y)), glow, 1))
-            rows.append(row)
-        g._faces([[rows[0][k], rows[0][k + 1], rows[1][k + 1], rows[1][k]] for k in range(seg)], (0, H, 0))
-        for x, s in ((x0, -1), (x1, 1)):
-            g.poly([(x, arc(k, r)[1], arc(k, r)[0]) for k in range(seg + 1)], (s, 0, 0), lambda p: mix(dark, light, smooth(H, H + 0.75, p.y) * 0.7), glow)
+    lid = lambda *a: lid_slice(g, *a)
     lid(-W / 2, W / 2, 1.0, rgb(0x8a4428), rgb(0xe09050))
     for x in (-0.78, 0.78):
         lid(x - 0.12, x + 0.12, 1.06, GOLD_DARK, GOLD_LIGHT, 0.1)
@@ -334,6 +347,57 @@ def chest():
         g.box((0, H - 0.02, f * 0.67), (0.46, 0.5, 0.1), gold(0.5), bevel=0.03, glow=0.1, skip=('+z' if f < 0 else '-z',))
         g.poly([(math.cos(k / 8 * TAU) * 0.09, H + 0.03 + math.sin(k / 8 * TAU) * 0.09, f * 0.726) for k in range(8)], (0, 0, f), rgb(0x3a1c18))
         g.poly([(-0.035, H, f * 0.726), (0.035, H, f * 0.726), (0.055, H - 0.17, f * 0.726), (-0.055, H - 0.17, f * 0.726)], (0, 0, f), rgb(0x3a1c18))
+    return g
+
+
+def chest_open():
+    """The Mystery Chest's body while it is open: a golden rim around a pool of light. Used with chest_lid (src/chest.js)."""
+    g = Part(0)
+    W, D, H = CHEST_W, CHEST_D, CHEST_H
+    g.box((0, H / 2, 0), (W, H, D), shade(rgb(0x5a2c20), rgb(0xa85a34), rgb(0xc87a48), H), bevel=0.06, skip=('-y', '+y'))
+    x, z, low = W / 2 - 0.14, D / 2 - 0.14, H - 0.2
+    for s in (-1, 1):   # the rim, and the walls inside, lit from below
+        g.box((0, H, s * (D / 2 - 0.06)), (W + 0.04, 0.12, 0.17), gold(0.12), glow=0.12)
+        g.box((s * (W / 2 - 0.06), H, 0), (0.17, 0.12, D - 0.28), gold(0.12), glow=0.12, skip=('-z', '+z'))
+        inside = lambda p: mix(rgb(0xffc860), rgb(0xa8582c), smooth(low, H, p.y))
+        g.poly([(-x, low, s * z), (x, low, s * z), (x, H, s * z), (-x, H, s * z)], (0, 0, -s), inside, glow=0.35)
+        g.poly([(s * x, low, -z), (s * x, low, z), (s * x, H, z), (s * x, H, -z)], (-s, 0, 0), inside, glow=0.35)
+    # light welling up: brightest in the middle
+    rows = [[g._vert((a * x, low + 0.1 * (1 - max(abs(a), abs(b))), b * z), mix(rgb(0xffb838), rgb(0xfffad0), 1 - max(abs(a), abs(b)) * 0.9), 0.95, 0) for a in (-1, -0.5, 0, 0.5, 1)] for b in (-1, 0, 1)]
+    g._faces([[rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]] for j in range(2) for i in range(4)], (0, -5, 0))
+    for s in (-0.78, 0.78):   # the bands, front and back
+        for f in (-1, 1):
+            g.box((s, H / 2, f * 0.647), (0.24, H + 0.02, 0.096), gold(H), glow=0.05, skip=('-y', '+y', '+z' if f < 0 else '-z'))
+    g.box((0, H - 0.14, 0.67), (0.46, 0.38, 0.1), gold(0.38), bevel=0.03, glow=0.1, skip=('-z',))
+    g.poly([(math.cos(k / 8 * TAU) * 0.08, H - 0.08 + math.sin(k / 8 * TAU) * 0.08, 0.726) for k in range(8)], (0, 0, 1), rgb(0x3a1c18))
+    g.poly([(-0.03, H - 0.1, 0.726), (0.03, H - 0.1, 0.726), (0.05, H - 0.25, 0.726), (-0.05, H - 0.25, 0.726)], (0, 0, 1), rgb(0x3a1c18))
+    return g
+
+
+CHEST_HINGE = (0, 0.89, -0.65)   # the same as HINGE in src/chest.js
+
+
+def chest_lid():
+    """The lid that goes with chest_open, hollow and lined with plum velvet. It turns around CHEST_HINGE."""
+    g = Part(0)
+    W, H, seg, r = CHEST_W, CHEST_H, LID_SEG, 0.84
+    lid_slice(g, -W / 2, W / 2, 1.0, rgb(0x8a4428), rgb(0xe09050))
+    for x in (-0.78, 0.78):
+        lid_slice(g, x - 0.12, x + 0.12, 1.06, GOLD_DARK, GOLD_LIGHT, 0.1, band=True)
+    # the hollow is drawn a little below the closed ends, so nothing shows through it
+    base, x = H + 0.075, W / 2 - 0.12
+    at = lambda k: (lid_arc(k, r)[1] - 0.012, lid_arc(k, r)[0])
+    velvet = lambda p: mix(rgb(0xd8607c), rgb(0x7c2a50), smooth(H + 0.05, H + 0.6, p.y))
+    for k in range(seg):
+        (y0, z0), (y1, z1) = at(k), at(k + 1)
+        g.poly([(-x, y0, z0), (x, y0, z0), (x, y1, z1), (-x, y1, z1)], (0, H - (y0 + y1) / 2, -(z0 + z1) / 2), velvet, glow=0.12)
+    for s in (-1, 1):
+        g.poly([(s * x, *at(k)) for k in range(seg + 1)], (-s, 0, 0), velvet, glow=0.12)
+        z = lid_arc(0)[0]
+        # the golden edge around the hollow
+        g.box((0, base - 0.02, s * (z + at(0)[1]) / 2), (W + 0.02, 0.05, z - at(0)[1] + 0.03), gold(0.05), glow=0.1)
+        g.box((s * (W / 2 - 0.055), base - 0.02, 0), (0.14, 0.05, at(0)[1] * 2), gold(0.05), glow=0.1, skip=('-z', '+z'))
+    g.box((0, H + 0.13, 0.7), (0.3, 0.26, 0.08), gold(0.26), bevel=0.03, glow=0.1, skip=('-z',))   # the clasp
     return g
 
 
@@ -364,9 +428,10 @@ def run():
     walls, trim = house()
     (g8, t8), (g12, t12) = gate(8), gate(12)
     pieces = {'house': walls, 'house_trim': trim, 'gills': gills, 'stem': stem(), 'cap': caps, 'spots': spots, 'pine': pine(), 'oak': oak(), 'bush': bush(), 'tuft': tuft(),
-              'gate8': g8, 'gate8_trim': t8, 'gate12': g12, 'gate12_trim': t12, 'counter': counter(), 'chest': chest(), 'shrine': shrine()}
+              'gate8': g8, 'gate8_trim': t8, 'gate12': g12, 'gate12_trim': t12, 'counter': counter(), 'chest': chest(), 'shrine': shrine(), 'chest_open': chest_open()}
     parts = {'root': (None, None, (0, 0, 0))}
     parts.update({n: (p, 'root', (0, 0, 0)) for n, p in pieces.items()})
+    parts['chest_lid'] = (chest_lid(), 'root', CHEST_HINGE)
     made = build('town', parts, (0, 8, 0))
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'props')
     os.makedirs(out, exist_ok=True)
@@ -374,7 +439,7 @@ def run():
     export(made, path)
     # laid out side by side for a look in Blender; in the file every piece is at its own origin
     x = 0
-    for n, w in (('house', 0), ('house_trim', 8), ('stem', 0), ('cap', 0), ('gills', 0), ('spots', 7), ('pine', 4), ('oak', 4), ('bush', 3), ('tuft', 2), ('counter', 3), ('chest', 3), ('shrine', 6), ('gate8', 0), ('gate8_trim', 11), ('gate12', 0), ('gate12_trim', 0)):
+    for n, w in (('house', 0), ('house_trim', 8), ('stem', 0), ('cap', 0), ('gills', 0), ('spots', 7), ('pine', 4), ('oak', 4), ('bush', 3), ('tuft', 2), ('counter', 3), ('chest', 3), ('shrine', 6), ('gate8', 0), ('gate8_trim', 11), ('gate12', 14), ('gate12_trim', 0), ('chest_open', 0), ('chest_lid', 0)):
         made[n].location.x = x
         if n in ('cap', 'spots', 'gills'):
             made[n].location.z = 4

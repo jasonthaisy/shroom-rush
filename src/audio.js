@@ -92,6 +92,9 @@ export const sfx = {
   poof: () => { tone(300, 0.18, 'sine', 0.4, 600); tone(988, 0.15, 'triangle', 0.18, 0, 0.08); tone(1319, 0.2, 'triangle', 0.15, 0, 0.15); },
   coin: () => { tone(988, 0.07, 'square', 0.15); tone(1319, 0.16, 'square', 0.15, 0, 0.06); },
   buy: () => [523, 659, 784].forEach((f, i) => tone(f, 0.15, 'triangle', 0.3, 0, i * 0.08)),
+  chestOpen: () => { tone(180, 0.3, 'triangle', 0.3, 160); [659, 784, 988].forEach((f, i) => tone(f, 0.18, 'sine', 0.16, 0, 0.12 + i * 0.07)); },
+  flip: p => tone(1100 - p * 350, 0.04, 'triangle', 0.16, -200),   // a gun flipping past, lower as the roll slows
+  chestReady: () => [784, 988, 1319, 1568].forEach((f, i) => tone(f, 0.3, 'triangle', 0.24, 0, i * 0.07)),
   no: () => tone(150, 0.18, 'sawtooth', 0.2),
   reload: () => { tone(220, 0.05, 'square', 0.2); tone(330, 0.05, 'square', 0.2, 0, 0.12); },
   bong: () => { tone(110, 0.9, 'sine', 0.6, -30); tone(165, 0.7, 'triangle', 0.25, -40); tone(55, 1.0, 'sine', 0.4); },

@@ -20,6 +20,10 @@ Use the **Sound** button on the main menu or pause screen to set overall, music 
 
 Clear wave 10 to reveal a new land north of the Old Mill.
 
+## Mystery Chest
+Pay 950 and the chest flips through its guns for 4 seconds, then stops on one. Press E again to take it within 10 seconds, before it sinks back. There are no refunds.
+In co-op with **Enable griefing** on, anyone can steal it. With griefing off, only the buyer can take it.
+
 ## Maps
 Pick a map on the main menu. The map picker (and the Funhouse Mansion) only shows when running on localhost for now; the live site plays Shroom Town.
 - **Shroom Town**: the original open village.

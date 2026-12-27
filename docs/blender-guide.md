@@ -342,6 +342,7 @@ tools/bench/run.sh "$W" new sight 'views=6000&seed=5' && python3 tools/bench/sig
 | Moving things of the mansion | `moves` | the same numbers as `old`, except `gear` (random start angle) |
 | Gun / hero / item, effect | `guns` / `heroes` / `items` | no errors; pictures |
 | Anything a co-op guest sees | `guest` with `local` | the guest sees what the host sees |
+| The Mystery Chest | `chest` with `local` | solo, stealing, two buyers at once and a late joiner; pictures of every phase |
 | Everything, always | `play` | `grid` and `gridOpen` equal on `new` and `miss`, always; equal to `old` too, unless you added or removed a prop with collision: then the number of blocked cells differs by exactly yours. Memory level |
 
 ```bash

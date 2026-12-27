@@ -138,6 +138,10 @@ export function createCoop(game, hooks) {
         if (d.t === 'itemfx') { hooks.itemFx(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
         if (d.t === 'wake') c.wake(d.who);
         if (d.t === 'prank') { if (d.who === 'host') hooks.prank(d.fx, d.from, d.dir); else link.send(d.who, d); }
+        if (d.t === 'chest' && !m.down) {
+          if (d.take) game.chests.take(d.i, id, m.hero);
+          else if (!game.chests.open(d.i, { id, hero: m.hero, owned: d.owned, side: d.side })) link.send(id, { t: 'chestno', i: d.i });
+        }
         if (d.t === 'gate') { const g = game.map.gates[d.i]; if (g && !g.open && !g.sealed) { game.map.openGate(g); link.all({ t: 'gate', i: d.i }); } }
         if (d.t === 'repair') { const s = game.map.spawns[d.i]; if (s && s.boards < 4) game.map.setBoards(s, s.boards + 1); }
       },
@@ -161,6 +165,7 @@ export function createCoop(game, hooks) {
       wave: w.wave, active: w.active, rest: round(w.rest), left: w.left(),
       players: [['host', me()], ...[...c.mates].map(([id, m]) => [id, { hero: m.hero, x: m.want.x, y: m.want.y, z: m.want.z, yaw: m.yaw, pitch: m.pitch, down: m.down, brave: m.brave ? 1 : 0, gun: m.gun, lure: null, item: m.item || null, fx: m.fx }])],
       boards: game.map.spawns.map(s => s.boards),
+      chests: game.chests.snap(),
       // [x, y, z, look, id, shootable, heading]: heading (unit vector) only for shots that point somewhere (planes, pecks)
       shots: game.monsters.shots.map(s => [round(s.mesh.position.x), round(s.mesh.position.y), round(s.mesh.position.z), s.look, s.id, s.shootable ? 1 : 0, s.look === 'plane' || s.look === 'planeHoming' || s.look === 'peck' || s.look === 'shard' || s.look === 'cork' ? heading(s.v) : 0]),
       rings: game.monsters.rings.filter(r => r.parent).map(r => [round(r.position.x), round(r.position.z), r.userData.radius, round(r.position.y)]),
@@ -208,6 +213,7 @@ export function createCoop(game, hooks) {
       for (const [id, s] of d.players) if (id !== link.id) { here.add(id); apply(mate(id, s.hero), s); }
       for (const [id, m] of c.mates) if (!here.has(id)) { undress(m); c.mates.delete(id); }
       d.boards.forEach((n, i) => { if (game.map.spawns[i].boards !== n) game.map.setBoards(game.map.spawns[i], n); });
+      game.chests.apply(d.chests);
       drawHazards(d);
     }
     if (d.t === 'shot') drawShot(d);
@@ -226,6 +232,8 @@ export function createCoop(game, hooks) {
     if (d.t === 'over') hooks.over(d.wave);
     if (d.t === 'power') hooks.power(d.type);
     if (d.t === 'item') hooks.gotItem(d.kind);
+    if (d.t === 'taken') game.chests.taken(d);
+    if (d.t === 'chestno') game.chests.refund(d.i);
     if (d.t === 'itemfx') hooks.itemFx(d);
     if (d.t === 'menu') { c.lobby = true; hooks.toMenu(); }
   }
@@ -317,6 +325,9 @@ export function createCoop(game, hooks) {
     const d = { t: 'prank', who, fx, from: game.player.info.id, dir: [round(dir.x), round(dir.z)] };
     if (c.host()) link.send(who, d); else link.send(d);
   };
+  // the Mystery Chest: a guest asks to open it or to take the gun, and the host decides (see chest.js)
+  c.myId = () => (c.guest() ? link.id : 'host');
+  c.askChest = d => link.send({ t: 'chest', ...d });
   c.tellGate = i => (c.guest() ? link.send({ t: 'gate', i }) : link?.all({ t: 'gate', i }));
   c.tellRepair = i => { if (c.guest()) link.send({ t: 'repair', i }); };
 

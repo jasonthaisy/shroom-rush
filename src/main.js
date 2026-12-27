@@ -16,6 +16,7 @@ import { createFx } from './fx.js';
 import { PRANKS, IMMUNE, createPrankLooks } from './pranks.js';
 import { makeSky } from './scenery.js';
 import { ITEMS, createItems } from './items.js';
+import { createChests } from './chest.js';
 import { dropShape } from './effects.js';
 import { createUI, PERKS } from './ui.js';
 import { part, makeGun, makeMonster, label, freeLabels } from './models.js';
@@ -88,6 +89,7 @@ const debug = onLocalhost && new URLSearchParams(location.search).has('debug');
 
 export const game = { state: 'menu', mapId: 'town', camera, scene, renderer, ui, fx, looks: createPrankLooks(fx, () => game.map), keys, mouse, guns: [], power: {}, drops: [] };
 game.items = createItems(game);
+game.chests = createChests(game, { pay, give });
 let world = null;
 
 function buildStations(map) {
@@ -104,11 +106,13 @@ function buildStations(map) {
       if (hasProps('gun_' + s.gun)) s.shade = gun.children[0];
       s.title = `${GUNS[s.gun].name} · ${s.cost}`;
     } else if (s.type === 'chest') {
-      if (hasProps('chest')) prop(g, 'chest', 0, 0, 0);
+      s.closed = new THREE.Group();   // hidden while the chest is in use (see chest.js)
+      g.add(s.closed);
+      if (hasProps('chest')) prop(s.closed, 'chest', 0, 0, 0);
       else {
-        part(g, 'box', 0x7a4a22, 2.2, 1.0, 1.3, 0, 0.5, 0);
-        part(g, 'cyl', 0x8c5a2a, 1.3, 2.2, 1.3, 0, 1.0, 0).rotation.z = Math.PI / 2;
-        for (const x of [-0.8, 0.8]) part(g, 'box', 0xe0b840, 0.2, 1.75, 1.4, x, 0.8, 0);
+        part(s.closed, 'box', 0x7a4a22, 2.2, 1.0, 1.3, 0, 0.5, 0);
+        part(s.closed, 'cyl', 0x8c5a2a, 1.3, 2.2, 1.3, 0, 1.0, 0).rotation.z = Math.PI / 2;
+        for (const x of [-0.8, 0.8]) part(s.closed, 'box', 0xe0b840, 0.2, 1.75, 1.4, x, 0.8, 0);
       }
       s.title = `Mystery Chest · ${s.cost}`;
     } else {
@@ -373,16 +377,7 @@ function nearby() {
       if (owned) return { text: `[E] ${owned.name} ammo (${s.cost / 2})`, act: () => { if (owned.ammo >= owned.reserve) ui.message('Ammo already full', 1.2); else if (pay(s.cost / 2)) owned.ammo = owned.reserve; } };
       return { text: `[E] Buy ${GUNS[s.gun].name} (${s.cost})`, act: () => { if (pay(s.cost)) give(s.gun); } };
     }
-    if (s.type === 'chest') return {
-      text: `[E] Open the Mystery Chest (${s.cost})`,
-      act: () => {
-        if (!pay(s.cost)) return;
-        const pool = ['bramble', 'ironbark', 'thunder', 'longreach', 'longreach', 'bubble', 'bubble', ...(game.mapId === 'mansion' ? ['pinwheel'] : [])].filter(id => !game.guns.some(g => g.id === id));
-        const id = pool[Math.random() * pool.length | 0];
-        give(id);
-        ui.message(`You found the ${GUNS[id].name}!`);
-      },
-    };
+    if (s.type === 'chest') return game.chests.prompt(s);
     if (player.perks[s.perk]) return { text: 'Already enjoyed', act: () => {} };
     return {
       text: `[E] ${s.name} (${s.cost})`,
@@ -515,6 +510,7 @@ function step(dt) {
     });
   }
   updateDrops(dt);
+  game.chests.update(dt);
   fx.update(dt);
   game.looks.show(player.hero.root, player.down ? null : player.prank?.fx, dt);
 
