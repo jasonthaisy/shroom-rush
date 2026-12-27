@@ -4,7 +4,7 @@ A cute wave shooter for the browser, in three.js (r160, in `vendor/`), without a
 Run it: `python3 -m http.server 8000 --bind 127.0.0.1`, then open http://localhost:8000. If the port is taken, the owner's server is probably running already: use it, or another port. Dev mode and test keys: see `README.md`.
 
 - `src/main.js` game loop; `map.js` and its areas = Shroom Town; `mansion*.js`, `funhouse*.js` = Funhouse Mansion; `monsters.js`, `waves.js`, `weapons.js` = rules; `coop.js`, `net.js` = co-op.
-- `src/sculpted.js` (monsters), `props.js` (everything else), `characters.js` (heroes) load the models in `assets/`, which the scripts in `tools/blender/` make.
+- `src/sculpted.js` (monsters), `props.js` (everything else), `characters.js` (heroes; `hero-faces.js` paints their faces) load the models in `assets/`, which the scripts in `tools/blender/` make.
 - `tools/bench/` compares old and new in headless Chrome. `docs/blender-guide.md` = how to make art. `docs/graphics-upgrade.md` = history only.
 
 ## Art

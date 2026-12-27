@@ -169,6 +169,7 @@ export function createAbility(game, id) {
     if (a.wait > 0 || a.active || game.state !== 'playing') return false;
     a.wait = a.cooldown;
     a.active = true;
+    game.player.brave = 1.5;
     touched = new Set();
     tick = 0;
     sfx.buy();

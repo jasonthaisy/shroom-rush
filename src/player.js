@@ -132,13 +132,14 @@ export function createPlayer(scene, camera, heroId) {
     p.eyeY = Math.abs(p.pos.y - (p.eyeY ?? p.pos.y)) > 3 ? p.pos.y : (p.eyeY ?? p.pos.y) + (p.pos.y - (p.eyeY ?? p.pos.y)) * Math.min(1, dt * 12);   // the camera glides up stairs
 
     p.sinceHurt += dt;
+    p.brave = Math.max(0, (p.brave || 0) - dt);   // the determined face, for a moment after an ability
     if (p.sinceHurt > 4) p.hp = Math.min(p.maxHp, p.hp + 25 * dt);
 
     hero.root.position.copy(p.pos);
     hero.root.rotation.y = p.yaw;
     anim.update(dt, {
       speed: p.moving, charge: !!p.dash, forward: p.dash ? 1 : len ? f / len : 0, side: len ? r / len : 0, sprint: p.sprint, aiming, reload,
-      pitch: p.pitch, air: p.pos.y - gy, vy: p.vy, hurt: p.sinceHurt < 0.3, gun: p.gunMesh,
+      pitch: p.pitch, air: p.pos.y - gy, vy: p.vy, hurt: p.sinceHurt < 0.3, brave: p.brave > 0, gun: p.gunMesh,
     });
 
     // over-the-shoulder camera, pulled in when a wall is in the way

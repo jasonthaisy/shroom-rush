@@ -6,6 +6,7 @@ import { makeGun, part } from './models.js';
 import { clone } from '../vendor/utils/SkeletonUtils.js';
 import { HEROES, heroInfo } from './classes.js';
 import { finish, heroPaint, addGlow } from './sculpted.js';
+import { hasFace, facePlaces, addFace, NEUTRAL, DETERMINED, SLEEPY } from './hero-faces.js';
 
 const SCALE = 2.4;            // model units to game units
 const cache = {};
@@ -22,17 +23,26 @@ function prepare(object) {
 }
 
 // painted colours instead of a picture; the bones each point follows come along
-function sculpted(object) {
+function sculpted(object, id) {
   object.traverse(o => {
     if (!o.isMesh) return;
-    const { skinIndex, skinWeight } = o.geometry.attributes;
+    const { skinIndex, skinWeight, position, _tint } = o.geometry.attributes;
     o.geometry = finish(o.geometry);
     if (skinIndex) o.geometry.setAttribute('skinIndex', skinIndex).setAttribute('skinWeight', skinWeight);
+    if (_tint && hasFace(id)) { o.geometry.setAttribute('face', facePlaces(position, _tint, SCALE)); object.userData.drawn = true; }
     o.material = heroPaint;
     o.castShadow = true;   // like the monsters they receive none: at this size their own shadow would only fall on them in blotches
     o.frustumCulled = false;
   });
   return object;
+}
+
+// a paint of its own for each hero with a drawn face, since everyone has their own mood
+function facePaint(id, mood) {
+  const paint = heroPaint.clone();
+  paint.onBeforeCompile = s => { heroPaint.onBeforeCompile(s); addFace(s, id, mood); };
+  paint.customProgramCacheKey = () => 'hero-face';
+  return paint;
 }
 
 // western extras for the simple cowgirl, in model units, riding on her own bones
@@ -58,7 +68,7 @@ export async function loadCharacters() {
   const get = name => loader.loadAsync(`assets/characters/${name}.glb`);
   // the sculpted file, or the simple one in its place
   const load = async (name, simple) => {
-    try { const gltf = await get(name); return { gltf, scene: sculpted(gltf.scene), painted: true }; }
+    try { const gltf = await get(name); return { gltf, scene: sculpted(gltf.scene, name.replace('hero-', '')), painted: true }; }
     catch (error) { console.warn(`No sculpted ${name}, using the simple one`, error); }
     const gltf = await get(simple);
     return { gltf, scene: prepare(gltf.scene) };
@@ -100,7 +110,9 @@ export function makeHero(id, copy) {
   model.hand.clear();
   model.hand.scale.setScalar(1.3 / SCALE / size);
   model.armL.getObjectByName('held')?.removeFromParent();
-  return { id: heroInfo(id).id, root, body, hand: model.hand, model };
+  const mood = { value: NEUTRAL };
+  if (model.scene.userData.drawn) model.scene.traverse(o => { if (o.isSkinnedMesh) o.material = facePaint(heroInfo(id).id, mood); });
+  return { id: heroInfo(id).id, root, body, hand: model.hand, model, mood };
 }
 
 // Quickfinger's double for the Shadow Dash: herself as a violet shadow, waving at the monsters. There is only ever one, used again
@@ -116,6 +128,7 @@ export function makeDecoy() {
       s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.13, 0.75) * (0.3 + dot(diffuseColor.rgb, vec3(0.5))), 0.85);`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.35;');
+      if (hero.model.scene.userData.drawn) addFace(s, 'rogue', hero.mood);   // last, so that the violet falls on the face too
     };
     ghost.customProgramCacheKey = () => 'ghost';
     hero.root.traverse(o => { if (o.isMesh) { o.material = ghost; o.castShadow = false; } });
@@ -172,6 +185,7 @@ export function createHeroAnimator(hero) {
     cheer() { cheering = 1.8; },
     update(dt, s) {
       t += dt;
+      hero.mood.value = s.sprint || s.charge || s.brave ? DETERMINED : NEUTRAL;
       recoil = Math.max(0, recoil - dt * 7);
       const air = s.air > 0.05;
       if (wasAir && !air) landing = 1;
@@ -218,6 +232,7 @@ export function createHeroAnimator(hero) {
     },
     // sit down for a nap
     sleep(dt) {
+      hero.mood.value = SLEEPY;
       sleeping = Math.min(1, sleeping + dt * 1.5);
       play('sit');
       mixer.update(dt);

@@ -53,7 +53,9 @@ Things are seen from 5 to 15 units away: spend triangles on the outline, not on 
 - Cheeks: a blush that fades into the skin. Mouth: a small smile, or `mouth='open'` for a laugh.
 - Every monster can blink, squint when bumped, and make the `>w<` face on goodbye. The grumpy twin gets a frown and dusky colours by itself.
 
-**Paint.** No textures: colour is painted into the points and blends between them.
+**Paint.** No textures: colour is painted into the points and blends between them. The one exception, allowed by the owner, is the heroes' faces.
+
+**Heroes' faces** must look finer than the monsters': tall anime eyes with a coloured iris, thick lashes and brows, a small mouth. `src/hero-faces.js` paints them in code. Each has a character of its own: Quickfinger's cat eyes and fang, Arrowleaf's raised brow and smirk, Thornguard's calm heavy brows, Starcaller's third eye that opens only when determined, Tinker's lamps on a screen.
 - Light comes from above: darker and warmer or cooler at the foot, the main colour in the middle, light on top, and a soft shine up and to the front, near (0.35, 0.8, 0.48).
 - Paint the shade under caps, roofs and brows. Monsters' bodies receive no real shadow, so without painted shade they look flat.
 - Three tones per material: dark, main, light. Mix with `mix()` and `smooth()`. Shade towards plum or brown, never towards black.
@@ -193,6 +195,9 @@ Copy `template_prop.py`, or `town.py`, `areas.py`, `hollow.py` (outdoors), `mans
 ### Hero
 - `heroes.py`. The skeleton and the six clips (idle, walk, sprint, jump, fall, sit) come from Kenney's models in `assets/characters/character-*.glb`, which are also the fallback. Every shape is ours.
 - Draw at game size, about 1.6 up to the hair, with arms stretched out sideways. The script scales it to Kenney's size (divided by 2.4). `on('arm-left')` says which joint the next shapes follow; joints: `root`, `leg-left`, `leg-right`, `torso`, `arm-left`, `arm-right`, `head`.
+- **New heads and bodies** are round, not blocky: `round_head()`, `round_arms()`, `round_legs()` and `lock()` (a strand of hair), as all five use them; `scalp()` gives places on the head for strands. A pear-shaped body, slim shoulders, big soft boots.
+- **Painted face**: `round_head()` marks the bare skin with `_TINT` 1, and `src/characters.js` lays the picture on it from the front, inside the same mesh, so it costs no draw call. Colours and details per hero: `LOOKS` in `src/hero-faces.js`. Do not model eyes, cheeks or a mouth as well.
+- Three moods: neutral, determined (sprint, and 1.5 s after an ability), sleepy (nap). No blinking. `hero.mood.value` holds the mood; in co-op `brave` is sent along with each player.
 - Round ends sit inside the neighbouring part, so no joint opens. Import and export run at 30 fps, and `save()` deletes the clips after each hero; keep both.
 - The hand, the shield and the gun stand in fixed places (`src/characters.js`). Keep the arms' length.
 - Check with `tools/bench/run.sh "$W" new heroes`.
@@ -219,22 +224,20 @@ tools/bench/run.sh "$W" new sight 'views=6000&seed=5' && python3 tools/bench/sig
 
 ## Limits
 
-| Asset | Triangles | Meshes | Shadow | File |
-|---|---|---|---|---|
-| Monster | 3,000 visible | up to 6 for simple kinds; 8; more only if more parts really move (11 is the most) | a simple shape of 60 to 300 triangles; 2 casters, 4 at most | 80 to 160 KB, 200 at most |
-| Boss | 4,500 (Mirage 6,300) | up to 13 | 2 | 140 to 230 KB, 300 at most |
-| Hero | 2,000 | 1, 7 joints | the same mesh | about 115 KB |
-| Gun | 300 to 600 | 1, plus 1 if a part turns | the same mesh | all 14: 232 KB |
-| House, mill | 1,500 to 1,700, at most 450 of them not `trim` | baked | not the trim | |
-| Station, gate, cart, stall | 200 to 660 | baked, plus 1 per moving part | not the trim | |
-| One small prop that stands alone (signpost, statue) | up to 900 | baked | not the trim | about 40 KB in a file of its own |
-| Small prop, repeated often | 100 to 200 | baked or instanced | | |
-| Pine, oak / tuft, flower | 70 / 9 to 25 | instanced | trees yes, tufts and flowers no | |
-| Shot, drop, bit | 10 to 260 | 1 | only if it helps to dodge | |
-| One file of props | | | | up to about 310 KB |
+| Asset | Triangles | Meshes | Shadow |
+|---|---|---|---|
+| Monster | 3,000 visible | up to 6 for simple kinds; 8; more only if more parts really move (11 is the most) | a simple shape of 60 to 300 triangles; 2 casters, 4 at most |
+| Boss | 4,500 (Mirage 6,300) | up to 13 | 2 |
+| Hero | about 3,000 | 1, 7 joints | the same mesh |
+| Gun | 300 to 600 | 1, plus 1 if a part turns | the same mesh |
+| House, mill | 1,500 to 1,700, at most 450 of them not `trim` | baked | not the trim |
+| Station, gate, cart, stall | 200 to 660 | baked, plus 1 per moving part | not the trim |
+| One small prop that stands alone (signpost, statue) | up to 900 | baked | not the trim |
+| Small prop, repeated often | 100 to 200 | baked or instanced | |
+| Pine, oak / tuft, flower | 70 / 9 to 25 | instanced | trees yes, tufts and flowers no |
+| Shot, drop, bit | 10 to 260 | 1 | only if it helps to dodge |
 
 - **Whole scenes** decide: no rise in draw calls or triangles in total against the game before the Blender art. The owner allows 2 to 4% over in total where it clearly buys better looks. There is a lot of room now (see the table below), but do not spend it all on one thing.
-- **Downloads are nearly full**: the Blender files together have 5.81 MB, and the limit is 6 MB (6,000,000 bytes). One more monster (about 120 KB) fits, not many. `cat assets/monsters/*.glb assets/props/*.glb assets/characters/hero-*.glb | wc -c` shows the sum. Ask the owner before you go over.
 - **What costs most**, in this order: separate meshes (each is a draw call, and one more in the shadow pass), shadow casters, triangles seen from everywhere (clouds, trees), and pieces far away from the rest of their map block.
 
 | Average of one view | Before the Blender art | Now |

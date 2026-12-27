@@ -69,19 +69,19 @@ export function createCoop(game, hooks) {
       hero.root.rotation.y = m.yaw;
       game.looks.show(hero.root, m.down ? null : m.fx, dt);
       if (m.down) anim.sleep(dt);
-      else anim.update(dt, { speed: moved > 0.05 ? 6 : 0, forward: 1, side: 0, pitch: m.pitch, air: m.pos.y - game.map.heightAt(m.pos.x, m.pos.z), vy: m.want.y - m.pos.y, reload: 0 });
+      else anim.update(dt, { speed: moved > 0.05 ? 6 : 0, forward: 1, side: 0, pitch: m.pitch, air: m.pos.y - game.map.heightAt(m.pos.x, m.pos.z), vy: m.want.y - m.pos.y, reload: 0, brave: m.brave });
     }
   }
 
   // ---------- shared helpers ----------
   const me = () => {
     const p = game.player;
-    return { hero: p.info.id, x: round(p.pos.x), y: round(p.pos.y), z: round(p.pos.z), yaw: round(p.yaw), pitch: round(p.pitch), down: !!p.down, gun: game.guns[game.slot].id, lure: (game.ability.lure || game.items?.lure) ? [(game.ability.lure || game.items.lure).x, (game.ability.lure || game.items.lure).z] : null, item: game.items?.held || null, fx: p.prank?.fx || null, fz: p.perks?.fizz ? 1 : 0 };
+    return { hero: p.info.id, x: round(p.pos.x), y: round(p.pos.y), z: round(p.pos.z), yaw: round(p.yaw), pitch: round(p.pitch), down: !!p.down, brave: p.sprint || p.dash || p.brave > 0 ? 1 : 0, gun: game.guns[game.slot].id, lure: (game.ability.lure || game.items?.lure) ? [(game.ability.lure || game.items.lure).x, (game.ability.lure || game.items.lure).z] : null, item: game.items?.held || null, fx: p.prank?.fx || null, fz: p.perks?.fizz ? 1 : 0 };
   };
   function apply(m, s) {
     if (m.hero !== s.hero) { m.hero = s.hero; undress(m); }
     m.want.set(s.x, s.y, s.z);
-    Object.assign(m, { yaw: s.yaw, pitch: s.pitch, down: s.down, gun: s.gun, fx: s.fx || null, fizz: !!s.fz, item: s.item || null, lure: s.lure ? new THREE.Vector3(s.lure[0], 0, s.lure[1]) : null });
+    Object.assign(m, { yaw: s.yaw, pitch: s.pitch, down: s.down, brave: !!s.brave, gun: s.gun, fx: s.fx || null, fizz: !!s.fz, item: s.item || null, lure: s.lure ? new THREE.Vector3(s.lure[0], 0, s.lure[1]) : null });
   }
 
   function clearDrops() {
@@ -159,7 +159,7 @@ export function createCoop(game, hooks) {
       t: 'snap',
       mon: list.map(m => [m.id, m.type, round(m.pos.x), round(m.pos.y), round(m.pos.z), round(m.hp), m.state, m.hidden ? 1 : 0, round(m.stateT), round(m.stun || 0), m.airborne ? 1 : 0, round(m.squash), m.maxHp]),
       wave: w.wave, active: w.active, rest: round(w.rest), left: w.left(),
-      players: [['host', me()], ...[...c.mates].map(([id, m]) => [id, { hero: m.hero, x: m.want.x, y: m.want.y, z: m.want.z, yaw: m.yaw, pitch: m.pitch, down: m.down, gun: m.gun, lure: null, item: m.item || null, fx: m.fx }])],
+      players: [['host', me()], ...[...c.mates].map(([id, m]) => [id, { hero: m.hero, x: m.want.x, y: m.want.y, z: m.want.z, yaw: m.yaw, pitch: m.pitch, down: m.down, brave: m.brave ? 1 : 0, gun: m.gun, lure: null, item: m.item || null, fx: m.fx }])],
       boards: game.map.spawns.map(s => s.boards),
       // [x, y, z, look, id, shootable, heading]: heading (unit vector) only for shots that point somewhere (planes, pecks)
       shots: game.monsters.shots.map(s => [round(s.mesh.position.x), round(s.mesh.position.y), round(s.mesh.position.z), s.look, s.id, s.shootable ? 1 : 0, s.look === 'plane' || s.look === 'planeHoming' || s.look === 'peck' || s.look === 'shard' || s.look === 'cork' ? heading(s.v) : 0]),
