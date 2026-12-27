@@ -145,6 +145,9 @@ function newGame() {
       if (o.isInstancedMesh) o.dispose();
     });
     scene.remove(world);
+    // three.js uploads a shape at most once per frame number. Without a new number, the shared shapes freed above
+    // could count as already uploaded, and gates, shops and signs would stay invisible for the whole game.
+    renderer.info.render.frame++;
   }
   fx.clear();
   game.monsters?.clear();
