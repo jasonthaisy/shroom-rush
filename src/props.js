@@ -1,6 +1,7 @@
 // Scenery sculpted in Blender (assets/props/*.glb, made by the scripts of the same name in tools/blender).
 // town: houses, trees, gates, shops, giant mushrooms. square: fountain, mill, walls, torches, banners, hay, burrows.
 // areas: headstones, lanterns, crystals, rails and cart, pumpkins, scarecrows, pond, snowmen.
+// fields: windmill, sacks, bales, coop, hens, fence, wheat, and everything along the creek.
 // If a file is missing, hasProps() is false for its pieces and their builders draw the simple version instead.
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
@@ -8,7 +9,7 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { finish, addGlow } from './sculpted.js';
 import { BLOCK, blockOf, tagBlock } from './optimize.js';
 
-const FILES = ['town', 'square', 'areas'];
+const FILES = ['town', 'square', 'areas', 'fields'];
 const sources = new Map();   // piece -> the shape as it came from Blender
 const shapes = new Map();    // piece + colour -> the shape as the game draws it, shared by every copy
 
@@ -43,6 +44,15 @@ export function prop(parent, name, x, y, z, color) {
   mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
+}
+
+// round, soft-edged dots instead of square ones
+export function softDots(material) {
+  material.depthWrite = false;
+  material.onBeforeCompile = s => {
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a *= smoothstep(0.5, 0.15, length(gl_PointCoord - 0.5));');
+  };
+  return material;
 }
 
 // a giant mushroom of any height; `size` widens the cap and stem (1 = a cap 6 across)

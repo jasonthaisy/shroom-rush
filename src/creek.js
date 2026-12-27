@@ -1,7 +1,8 @@
 // Toadstool Creek: a shallow creek lane from the Mushroom Grove round the Lantern Graveyard to the Pumpkin Patch.
 import * as THREE from '../vendor/three.module.js';
 import { part, mat } from './models.js';
-import { hasProps, mushroom } from './props.js';
+import { hasProps, prop, mushroom, softDots } from './props.js';
+import { bake, runWater } from './scenery.js';
 import { tagBlock, groupByBlock } from './optimize.js';
 
 // an L-shaped lane, 12 wide, in three overlapping rectangles
@@ -30,6 +31,13 @@ const BIG = [[30, 25, 5, 0xc0503c], [44, 35, 3.5, 0x8a5ac0], [58, 25, 6, 0xe0903
   [71, -49, 4, 0x8a5ac0], [77, -39, 5.5, 0xe09030]];
 const CAPS = [0xc0503c, 0x8a5ac0, 0xe09030, 0x3a90a8, 0xd86a8a, 0xe8d050];
 
+// the sculpted stream along the same lines: [piece, x, z, turn, length]; it flows from the west gate round to the north one
+const STREAM = [['creek_end', 22.1, 30, Math.PI / 2], ['creek_bend', 86, 30, 0], ['creek_bend', 86, -44, Math.PI / 2], ['creek_end', 68.1, -44, Math.PI / 2]];
+for (const [x0, z0, x1, z1] of [[22.1, 30, 83.6, 30], [86, 27.6, 86, -41.6], [83.6, -44, 68.1, -44]]) {
+  const length = Math.hypot(x1 - x0, z1 - z0), n = Math.round(length / 5);
+  for (let k = 0; k < n; k++) STREAM.push(['creek', x0 + (x1 - x0) * (k + 0.5) / n, z0 + (z1 - z0) * (k + 0.5) / n, Math.atan2(x1 - x0, z1 - z0), length / n / 4]);
+}
+
 const inWater = (x, z, pad = 0) => WATER.some(([x0, x1, z0, z1]) => x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad);
 const nearBridge = (x, z, r = 3.4) => BRIDGES.some(([bx, bz]) => Math.abs(x - bx) < r && Math.abs(z - bz) < 5);
 const nearBig = (x, z, r) => BIG.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < r);
@@ -39,10 +47,18 @@ export function buildCreek(scene, g, block) {
   let seed = 4242;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const wood = { tex: 'planks' };
+  // the water and small things are joined on their own, so a view that misses the creek need not draw them
+  const low = new THREE.Group();
+  scene.add(low);
+  const pieces = (name, x, z, turn = 0) => { for (const [n, group] of [[name, g], [`${name}_trim`, low]]) prop(group, n, x, 0, z).rotation.y = turn; };
   const at = (leg, t, off) => (leg[0] === 'x' ? [t, leg[1] + off] : [leg[1] + off, t]);
 
-  // the water: short tiles so the ripple texture is not stretched
-  for (const [x0, x1, z0, z1] of WATER) {
+  // the water and its banks; the simple one is short tiles, so the ripple texture is not stretched
+  if (hasProps('creek_water')) for (const [piece, x, z, turn, stretch = 1] of STREAM) {
+    const bank = prop(low, `${piece}_trim`, x, 0, z), water = prop(low, `${piece}_water`, x, 0, z);
+    for (const m of [bank, water]) { m.rotation.y = turn; m.scale.z = stretch; }
+    runWater(water, 0.25);
+  } else for (const [x0, x1, z0, z1] of WATER) {
     const nx = Math.ceil((x1 - x0) / 3.5), nz = Math.ceil((z1 - z0) / 3.5);
     for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) {
       const w = (x1 - x0) / nx, d = (z1 - z0) / nz;
@@ -64,6 +80,7 @@ export function buildCreek(scene, g, block) {
 
   // footbridges at the two corners
   for (const [bx, bz] of BRIDGES) {
+    if (hasProps('bridge')) { pieces('bridge', bx, bz); continue; }
     for (let k = -5; k <= 5; k++) part(g, 'box', 0x8c5c30, 3, 0.14, 0.52, bx, 0.3, bz + k * 0.58, wood);
     for (const s of [-1.4, 1.4]) {
       part(g, 'box', 0x5a3a22, 0.22, 0.22, 6.6, bx + s, 0.16, bz, wood);
@@ -77,16 +94,19 @@ export function buildCreek(scene, g, block) {
 
   // mossy rocks and frogs
   for (const [x, z] of [[26, 33], [62, 26.5], [74, 33.5], [89, 17], [82, -20], [90, -42], [70, -47], [83, -3]]) {
+    if (hasProps('rock')) { pieces('rock', x, z, x * 1.7); continue; }
     part(g, 'ball', 0x6f8a5a, 1.7, 0.9, 1.3, x, 0.3, z, { tex: 'stone' });
     part(g, 'ball', 0x5a7a4a, 0.9, 0.5, 0.8, x + 0.6, 0.65, z + 0.2);
   }
   for (const [x, z, a] of [[50, 27, 0.5], [89, -8, 2], [76, -41, 4], [36, 33, 1]]) {
+    if (hasProps('frog')) { pieces('frog', x, z, a); continue; }
     part(g, 'ball', 0x58a040, 0.5, 0.32, 0.42, x, 0.18, z).rotation.y = a;
     for (const s of [-1, 1]) part(g, 'ball', 0xf4f0c0, 0.14, 0.14, 0.14, x + Math.cos(a) * s * 0.14, 0.4, z - Math.sin(a) * s * 0.14);
   }
 
-  // instanced small things
-  const inst = (geo, material, list, place, tint) => {
+  // small things: sculpted ones are baked with the rest of the scenery, simple ones are instanced
+  const inst = (piece, geo, material, list, place, tint) => {
+    if (hasProps(piece)) { for (const it of list) place(prop(low, piece, 0, 0, 0, tint?.(it)), it); return; }
     const d = new THREE.Object3D(), c = new THREE.Color();
     for (const [blockKey, items] of groupByBlock(list, it => [it.x, it.z])) {
       const m = new THREE.InstancedMesh(geo, material, items.length);
@@ -118,9 +138,9 @@ export function buildCreek(scene, g, block) {
       }
     }
   });
-  inst(new THREE.ConeGeometry(0.045, 1.4, 3).translate(0, 0.7, 0), mat(0x7aa04a), reeds, (d, r) => { d.position.set(r.x, 0, r.z); d.scale.set(1, r.s, 1); d.rotation.set(r.lean, r.r, r.lean * 0.6); });
-  inst(new THREE.CylinderGeometry(0.02, 0.03, 1.7, 4).translate(0, 0.85, 0), mat(0x6a7a3a), tails, (d, r) => { d.position.set(r.x, 0, r.z); d.scale.set(1, r.s, 1); d.rotation.set(r.lean, r.r, r.lean * 0.6); });
-  inst(new THREE.CylinderGeometry(0.075, 0.075, 0.4, 6).translate(0, 1.55, 0), mat(0x6a4a2a), tails, (d, r) => { d.position.set(r.x, 0, r.z); d.scale.set(1, r.s, 1); d.rotation.set(r.lean, r.r, r.lean * 0.6); });
+  inst('reed_trim', new THREE.ConeGeometry(0.045, 1.4, 3).translate(0, 0.7, 0), mat(0x7aa04a), reeds, (d, r) => { d.position.set(r.x, 0, r.z); d.scale.set(1, r.s, 1); d.rotation.set(r.lean, r.r, r.lean * 0.6); });
+  inst('cattail_trim', new THREE.CylinderGeometry(0.02, 0.03, 1.7, 4).translate(0, 0.85, 0), mat(0x6a7a3a), tails, (d, r) => { d.position.set(r.x, 0, r.z); d.scale.set(1, r.s, 1); d.rotation.set(r.lean, r.r, r.lean * 0.6); });
+  if (!hasProps('cattail_trim')) inst('', new THREE.CylinderGeometry(0.075, 0.075, 0.4, 6).translate(0, 1.55, 0), mat(0x6a4a2a), tails, (d, r) => { d.position.set(r.x, 0, r.z); d.scale.set(1, r.s, 1); d.rotation.set(r.lean, r.r, r.lean * 0.6); });
 
   // small toadstools along the banks
   const small = [];
@@ -131,8 +151,8 @@ export function buildCreek(scene, g, block) {
     if (inWater(x, z, 0.4) || nearBridge(x, z, 2.2) || nearBig(x, z, 2.6) || !inLane(x, z)) return;
     small.push({ x, z, h: 0.25 + rnd() * 0.8, w: 0.8 + rnd() * 0.8, c: CAPS[(rnd() * CAPS.length) | 0], r: rnd() * 6 });
   });
-  inst(new THREE.CylinderGeometry(0.06, 0.09, 1, 6).translate(0, 0.5, 0), mat(0xf0e4c8), small, (d, s) => { d.position.set(s.x, 0, s.z); d.scale.set(s.w, s.h, s.w); });
-  inst(new THREE.SphereGeometry(0.5, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), white, small, (d, s) => { d.position.set(s.x, s.h * 0.95, s.z); d.rotation.y = s.r; d.scale.set(0.5 * s.w + 0.25, 0.3 * s.w + 0.15, 0.5 * s.w + 0.25); }, s => s.c);
+  inst('toadstem_trim', new THREE.CylinderGeometry(0.06, 0.09, 1, 6).translate(0, 0.5, 0), mat(0xf0e4c8), small, (d, s) => { d.position.set(s.x, 0, s.z); d.scale.set(s.w, s.h, s.w); });
+  inst('toadcap_trim', new THREE.SphereGeometry(0.5, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), white, small, (d, s) => { d.position.set(s.x, s.h * 0.95, s.z); d.rotation.y = s.r; d.scale.set(0.5 * s.w + 0.25, 0.3 * s.w + 0.15, 0.5 * s.w + 0.25); }, s => s.c);
 
   // lily pads (a few with a flower) and stepping stones across the water
   const pads = [], flowers = [];
@@ -142,13 +162,15 @@ export function buildCreek(scene, g, block) {
     pads.push({ x, z, s: 0.7 + rnd() * 0.7, r: rnd() * 6 });
     if (rnd() < 0.3) flowers.push({ x: x + 0.1, z });
   });
-  inst(new THREE.CylinderGeometry(0.45, 0.45, 0.03, 8), mat(0x4a9a3a), pads, (d, p) => { d.position.set(p.x, 0.1, p.z); d.scale.set(p.s, 1, p.s); d.rotation.y = p.r; });
-  inst(new THREE.SphereGeometry(0.13, 5, 4), mat(0xf29ac0), flowers, (d, f) => d.position.set(f.x, 0.17, f.z));
+  inst('pad_trim', new THREE.CylinderGeometry(0.45, 0.45, 0.03, 8), mat(0x4a9a3a), pads, (d, p) => { d.position.set(p.x, 0.1, p.z); d.scale.set(p.s, 1, p.s); d.rotation.y = p.r; });
+  inst('lily_trim', new THREE.SphereGeometry(0.13, 5, 4), mat(0xf29ac0), flowers, (d, f) => d.position.set(f.x, 0.17, f.z));
   const stones = [];
   for (const [x, z, dir] of [[36, 30, 'z'], [52, 30, 'z'], [68, 30, 'z'], [86, 12, 'x'], [86, -8, 'x'], [86, -26, 'x'], [72, -44, 'z']]) {
     for (let k = -1; k <= 1; k++) stones.push({ x: dir === 'z' ? x + (k % 2) * 0.35 : x + k * 1.05, z: dir === 'z' ? z + k * 1.05 : z + (k % 2) * 0.35, s: 0.8 + rnd() * 0.4 });
   }
-  inst(new THREE.CylinderGeometry(0.42, 0.5, 0.2, 7), mat(0x8a8a7e, { tex: 'stone' }), stones, (d, s) => { d.position.set(s.x, 0.1, s.z); d.scale.set(s.s, 1, s.s); });
+  inst('step_trim', new THREE.CylinderGeometry(0.42, 0.5, 0.2, 7), mat(0x8a8a7e, { tex: 'stone' }), stones, (d, s) => { d.position.set(s.x, 0.1, s.z); d.scale.set(s.s, 1, s.s); });
+
+  bake(low);
 
   // fireflies drifting over the lane
   const flies = [];
@@ -159,7 +181,7 @@ export function buildCreek(scene, g, block) {
   const fly = new Float32Array(flies.length * 3);
   const flyGeo = new THREE.BufferGeometry();
   flyGeo.setAttribute('position', new THREE.BufferAttribute(fly, 3));
-  const flyPts = new THREE.Points(flyGeo, new THREE.PointsMaterial({ color: 0xe4ff7a, size: 0.2, transparent: true, opacity: 0.9 }));
+  const flyPts = new THREE.Points(flyGeo, softDots(new THREE.PointsMaterial({ color: 0xe4ff7a, size: 0.24, transparent: true, opacity: 0.9 })));
   flyPts.frustumCulled = false;
   scene.add(flyPts);
 

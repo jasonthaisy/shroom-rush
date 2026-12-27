@@ -194,7 +194,7 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 |---|---|---|---|
 | 1 | Town square and roads | fountain, Old Mill and turning blades, stone walls and battlements, torches and flames, banners, hay bales (`map.js` 160-190, `decorate()` in `scenery.js`), monster entrances: burrow / broken fence with 4 boards (`map.js` ~340, `batchEntrances`) | done |
 | 2a | Town areas: graveyard, mine, pumpkins, pond | graveyard and lanterns, crystal mine, rails and cart, pumpkins and scarecrows, frosty pond and snowmen (`map.js`, `decorate()` in `scenery.js`) | done |
-| 2b | Wheatfield and creek | `wheatfield.js` (windmill, sacks, bales, coop and hens, fence, swaying wheat); `creek.js` (water, bridges, rocks, frogs, reeds, small toadstools, lily pads) | not started |
+| 2b | Wheatfield and creek | `wheatfield.js` (windmill, sacks, bales, coop and hens, fence, swaying wheat); `creek.js` (water, bridges, rocks, frogs, reeds, small toadstools, lily pads) | done |
 | 3 | Moonlit Hollow | `hollow.js`: moon well, caverns, orchard trees, forge, mineshaft, night market | not started |
 | 4 | Ground, sky, small scatter | `textures.js` (the pixel-noise look, used by both maps), ground tiles, water, clouds, mountains, flowers, pebbles, shards | not started |
 | 5 | Town monsters A | bramble, piglet, snowdrop, stump (+ grumpy). Extends `makeSculpted` with ears, arms, tail | not started |
@@ -224,6 +224,9 @@ Baked scenery is now hidden in the fog by its real extent, not by its whole 40-u
 Trap: a piece far from a block's other pieces enlarges the merged mesh, so heavy neighbours are drawn in more views. If one view jumps in cost, look there first.
 Batch 4: old pebbles, flowers and shards now stand out, and some pebbles poke through the pond.
 
+**Batch 2b, done.** `tools/blender/fields.py` -> `assets/props/fields.glb` (240 KB, over its 180 KB target, accepted: far below the 6 MB total). Town average now 160 + 42 draw calls, 111.7k colour and 158.1k colour + shadow triangles; no view over 4%, but [40, -45, heading 0] sits just under it. Mansion unchanged.
+For later: `softDots(material)` in `props.js` makes any points round (batch 4: the square motes in `decorate()`). An area's trim in its own group with its own `bake()` keeps neighbours from being drawn needlessly. Reusable: `blades`, `bales` + `bales_trim`, `sacks` + `sacks_trim`, `fence_post`, `fence_rail`, `rock` + `rock_trim`.
+
 Mansion batches 9 and 10 have to earn their own room by replacing costly old shapes.
 
 ## For Jason's play test
@@ -232,6 +235,7 @@ Mansion batches 9 and 10 have to earn their own room by replacing costly old sha
 
 - Batch 1: hay bales are now round straw rolls lying on their side (they were upright drums); same place, size and collision. The fountain gained a small dish and four falling streams. The mill has doors and lit windows, for looks only.
 - Batch 2a: some headstones and pumpkins have small happy sleeping faces, which is new. Snowmen now look at the pond (they all faced one way) and have scarves and twig arms. The ore cart has wheels. One smiling pumpkin sits inside the Longreach gun stand at (42, -42); that overlap was in the original too.
+- Batch 2b: the creek now flows along its bed all the way round (it ran crosswise on two of three stretches). Frogs are slightly larger so their faces read. Hens and frogs stand still, as they always did. Fireflies are round.
 
 ## Original cost of every monster
 
@@ -293,7 +297,7 @@ print([l for l in f.getvalue().splitlines() if 'bytes' in l])   # triangle count
 - **Always:** keep the old builder behind `hasProps()` as fallback; keep every `block()` / `prop(x, z, w, d, h)` collision stamp, random-number call, gate order and spawn order exactly as they are (co-op syncs by index). Note that `mansion.js` has its own local `prop()` for collision, so import the drawing one under another name there.
 
 Look: rounded, plump, slightly exaggerated shapes; darker at the bottom, warm light on top; painted shade instead of texture noise; warm wood, cream plaster, gold accents; soft glow only on lamps, eyes' sparkle and magic. Keep each thing's colours, size, position and personality. Seen from about 5-15 units away, so spend triangles on the outline, not small parts.
-Traps met so far: glow above about 0.12 washes cream out; `tint` colours everything unless the Part is made with `Part(0)`; open shells throw ring-shaped shadows (close them underneath); removing hidden faces can leave see-through slits at eye level, so check from a low camera; anything lifted by a hop must lift the feet too, since feet hang on `root`.
+Traps met so far: a face that lists a corner twice crashes Blender itself (`kit.build()` now refuses it with an error; if Blender restarts, the scene "Shroom Rush" must be made again and the MCP add-on connected); glow above about 0.12 washes cream out; `tint` colours everything unless the Part is made with `Part(0)`; open shells throw ring-shaped shadows (close them underneath); removing hidden faces can leave see-through slits at eye level, so check from a low camera; anything lifted by a hop must lift the feet too, since feet hang on `root`.
 
 ## Testing
 

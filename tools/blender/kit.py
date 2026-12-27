@@ -294,8 +294,23 @@ def preview_material():
     return m
 
 
+def check(model, name, part):
+    """Blender itself crashes on malformed faces, so stop here with an error instead."""
+    seen = set()
+    for k, f in enumerate(part.f):
+        key = frozenset(f)
+        wrong = ('index out of range' if min(f) < 0 or max(f) >= len(part.v) else 'repeats a corner' if len(key) != len(f)
+                 else 'has fewer than 3 corners' if len(f) < 3 else 'uses the same corners as another face' if key in seen else None)
+        if wrong:
+            raise ValueError(f'{model}, {name}: face {k} {tuple(f)} {wrong}')
+        seen.add(key)
+
+
 def build(model, parts, place=(0, 0, 0), slim=False):
     """slim leaves out glow and tint where a mesh has none, for a smaller file. parts: name -> (Part or None, parent name or None, pivot in game space). Objects are called <model>__<name>."""
+    for name, (part, _, _) in parts.items():   # before anything old is removed
+        if part:
+            check(model, name, part)
     scene = bpy.context.scene
     old = bpy.data.collections.get(model)
     if old:
@@ -315,6 +330,8 @@ def build(model, parts, place=(0, 0, 0), slim=False):
         if part:
             mesh = bpy.data.meshes.new(full)
             mesh.from_pydata([blender(v - pivot) for v in part.v], [], part.f)
+            if mesh.validate():
+                print(f'{full}: Blender had to repair this mesh')
             col = mesh.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT')
             glow = None if slim and not any(part.g) else mesh.attributes.new('_GLOW', 'FLOAT_VECTOR', 'POINT')
             tint = None if slim and not any(part.t) else mesh.attributes.new('_TINT', 'FLOAT', 'POINT')
