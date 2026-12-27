@@ -287,7 +287,7 @@ export function buildMap(scene) {
     block(x, z);
   }
 
-  buildHollow(g, house, block);
+  buildHollow(scene, house, block);
   const creekAnimate = buildCreek(scene, g, block);
   const wheatAnimate = buildWheatfield(scene, g, block);
 

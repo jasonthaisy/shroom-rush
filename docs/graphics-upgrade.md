@@ -195,7 +195,7 @@ Anything that would have needed his opinion goes under "For Jason's play test", 
 | 1 | Town square and roads | fountain, Old Mill and turning blades, stone walls and battlements, torches and flames, banners, hay bales (`map.js` 160-190, `decorate()` in `scenery.js`), monster entrances: burrow / broken fence with 4 boards (`map.js` ~340, `batchEntrances`) | done |
 | 2a | Town areas: graveyard, mine, pumpkins, pond | graveyard and lanterns, crystal mine, rails and cart, pumpkins and scarecrows, frosty pond and snowmen (`map.js`, `decorate()` in `scenery.js`) | done |
 | 2b | Wheatfield and creek | `wheatfield.js` (windmill, sacks, bales, coop and hens, fence, swaying wheat); `creek.js` (water, bridges, rocks, frogs, reeds, small toadstools, lily pads) | done |
-| 3 | Moonlit Hollow | `hollow.js`: moon well, caverns, orchard trees, forge, mineshaft, night market | not started |
+| 3 | Moonlit Hollow | `hollow.js`: moon well, caverns, orchard trees, forge, mineshaft, night market | done |
 | 4 | Ground, sky, small scatter | `textures.js` (the pixel-noise look, used by both maps), ground tiles, water, clouds, mountains, flowers, pebbles, shards | not started |
 | 5 | Town monsters A | bramble, piglet, snowdrop, stump (+ grumpy). Extends `makeSculpted` with ears, arms, tail | not started |
 | 6 | Town monsters B | jelly, jellykid, slime ×3, kingslime, puffbee, peekamole (+ grumpy); their throwables: puddles, snowball, thorn, snow wall | not started |
@@ -227,6 +227,11 @@ Batch 4: old pebbles, flowers and shards now stand out, and some pebbles poke th
 **Batch 2b, done.** `tools/blender/fields.py` -> `assets/props/fields.glb` (240 KB, over its 180 KB target, accepted: far below the 6 MB total). Town average now 160 + 42 draw calls, 111.7k colour and 158.1k colour + shadow triangles; no view over 4%, but [40, -45, heading 0] sits just under it. Mansion unchanged.
 For later: `softDots(material)` in `props.js` makes any points round (batch 4: the square motes in `decorate()`). An area's trim in its own group with its own `bake()` keeps neighbours from being drawn needlessly. Reusable: `blades`, `bales` + `bales_trim`, `sacks` + `sacks_trim`, `fence_post`, `fence_rail`, `rock` + `rock_trim`.
 
+**Batch 3, done.** `tools/blender/hollow.py` -> `assets/props/hollow.glb` (263 KB, accepted). Town average 161 + 41 draw calls, 111.8k colour and 157.8k colour + shadow triangles; no view over 4%. Hollow alone (412 views, measured by the subagent): 232 + 86 -> 133 + 38 draw calls, 96.1k / 144.3k -> 79.9k / 116.1k triangles. Mansion unchanged.
+Views closest to the limit: [40, -45, heading 0] +4.0%, [-24, -100, heading 3] +3.9%, [-113.5, -88, heading 0] +3.9%.
+For later: `corner()` in `hollow.js` gives each part of an area its own group and `bake()`; keep a group inside one 40-unit block, or its draw calls double. After `runWater()` turn the water mesh to match its bank. Reusable: `paperlamp_trim` (colour), `hanglamp_trim`, `crates`, `barrel` (+ `_trim`), `orepile`, `glowcaps_trim` (colour), `potions_trim`, `fruits_trim`, `shrooms_trim`, `tube()` in `hollow.py`.
+Batch 4: the Hollow's trees and tufts are daytime green at night; the clouds are one 4,480-triangle mesh drawn in every view, so there is room to win.
+
 Mansion batches 9 and 10 have to earn their own room by replacing costly old shapes.
 
 ## For Jason's play test
@@ -236,6 +241,7 @@ Mansion batches 9 and 10 have to earn their own room by replacing costly old sha
 - Batch 1: hay bales are now round straw rolls lying on their side (they were upright drums); same place, size and collision. The fountain gained a small dish and four falling streams. The mill has doors and lit windows, for looks only.
 - Batch 2a: some headstones and pumpkins have small happy sleeping faces, which is new. Snowmen now look at the pond (they all faced one way) and have scarves and twig arms. The ore cart has wheels. One smiling pumpkin sits inside the Longreach gun stand at (42, -42); that overlap was in the original too.
 - Batch 2b: the creek now flows along its bed all the way round (it ran crosswise on two of three stretches). Frogs are slightly larger so their faces read. Hens and frogs stand still, as they always did. Fireflies are round.
+- Batch 3: the moon over the well has a sleeping face, and the well has two gold-ringed horns. Glowing toadstools in the caverns, stall lamps and the lanterns under the market mushroom are additions. All three mine carts carry the same cyan and violet crystals (one was violet only).
 
 ## Original cost of every monster
 

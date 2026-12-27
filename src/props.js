@@ -2,6 +2,7 @@
 // town: houses, trees, gates, shops, giant mushrooms. square: fountain, mill, walls, torches, banners, hay, burrows.
 // areas: headstones, lanterns, crystals, rails and cart, pumpkins, scarecrows, pond, snowmen.
 // fields: windmill, sacks, bales, coop, hens, fence, wheat, and everything along the creek.
+// hollow: moon well, orb lamps, fruit trees, forge, mine timbers, night market.
 // If a file is missing, hasProps() is false for its pieces and their builders draw the simple version instead.
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
@@ -9,7 +10,7 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { finish, addGlow } from './sculpted.js';
 import { BLOCK, blockOf, tagBlock } from './optimize.js';
 
-const FILES = ['town', 'square', 'areas', 'fields'];
+const FILES = ['town', 'square', 'areas', 'fields', 'hollow'];
 const sources = new Map();   // piece -> the shape as it came from Blender
 const shapes = new Map();    // piece + colour -> the shape as the game draws it, shared by every copy
 
