@@ -11,7 +11,7 @@ try{const T=performance.now();const until=async(f,n)=>{while(!f()){if(performanc
  const G=()=>f.contentWindow;await until(()=>G().game&&G().booted,'guest');hook(G(),'guest');
  document.getElementById('host').click();await until(()=>game.coop.code&&game.coop.host(),'room');
  const gd=G().document;gd.getElementById('code').value=game.coop.code;gd.getElementById('join').click();await until(()=>game.coop.mates.size===1,'join');
- gd.querySelector('.hero[data-hero=tinker]').click();await until(()=>!game.coop.clashes().length,'another hero');   // both came as Thornguard, and no game starts like that
+ gd.querySelector('.hero[data-hero=tinker]').click();await until(()=>!game.coop.clashes?.().length,'another hero');   // both came as Thornguard, and no game starts like that
  game.mapId=Q.get('map')||'town';document.getElementById('start').click();await until(()=>G().game.state==='playing','start');
  game.waves.empty=true;game.waves.active=true;game.player.maxHp=game.player.hp=1e9;
  const g=game,h=G().game;g.renderer.setAnimationLoop(null);h.renderer.setAnimationLoop(null);

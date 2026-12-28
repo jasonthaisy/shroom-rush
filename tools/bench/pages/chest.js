@@ -28,7 +28,8 @@ try{const T=performance.now();const until=async(f,n)=>{while(!f()){if(performanc
  const add=async()=>{const f=document.createElement('iframe');f.src=location.pathname+'?debug&local&inner';f.style.cssText='position:fixed;left:0;top:0;width:960px;height:540px;z-index:99;border:0';document.body.append(f);
   const G=()=>f.contentWindow;await until(()=>G().game&&G().booted,'guest');hook(G(),'guest');const n=g.coop.mates.size,d=G().document;d.getElementById('code').value=g.coop.code;d.getElementById('join').click();await until(()=>g.coop.mates.size===n+1,'join');return G();};
  g.setState('menu');document.getElementById('host').click();await until(()=>g.coop.code&&g.coop.host(),'room');
- const A=await add();document.getElementById('grief').checked=true;document.getElementById('start').click();await until(()=>A.game.state==='playing','start');
+ const A=await add();A.document.querySelector('.hero[data-hero=tinker]').click();await until(()=>!g.coop.clashes?.().length,'another hero');   // no game starts with two of a hero
+ document.getElementById('grief').checked=true;document.getElementById('start').click();await until(()=>A.game.state==='playing','start');
  const a=A.game;a.renderer.setAnimationLoop(null);all.push(a);const msg=x=>(x===g?document:x===a?A.document:B.document).getElementById('msg').textContent;let B;
  for(const x of all){calm(x);go(x,x===g?1.8:-1.8);}await run(.5);
  E(g);await run(4.3);ck.guestSees=say(a);ck.sameGun=box(a)?.gun===box(g).gun;
