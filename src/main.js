@@ -534,12 +534,21 @@ function step(dt) {
 
 // shootable monster shots (homing planes and the like): the host applies it, a guest asks the host to
 // shove a monster along the ground (a wind-up shot); bosses and flyers stand firm. A guest only sends it: the host moves the monster.
-game.pushMonster = (m, dx, dz, stun = 0) => {
-  if (m.boss || m.airborne || m.fly) return;
+// charge: Thornguard's, which also moves flyers; a guest sends that one at once, since no damage goes with it
+game.pushMonster = (m, dx, dz, stun = 0, charge) => {
+  if (m.boss || m.airborne || (m.fly && !charge)) return;
   if (stun) m.stun = Math.max(m.stun || 0, stun);
+  if (charge && coop.guest()) { coop.affect(m, { push: [dx, dz], stun }); return; }
   if (coop.guest()) { const q = m.netPush || (m.netPush = [0, 0]); q[0] += dx; q[1] += dz; return; }
-  const n = Math.ceil(Math.hypot(dx, dz) / 0.5);   // small steps so a shove can't skip through a wall
-  for (let i = 0; i < n; i++) { m.pos.x += dx / n; m.pos.z += dz / n; game.map.collide(m.pos, Math.min(m.r, 0.9)); }
+  if (m.out || m.tun || m.entry?.boards > 0) return;   // still on its way through a hole: it stays there
+  const n = Math.ceil(Math.hypot(dx, dz) / 0.5), over = m.fly && m.kind !== 'flutterbook';   // small steps so a shove can't skip through a wall; most flyers are above them
+  for (let i = 0; i < n; i++) {
+    const { x, z } = m.pos;
+    m.pos.x += dx / n; m.pos.z += dz / n;
+    if (over) continue;
+    game.map.collide(m.pos, Math.min(m.r, 0.9));
+    if (charge && game.map.solidAt(m.pos.x, m.pos.z)) { m.pos.x = x; m.pos.z = z; break; }   // a gap too tight for it: stop in front
+  }
 };
 // stop a monster for a while; ice: it is frozen (m.ice, sent to everyone, is for the look). The longer stun wins.
 game.stunMonster = (m, time, ice) => {

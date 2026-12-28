@@ -109,17 +109,20 @@ export function createAbility(game, id) {
   const run = {
     guard() {
       const p = game.player;
-      for (const m of within(p.pos, 1.6)) if (!touched.has(m)) {
+      const x = Math.sin(p.yaw), z = Math.cos(p.yaw), dust = [0xd8c8a0, 0xffffff];
+      if (p.dash) { p.dash.x = x; p.dash.z = z; }   // it goes where you look
+      // everyone near is shoved along, once per charge. It only hurts when you play alone
+      for (const m of within(p.pos, 4)) if (!touched.has(m)) {
         touched.add(m);
-        game.hitMonster(m, 220 * power());
-        if (!m.boss && !m.airborne) {      // knock them back
-          m.pos.x += Math.sin(p.yaw) * 3;
-          m.pos.z += Math.cos(p.yaw) * 3;
-          game.map.collide(m.pos, Math.min(m.r, 0.9));
-          m.stun = 1.2;
-        }
+        if (!game.coop?.on()) game.hitMonster(m, 220 * 0.45 * power());
+        if (!game.monsters.list.includes(m)) continue;
+        game.pushMonster(m, x * 6, z * 6, 1.5, true);
       }
-      game.fx.burst(p.pos.clone().setY(floor(p.pos) + 0.2), [0xd8c8a0, 0xffffff], 2, 2, 0.15);
+      game.fx.burst(p.pos.clone().setY(floor(p.pos) + 0.2), dust, 2, 2, 0.15);
+      const side = new THREE.Vector3(p.pos.x, 0, p.pos.z);   // dust on both sides shows how wide it reaches
+      side.x += z * (tick < 0 ? 3.4 : -3.4); side.z -= x * (tick < 0 ? 3.4 : -3.4);
+      if (tick < 0) tick = 0.04;
+      game.fx.burst(side.setY(floor(side) + 0.2), dust, 1, 1.5, 0.15);
     },
     ranger(dt) {
       if (tick <= 0) {

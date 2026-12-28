@@ -133,7 +133,7 @@ export function createCoop(game, hooks) {
         }
         if (d.t === 'stun' && mon) mon.stun = Math.max(mon.stun || 0, d.stun);
         if (d.t === 'affect' && mon && !mon.hidden) {   // a guest's ability without damage: shove, stun, freeze
-          if (d.push) game.pushMonster(mon, d.push[0], d.push[1], 0);
+          if (d.push) game.pushMonster(mon, d.push[0], d.push[1], 0, true);
           if (d.stun) game.stunMonster(mon, d.stun, d.ice);
         }
         if (d.t === 'shothit') { const s = game.monsters.shots.find(x => x.id === d.id && x.shootable); if (s) game.monsters.onShotHit(s); }

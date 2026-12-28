@@ -1,7 +1,7 @@
 // The five playable classes. Everyone uses the same guns; perks and Q abilities set them apart.
 export const HEROES = [
   { id: 'guard', name: 'Thornguard', role: 'Tank', model: 'character-knight', perk: 'More health, a bit slower', hp: 140, speed: 0.9,
-    ability: { name: 'Bulwark Charge', text: 'Ram through with a shield', cooldown: 16 } },
+    ability: { name: 'Bulwark Charge', text: 'Steer it to shove monsters away', cooldown: 16 } },
   { id: 'ranger', name: 'Arrowleaf', role: 'Sharpshooter', model: 'character-male-f', perk: 'Extra damage from far away', far: 1.35,
     ability: { name: 'Arrow Rain', text: 'Shower arrows where you aim', cooldown: 20 } },
   { id: 'mage', name: 'Starcaller', role: 'Crowd control', model: 'character-alien', perk: 'Shorter cooldown, less health', hp: 80,
