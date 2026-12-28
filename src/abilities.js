@@ -15,8 +15,8 @@ export function createAbility(game, id) {
   const power = () => 1 + 0.14 * Math.max(0, game.waves.wave - 1);
   const floor = pos => game.map.heightAt(pos.x, pos.z);   // effects are drawn on the floor they happen on; what they hit does not depend on height
   const within = (pos, radius) => game.monsters.list.filter(m => !m.hidden && Math.hypot(m.pos.x - pos.x, m.pos.z - pos.z) < radius + m.r);
-  const blast = (pos, radius, damage, color, icy) => {
-    for (const m of within(pos, radius)) game.hitMonster(m, damage * power());
+  const blast = (pos, radius, damage, color, icy, grow = power()) => {
+    for (const m of within(pos, radius)) game.hitMonster(m, damage * grow);
     const shell = blastDome(color, icy);
     shell.position.set(pos.x, floor(pos) + 0.3, pos.z);
     game.fx.play(shell, 0.45, it => {
@@ -70,8 +70,9 @@ export function createAbility(game, id) {
     },
     mage() {
       const p = game.player;
-      blast(p.pos, 12, 90, 0x9ae8ff, true);
-      for (const m of within(p.pos, 12)) m.stun = m.boss ? 1.5 : 4.5;
+      // it freezes rather than hurts: its damage grows much slower than the monsters' health
+      blast(p.pos, 12, 30, 0x9ae8ff, true, 1 + 0.05 * Math.max(0, game.waves.wave - 1));
+      for (const m of within(p.pos, 12)) game.stunMonster(m, m.boss ? 1.5 : 4.5, true);
       time = 0.5;
     },
     rogue() {

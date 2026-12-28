@@ -13,6 +13,7 @@ import { createWaves, POWERUPS } from './waves.js';
 import { GLARE_BACK, REFLECT_CAP } from './funhouse.js';
 import { GUNS, newGun, fire } from './weapons.js';
 import { createFx } from './fx.js';
+import { freezeLook } from './frost.js';
 import { PRANKS, IMMUNE, createPrankLooks } from './pranks.js';
 import { makeSky } from './scenery.js';
 import { ITEMS, createItems } from './items.js';
@@ -134,17 +135,21 @@ function buildStations(map) {
 // Building and drawing a monster type for the first time takes long enough to feel (Mirage most of all). So each type
 // of the chosen map is drawn once, far too small to see, one type per frame while the menu or the first countdown is up.
 const warmed = new Set();
-let warming = [], warmRig = null;
+let warming = [], warmRig = null, warmPlain = null;
 function warmMap() {
   const funhouse = t => FUNHOUSE_MODELS.has(t.replace('g-', '')) || t.endsWith('cottonsheep');
   warming = Object.keys(TYPES).filter(t => !warmed.has(t) && funhouse(t) === (game.mapId === 'mansion'));
 }
 function warmNext() {
+  const plain = warmPlain;
+  warmPlain = null;
+  if (plain && freezeLook(plain)) return;   // once more in its icy coat, if that is a new one
   if (warmRig) { scene.remove(warmRig); warmRig = null; }
   const type = warming.shift();
   if (!type) return;
   warmed.add(type);
-  warmRig = makeMonster(type).root;
+  warmPlain = makeMonster(type);
+  warmRig = warmPlain.root;
   warmRig.traverse(o => { o.visible = true; });   // also the pieces that only show now and then
   warmRig.scale.setScalar(1e-4);
   camera.getWorldDirection(warmRig.position).multiplyScalar(3).add(camera.position);

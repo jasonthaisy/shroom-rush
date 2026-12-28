@@ -79,6 +79,11 @@ export function createFx(scene, floorAt) {
 
   return {
     burst,
+    // one snowflake drifting down to `low`; it flies with the other bits, so snow costs no draw calls of its own
+    flake(x, y, z, low, c, size) {
+      const { list } = bits[Math.random() * 2 | 0];
+      if (list.length < MAX) list.push({ low: low + 0.05, x, y, z, vx: (Math.random() - 0.5) * 0.5, vy: -0.9, vz: (Math.random() - 0.5) * 0.5, r: 0, s: size * (0.7 + Math.random() * 0.6), life: Math.min(1.6, Math.max(0.5, (y - low) / 1.6)), c, g: 1 });
+    },
     // animate an existing object for a while, then remove it
     play(object, life, update, done) { add(object, life, update); items.at(-1).done = done; },
     flash(pos, color) {

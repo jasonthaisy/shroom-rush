@@ -4,6 +4,7 @@ import { CELL, N, toCell, cellMid } from './map.js';
 import { sfx } from './audio.js';
 import { animateMonster, farewell } from './animate.js';
 import { discard, fizzBand } from './effects.js';
+import { frost, thawLook } from './frost.js';
 import { SPORES, BOMB, PATCH, CONFETTI_BOMB, SLIME, poolMesh, warnRing } from './hazards.js';
 import { addGrumpTypes, grumpyTrick, snowWallMesh } from './grumpy.js';
 import { CONFETTI, FUNHOUSE_KINDS, funhouseTrick, funhouseScale, funhouseHurt, crackOpen, funhouseWorld, hideArena, lookMesh, calmPlane } from './funhouse.js';
@@ -540,7 +541,9 @@ export function createMonsters(scene, map, fx) {
 
       // waiting at a boarded entrance
       if (m.entry && m.entry.boards > 0) {
-        m.entry.timer += dt;
+        m.stun = Math.max(0, (m.stun || 0) - dt);
+        m.ice = Math.max(0, (m.ice || 0) - dt);
+        if (!m.stun) m.entry.timer += dt;   // frozen: no pulling at the boards
         if (m.out) outPlace(m);
         animateMonster(m, dt, m.out ? outLook(m) : goal);
         if (m.entry.timer > 1.6) { m.entry.timer = 0; map.setBoards(m.entry, m.entry.boards - 1); }
@@ -660,6 +663,7 @@ export function createMonsters(scene, map, fx) {
     }
     updateHazards(dt, awake, hit);
     updateBands(dt);
+    frost(list, dt, fx);
   }
 
   // Jellybuns hop for real: a steady beat, or random heights and pace when grumpy
@@ -700,6 +704,7 @@ export function createMonsters(scene, map, fx) {
     // defeated mid-leap: settle on the landing spot so nothing ends up out of reach
     if (m.airborne) m.pos.copy(m.to);
     const at = m.bodyPos(), spot = roomSpot(m);
+    thawLook(m.model);
     hideArena(m);
     if (!crackOpen(fx, m, at)) sfx.poof();
     if (m.ring) scene.remove(m.ring);
@@ -732,6 +737,7 @@ export function createMonsters(scene, map, fx) {
   function vanish(m) {
     if (m.fake) { shatterFake(m); return; }
     list.splice(list.indexOf(m), 1);
+    thawLook(m.model);
     hideArena(m);
     if (!crackOpen(fx, m, m.bodyPos())) sfx.poof();
     farewell(fx, m, m.bodyPos(), 0.6);
@@ -751,6 +757,7 @@ export function createMonsters(scene, map, fx) {
       tunnelLook(m);
       outSize(m);
     }
+    frost(list, dt, fx);
   }
 
   function clear() {
