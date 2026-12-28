@@ -278,6 +278,7 @@ export function createMonsters(scene, map, fx) {
   function outTurn(m, dt) {
     if (!m.out) return false;
     m.stun = Math.max(0, (m.stun || 0) - dt);
+    m.ice = Math.max(0, (m.ice || 0) - dt);
     m.slow = Math.max(0, (m.slow || 0) - dt);
     if (!m.stun) m.out.d = Math.min(m.out.s.wall.gap, m.out.d + Math.max(2, m.speed) * (m.slow ? 0.4 : 1) * dt);
     outPlace(m);
@@ -558,6 +559,7 @@ export function createMonsters(scene, map, fx) {
       const floorY = map.heightAt(m.pos.x, m.pos.z);
       const toGoal = Math.hypot(goal.x - m.pos.x, goal.z - m.pos.z);
       m.stun = Math.max(0, (m.stun || 0) - dt);
+      m.ice = Math.max(0, (m.ice || 0) - dt);
       m.slow = Math.max(0, (m.slow || 0) - dt);
       if (m.kind === 'jelly' && !m.airborne && !m.hidden) hopJelly(m, dt);
       // flyers head straight there, over walls and props

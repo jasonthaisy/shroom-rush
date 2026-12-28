@@ -125,18 +125,22 @@ export function createCoop(game, hooks) {
         if (game.state === 'menu') return;
         const mon = d.id && game.monsters.list.find(x => x.id === d.id);
         if (d.t === 'hit' && mon) {
-          if (d.stun) mon.stun = d.stun;
+          if (d.stun) mon.stun = Math.max(mon.stun || 0, d.stun);   // the longer one wins
           if (d.push) game.pushMonster(mon, d.push[0], d.push[1], 0);   // a guest's wind-up shot: the host moves it
           game.credit = id;
           game.hitMonster(mon, d.dmg, d.cap, true, d.drill ? { drill: true } : d.gun ? {} : undefined, true);
           game.credit = null;
         }
-        if (d.t === 'stun' && mon) mon.stun = d.stun;
+        if (d.t === 'stun' && mon) mon.stun = Math.max(mon.stun || 0, d.stun);
+        if (d.t === 'affect' && mon && !mon.hidden) {   // a guest's ability without damage: shove, stun, freeze
+          if (d.push) game.pushMonster(mon, d.push[0], d.push[1], 0);
+          if (d.stun) game.stunMonster(mon, d.stun, d.ice);
+        }
         if (d.t === 'shothit') { const s = game.monsters.shots.find(x => x.id === d.id && x.shootable); if (s) game.monsters.onShotHit(s); }
         if (d.t === 'volley') { drawVolley(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
         if (d.t === 'shot') { drawShot(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
         if (d.t === 'itemfx') { hooks.itemFx(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
-        if (d.t === 'wake') c.wake(d.who);
+        if (d.t === 'wake') c.wake(d.who, d.share);
         if (d.t === 'prank') { if (d.who === 'host') hooks.prank(d.fx, d.from, d.dir); else link.send(d.who, d); }
         if (d.t === 'chest' && !m.down) {
           if (d.take) game.chests.take(d.i, id, m.hero);
@@ -161,7 +165,7 @@ export function createCoop(game, hooks) {
     const w = game.waves, list = game.monsters.list;
     return {
       t: 'snap',
-      mon: list.map(m => [m.id, m.type, round(m.pos.x), round(m.pos.y), round(m.pos.z), round(m.hp), m.state, m.hidden ? 1 : 0, round(m.stateT), round(m.stun || 0), m.airborne ? 1 : 0, round(m.squash), m.maxHp, m.out ? [game.map.spawns.indexOf(m.out.s), round(m.out.d), round(m.out.side)] : 0]),
+      mon: list.map(m => [m.id, m.type, round(m.pos.x), round(m.pos.y), round(m.pos.z), round(m.hp), m.state, m.hidden ? 1 : 0, round(m.stateT), round(m.stun || 0), m.airborne ? 1 : 0, round(m.squash), m.maxHp, m.out ? [game.map.spawns.indexOf(m.out.s), round(m.out.d), round(m.out.side)] : 0, round(m.ice || 0)]),
       wave: w.wave, active: w.active, rest: round(w.rest), left: w.left(),
       players: [['host', me()], ...[...c.mates].map(([id, m]) => [id, { hero: m.hero, x: m.want.x, y: m.want.y, z: m.want.z, yaw: m.yaw, pitch: m.pitch, down: m.down, brave: m.brave ? 1 : 0, gun: m.gun, lure: null, item: m.item || null, fx: m.fx }])],
       boards: game.map.spawns.map(s => s.boards),
@@ -196,12 +200,12 @@ export function createCoop(game, hooks) {
     if (d.t === 'snap') {
       const seen = new Set();
       const known = new Map(mons.list.map(m => [m.id, m]));
-      for (const [id, type, x, y, z, hp, state, hidden, stateT, stun, airborne, squash, maxHp, out] of d.mon) {
+      for (const [id, type, x, y, z, hp, state, hidden, stateT, stun, airborne, squash, maxHp, out, ice] of d.mon) {
         if (!TYPES[type]) continue;
         let m = known.get(id);
         if (!m) { m = mons.spawn(type, x, z, 1, 1, null); m.id = id; m.want = new THREE.Vector3(x, y, z); }
         m.want.set(x, y, z);
-        Object.assign(m, { hp, maxHp, state, hidden: !!hidden, stateT, stun, netStun: stun, airborne: !!airborne, squash: Math.max(m.squash, squash) });
+        Object.assign(m, { hp, maxHp, state, hidden: !!hidden, stateT, stun, netStun: stun, ice: ice || 0, airborne: !!airborne, squash: Math.max(m.squash, squash) });
         const s = out && game.map.spawns[out[0]];
         m.out = s ? { s, d: out[1], side: out[2] } : null;
         seen.add(id);
@@ -230,7 +234,7 @@ export function createCoop(game, hooks) {
     if (d.t === 'reveal' && game.map.reveal()) game.ui.message(game.map.revealText || 'The trees past the Old Mill are parting…', 5);
     if (d.t === 'hurt') hooks.hurt(d.dmg, d.chill, d.push && new THREE.Vector3(d.push[0], 0, d.push[1]), d.steal, d.fx);
     if (d.t === 'kill') hooks.killReward(d.coins, d.at);
-    if (d.t === 'revive') hooks.revive();
+    if (d.t === 'revive') hooks.revive(d.share);
     if (d.t === 'over') hooks.over(d.wave);
     if (d.t === 'power') hooks.power(d.type);
     if (d.t === 'item') hooks.gotItem(d.kind);
@@ -322,7 +326,10 @@ export function createCoop(game, hooks) {
     if (!c.on() || c.lobby || !link) return;
     if (c.host()) link.all(d); else link.send(d);
   };
-  c.wakeMate = id => c.host() ? c.wake(id) : link.send({ t: 'wake', who: id });
+  // sent at once: the next snapshot would undo a stun that is only set here
+  c.affect = (m, { push, stun, ice }) => link.send({ t: 'affect', id: m.id, stun: stun || 0, ice: ice ? 1 : 0, ...(push && { push: [round(push[0]), round(push[1])] }) });
+  // share: how much of their health they wake with (half if not given)
+  c.wakeMate = (id, share) => c.host() ? c.wake(id, share) : link.send({ t: 'wake', who: id, share });
   c.prank = (who, fx, dir) => {
     const d = { t: 'prank', who, fx, from: game.player.info.id, dir: [round(dir.x), round(dir.z)] };
     if (c.host()) link.send(who, d); else link.send(d);
@@ -346,8 +353,7 @@ export function createCoop(game, hooks) {
       game.prompt = reviving ? `Waking ${heroInfo(near.hero).name}… ${Math.round(reviving / 2.5 * 100)}%` : `[Hold E] Wake ${heroInfo(near.hero).name}`;
       if (reviving >= 2.5) {
         reviving = 0;
-        if (c.host()) link.send(near.id, { t: 'revive' });
-        else link.send({ t: 'wake', who: near.id });
+        c.wakeMate(near.id);
       }
     } else reviving = 0;
     if ((timer -= dt) > 0) return;
@@ -359,6 +365,6 @@ export function createCoop(game, hooks) {
     }
   };
   // a guest waking someone goes through the host
-  c.wake = who => { if (who === 'host') hooks.revive(); else link.send(who, { t: 'revive' }); };
+  c.wake = (who, share) => { if (who === 'host') hooks.revive(share); else link.send(who, { t: 'revive', share }); };
   return c;
 }

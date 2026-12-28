@@ -541,6 +541,12 @@ game.pushMonster = (m, dx, dz, stun = 0) => {
   const n = Math.ceil(Math.hypot(dx, dz) / 0.5);   // small steps so a shove can't skip through a wall
   for (let i = 0; i < n; i++) { m.pos.x += dx / n; m.pos.z += dz / n; game.map.collide(m.pos, Math.min(m.r, 0.9)); }
 };
+// stop a monster for a while; ice: it is frozen (m.ice, sent to everyone, is for the look). The longer stun wins.
+game.stunMonster = (m, time, ice) => {
+  if (coop.guest()) coop.affect(m, { stun: time, ice });
+  m.stun = Math.max(m.stun || 0, time);
+  if (ice) m.ice = Math.max(m.ice || 0, time);
+};
 game.shotHit = shot => { if (coop.guest()) coop.claimShot(shot.id); else game.monsters.onShotHit(shot); };
 
 game.hurt = (...args) => hurt(...args);   // for tests (window.game is only exposed with ?debug)
@@ -594,11 +600,11 @@ function prank(kind, from, dir) {
   sfx[P.sound]();
   if (P.verb) ui.message(`${heroInfo(from).name} ${P.verb} you!`, 2);
 }
-function revive() {
+function revive(share) {
   const p = game.player;
   if (!p.down) return;
   p.down = false;
-  p.hp = p.maxHp / 2;
+  p.hp = p.maxHp * (share || 0.5);
   p.stamina = SPRINT.max; p.sprintLock = 0;
   p.sinceHurt = 0;
   p.hero.root.rotation.z = 0;

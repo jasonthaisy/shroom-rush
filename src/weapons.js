@@ -186,7 +186,7 @@ export function fire(game, gun, charge = 0) {
       for (const m of [...monsters.list]) {
         const dist = m.bodyPos().distanceTo(end) - m.bodyR;
         if (dist >= gun.splash) continue;
-        if (gun.root) m.stun = m.boss ? 0.4 : gun.root;
+        if (gun.root) m.stun = Math.max(m.stun || 0, m.boss ? 0.4 : gun.root);
         game.hitMonster(m, gun.dmg * (1 - Math.max(0, dist) / gun.splash * 0.5), false, false, gun);
       }
     } else {
