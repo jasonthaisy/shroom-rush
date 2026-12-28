@@ -348,12 +348,13 @@ export function createCoop(game, hooks) {
     // hold E beside a sleepy teammate to wake them
     const p = game.player;
     const near = [...c.mates.values()].find(m => m.down && m.pos.distanceTo(p.pos) < 2.5);
+    const { time, share } = p.info.wake || { time: 2.5 };   // Tinker is quicker, and wakes them with full health
     if (near && !p.down) {
       reviving = game.keys.KeyE ? reviving + dt : 0;
-      game.prompt = reviving ? `Waking ${heroInfo(near.hero).name}… ${Math.round(reviving / 2.5 * 100)}%` : `[Hold E] Wake ${heroInfo(near.hero).name}`;
-      if (reviving >= 2.5) {
+      game.prompt = reviving ? `Waking ${heroInfo(near.hero).name}… ${Math.round(reviving / time * 100)}%` : `[Hold E] Wake ${heroInfo(near.hero).name}`;
+      if (reviving >= time) {
         reviving = 0;
-        c.wakeMate(near.id);
+        c.wakeMate(near.id, share);
       }
     } else reviving = 0;
     if ((timer -= dt) > 0) return;

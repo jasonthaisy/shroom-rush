@@ -181,7 +181,7 @@ function newGame() {
   game.ability?.clear();
   coop?.mates.forEach(x => x.model = (x.model && (x.model.anim.stop(), scene.remove(x.model.hero.root), freeLabels(x.model.tag)), null));
   game.ability = createAbility(game, ui.hero);
-  game.guns = [issue('acorn')];
+  game.guns = [newGun('acorn')];
   game.player.equip('acorn');
   const start = game.map.start;
   if (start) { game.player.pos.set(start.x, game.map.heightAt(start.x, start.z), start.z); game.player.yaw = start.yaw; }
@@ -223,12 +223,6 @@ function play() {
 }
 
 function earn(n) { game.coins += Math.round(n * (game.player.info.coins || 1) * (game.power.double > 0 ? 2 : 1)); }
-// a new gun, with the class ammo bonus applied
-function issue(id) {
-  const gun = newGun(id);
-  gun.reserve = gun.ammo = Math.round(gun.reserve * (game.player.info.reserve || 1));
-  return gun;
-}
 
 // quiet hits come from lingering abilities: no hit coins, sounds or numbers
 // `claimed` is a hit a guest already scaled with damageScale before sending it to the host
@@ -327,7 +321,7 @@ function updateDrops(dt) {
 }
 
 function give(id) {
-  const gun = issue(id);
+  const gun = newGun(id);
   if (game.guns.length < 2) { game.guns.push(gun); game.slot = game.guns.length - 1; }
   else game.guns[game.slot] = gun;
   game.reloading = 0;
@@ -348,7 +342,7 @@ function reload() {
   const g = game.guns[game.slot];
   if (game.reloading > 0 || g.clip >= g.mag || g.ammo <= 0) return;
   game.wind = 0;
-  game.reloading = game.reloadTotal = g.reload * (game.player.info.reload || 1) * (game.player.perks.quick ? 0.6 : 1);
+  game.reloading = game.reloadTotal = g.reload * (game.player.perks.quick ? 0.6 : 1);
   sfx.reload();
 }
 function pay(cost) {
