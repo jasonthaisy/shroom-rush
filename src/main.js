@@ -672,12 +672,14 @@ function openDev() {
   // in co-op only the host can use it, from the lobby, so a second tab can join and test
   if (!onLocalhost || coop.guest() || (coop.host() && game.state !== 'menu')) return;
   if (game.state === 'playing') setState('paused');
-  document.getElementById('devclass').value = ui.hero;
+  const pick = document.getElementById('devclass');
+  pick.value = ui.hero;
+  for (const o of pick.options) o.disabled = !!coop.taken(o.value);
   dev.classList.toggle('hidden');
 }
 function startAt() {
   const wave = Math.max(1, Math.min(99, +document.getElementById('devwave').value || 1));
-  ui.hero = document.getElementById('devclass').value;
+  coop.pick(document.getElementById('devclass').value);   // stays the same if a teammate has just taken it
   dev.classList.add('hidden');
   if (coop.host()) { coop.lobby = true; coop.grief = document.getElementById('devgrief').checked; }
   loadMap(document.getElementById('devmap').value);
@@ -755,6 +757,10 @@ addEventListener('blur', () => { if (game.state === 'playing' && !coop.on()) set
 const note = text => { $('netnote').textContent = text; };
 function lobby() {
   const inRoom = coop.on();
+  ui.cards(coop.taken, inRoom);
+  ui.players(coop.seats, coop.myId());
+  $('blurb').classList.toggle('hidden', inRoom);
+  $('waiting').classList.toggle('hidden', !coop.guest());
   $('joinrow').classList.toggle('hidden', inRoom);
   $('host').classList.toggle('hidden', inRoom);
   $('leave').classList.toggle('hidden', !inRoom);
@@ -766,7 +772,7 @@ function lobby() {
   $('maps').classList.toggle('hidden', coop.guest());   // the host picks the map
   $('start').textContent = coop.host() ? (coop.lobby ? 'Start co-op' : 'Restart co-op') : 'Play solo';
   if (coop.host()) note(`Room code: ${coop.code} · ${coop.mates.size + 1} of ${MAX_PLAYERS} players`);
-  else if (coop.guest()) note(`In room ${coop.code}. Waiting for the host to start…`);
+  else if (coop.guest()) note(`Room code: ${coop.code}${coop.why && ` · ${coop.why}`}`);
 }
 function startRun() {
   if (coop.host()) { coop.lobby = true; coop.grief = $('grief').checked; }
@@ -796,10 +802,11 @@ const coop = createCoop(game, {
     initAudio();
     d.gates.forEach((open, i) => { if (open) game.map.openGate(game.map.gates[i]); });
     if (!d.sealed) game.map.reveal();
-    ui.message('Click to take aim', 4);
+    ui.message(`${coop.why} Click to take aim`.trim(), 4);
   },
 });
 game.coop = coop;
+ui.pick = coop.pick;
 // share my bullet trails with teammates (trails that arrive from them pass remote = true)
 const drawTracer = fx.tracer;
 fx.tracer = (a, b, color, remote) => { drawTracer(a, b, color); if (!remote) coop.shot(a, b, color); };

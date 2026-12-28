@@ -55,15 +55,19 @@
 
 <div id="menu" class="screen">
   <div id="titlebox"><p id="netnote"></p><h1>SHROOM RUSH</h1></div>
-  <p>Mossbell Village is full of very bouncy visitors. Pick a class and send them home.</p>
+  <div id="players"></div>
+  <p id="blurb">Mossbell Village is full of very bouncy visitors. Pick a class and send them home.</p>
   <div id="heroes"></div>
   <div id="maps">
     <button class="map sel" data-map="town"><b>Shroom Town <i class="easy">EASY</i></b></button>
     <button class="map" data-map="mansion"><b>Funhouse Mansion <i class="mid">INTERMEDIATE</i></b></button>
   </div>
   <div id="actions">
-    <button id="start">Play solo</button>
-    <span class="or" id="or">or play with friends</span>
+    <div id="play">
+      <button id="start">Play solo</button>
+      <span id="waiting" class="hidden">Waiting for the host to start…</span>
+      <span class="or" id="or">or play with friends</span>
+    </div>
     <div id="coop">
       <button id="host">Host co-op</button>
       <span id="joinrow"><input id="code" maxlength="5" placeholder="CODE" autocomplete="off"><button id="join">Join</button></span>

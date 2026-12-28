@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { hostRoom, joinRoom, roomCode } from './net.js';
 import { makeHero, createHeroAnimator } from './characters.js';
-import { heroInfo } from './classes.js';
+import { heroInfo, HEROES } from './classes.js';
 import { makeGun, label, freeLabels, part } from './models.js';
 import { snowWallMesh } from './grumpy.js';
 import { lookMesh } from './funhouse.js';
@@ -13,13 +13,16 @@ import { sfx } from './audio.js';
 import { GUNS, launchVolley } from './weapons.js';
 
 export const MAX_PLAYERS = 5;
+// lobby names, one word from each; at least MAX_PLAYERS of both
+const MOODS = ['Happy', 'Sleepy', 'Bouncy', 'Angry', 'Giggly', 'Fuzzy', 'Brave', 'Dizzy', 'Hungry', 'Sneaky', 'Jolly', 'Wobbly', 'Shy', 'Speedy', 'Silly', 'Cosy'];
+const CRITTERS = ['Mushroom', 'Caterpillar', 'Acorn', 'Snail', 'Hedgehog', 'Beetle', 'Ladybug', 'Toad', 'Squirrel', 'Bumblebee', 'Pumpkin', 'Firefly', 'Radish', 'Bunny', 'Pinecone', 'Otter'];
 const RATE = 1 / 15;
 const round = v => Math.round(v * 100) / 100;
 const heading = v => { const n = v.length() || 1; return [round(v.x / n), round(v.y / n), round(v.z / n)]; };
 
 export function createCoop(game, hooks) {
-  const c = { role: null, code: '', mates: new Map(), lobby: false, grief: false };
-  let link = null, timer = 0, reviving = 0, ghosts = [];
+  const c = { role: null, code: '', mates: new Map(), lobby: false, grief: false, seats: {}, why: '' };
+  let link = null, timer = 0, reviving = 0, ghosts = [], myName = '', asked = null;   // asked: the hero a guest wants and has no answer for yet
   const drops = new Map();   // a guest's copies of the host's drops, by kind and place, so they keep spinning between messages
 
   c.on = () => c.role !== null;
@@ -84,6 +87,46 @@ export function createCoop(game, hooks) {
     Object.assign(m, { yaw: s.yaw, pitch: s.pitch, down: s.down, brave: !!s.brave, gun: s.gun, fx: s.fx || null, fizz: !!s.fz, item: s.item || null, lure: s.lure ? new THREE.Vector3(s.lure[0], 0, s.lure[1]) : null });
   }
 
+  // ---------- who is who: a name for the lobby, and one hero per player ----------
+  // The host decides and tells everyone. c.seats: player id -> { name, hero }. A mate has no seat until their hello.
+  const holder = hero => Object.keys(c.seats).find(id => c.seats[id].hero === hero);
+  c.taken = hero => { const id = holder(hero); return id !== undefined && id !== c.myId() ? c.seats[id].name : null; };   // the name of the teammate who has it
+  function freshName() {
+    const used = new Set([myName, ...[...c.mates.values()].map(m => m.name)].filter(Boolean).flatMap(n => n.split(' ')));   // no word twice in a room
+    const any = list => { const left = list.filter(w => !used.has(w)); return left[Math.random() * left.length | 0]; };
+    return `${any(MOODS)} ${any(CRITTERS)}`;
+  }
+  function shareSeats() {
+    c.seats = { host: { name: myName, hero: game.ui.hero } };
+    for (const [id, m] of c.mates) if (m.pick) c.seats[id] = { name: m.name, hero: m.pick };
+    link?.all({ t: 'seats', seats: c.seats });
+    hooks.lobbyChanged();
+  }
+  function grant(id, m, wish) {
+    const free = h => { const by = holder(h.id); return by === undefined || by === id; };
+    const got = HEROES.find(h => h.id === wish && free(h));
+    if (got || !m.pick) m.pick = (got || HEROES.find(free)).id;
+    m.name ||= freshName();
+    shareSeats();
+  }
+  // a click on a card: the host changes at once, a guest waits for the answer
+  c.pick = hero => {
+    if (c.guest()) { if (c.lobby) link.send({ t: 'pick', hero: asked = hero }); return; }
+    if (c.taken(hero)) return;
+    game.ui.hero = hero;
+    if (c.host()) shareSeats(); else hooks.lobbyChanged();
+  };
+  function seatsCame(d) {
+    c.seats = d.seats;
+    const mine = c.seats[link.id]?.hero;
+    if (mine) game.ui.hero = mine;
+    if (mine && asked && (mine === asked || c.taken(asked))) {   // the answer; otherwise it is news about someone else
+      c.why = mine === asked ? '' : `${heroInfo(asked).name} is taken, so you are ${heroInfo(mine).name}.`;
+      asked = null;
+    }
+    hooks.lobbyChanged();
+  }
+
   function clearDrops() {
     for (const { mesh } of drops.values()) game.scene.remove(mesh);
     drops.clear();
@@ -95,6 +138,9 @@ export function createCoop(game, hooks) {
     link = null;
     c.role = null;
     c.lobby = false;
+    c.seats = {};
+    c.why = myName = '';
+    asked = null;
     c.mates.forEach(undress);
     c.mates.clear();
   };
@@ -115,13 +161,14 @@ export function createCoop(game, hooks) {
         undress(m);
         c.mates.delete(id);
         game.ui.message('A teammate left');
-        hooks.lobbyChanged();
+        shareSeats();
       },
       message(id, d) {
         const m = c.mates.get(id);
         if (!m) return;
-        if (d.t === 'me') apply(m, d.s);
-        if (d.t === 'hello') { apply(m, d.s); if (!c.lobby) link.send(id, welcome()); hooks.lobbyChanged(); }
+        if (d.t === 'hello' && !m.pick) { grant(id, m, d.s.hero); if (!c.lobby) link.send(id, welcome()); }   // their hero first: the start builds their game
+        if (d.t === 'pick' && m.pick && c.lobby) grant(id, m, d.hero);   // never during a run
+        if ((d.t === 'me' || d.t === 'hello') && m.pick) apply(m, { ...d.s, hero: m.pick });
         if (game.state === 'menu') return;
         const mon = d.id && game.monsters.list.find(x => x.id === d.id);
         if (d.t === 'hit' && mon) {
@@ -152,6 +199,8 @@ export function createCoop(game, hooks) {
     });
     c.role = 'host';
     c.lobby = true;
+    myName = freshName();
+    shareSeats();
   };
   const welcome = () => ({ t: 'start', map: game.mapId, grief: c.grief, scrub: !!game.monsters.rules.scrub, gates: game.map.gates.map(g => g.open), sealed: game.map.gates.some(g => g.sealed) });
   c.start = () => { c.lobby = false; link.all(welcome()); };
@@ -189,12 +238,13 @@ export function createCoop(game, hooks) {
     });
     c.role = 'guest';
     c.lobby = true;
-    link.send({ t: 'hello', s: { hero: game.ui.hero, x: 0, y: 0, z: 7, yaw: 0, pitch: 0, down: false, gun: 'acorn', lure: null } });
+    link.send({ t: 'hello', s: { hero: asked = game.ui.hero, x: 0, y: 0, z: 7, yaw: 0, pitch: 0, down: false, gun: 'acorn', lure: null } });
   };
 
   function receive(d) {
     if (d.t === 'full') return hooks.closed(`That room already has ${MAX_PLAYERS} players.`);
-    if (d.t === 'start') { c.lobby = false; c.grief = !!d.grief; hooks.guestStart(d); return; }
+    if (d.t === 'seats') return seatsCame(d);
+    if (d.t === 'start') { c.lobby = false; c.grief = !!d.grief; hooks.guestStart(d); asked = null; c.why = ''; return; }
     if (game.state === 'menu' || c.lobby) return;
     const mons = game.monsters;
     if (d.t === 'snap') {
