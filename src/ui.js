@@ -56,13 +56,38 @@ export function createUI() {
       const pictures = portraits();
       for (const h of HEROES) {
         const b = document.createElement('button');
-        b.className = 'hero' + (h.id === ui.hero ? ' sel' : '');
-        b.innerHTML = `<img src="${pictures[h.id]}" alt=""><b>${h.name}</b><u>${h.role}</u>${h.perk}<em>Q: ${h.ability.name}</em>${h.ability.text}`;
-        b.onclick = () => { ui.hero = h.id; box.querySelectorAll('.hero').forEach(x => x.classList.toggle('sel', x === b)); };
+        b.className = 'hero';
+        b.dataset.hero = h.id;
+        b.innerHTML = `<span class="who"></span><img src="${pictures[h.id]}" alt=""><b>${h.name}</b><u>${h.role}</u>${h.perk}<em>Q: ${h.ability.name}</em>${h.ability.text}`;
+        b.onclick = () => ui.pick(h.id);
         box.appendChild(b);
       }
+      ui.cards(() => null);
       const best = localStorage.getItem('sporefall.best');
       text('best', best ? `Best wave: ${best}` : '');
+    },
+    // mark the chosen card, and grey the heroes that teammates have; taken(hero) gives the teammate's name
+    cards(taken, inRoom) {
+      for (const b of $('heroes').children) {
+        const mine = b.dataset.hero === ui.hero, by = taken(b.dataset.hero);
+        b.classList.toggle('sel', mine);
+        b.disabled = !!by;
+        b.querySelector('.who').textContent = by || (mine && inRoom ? 'You' : '');
+      }
+    },
+    // everybody in the room; textContent, since names come over the network
+    players(seats, me) {
+      const box = $('players');
+      box.textContent = '';
+      for (const [id, { name, hero }] of Object.entries(seats)) {
+        const row = document.createElement('div');
+        const add = (tag, words) => { const el = document.createElement(tag); el.textContent = words; row.appendChild(el); };
+        if (id === me) { row.className = 'me'; add('i', 'YOU'); }
+        add('b', name);
+        add('span', HEROES.find(h => h.id === hero)?.name || '');
+        if (id === 'host') add('em', 'HOST');
+        box.appendChild(row);
+      }
     },
     update(dt, g) {
       msgTime -= dt; hitTime -= dt;
