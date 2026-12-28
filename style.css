@@ -57,9 +57,9 @@ button:hover{background:#84734f}
 #hud::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;box-shadow:inset 0 0 140px #0007}
 #ability{left:50%;bottom:12px;transform:translateX(-50%);width:220px;text-align:center;font-size:14px}
 #abfill{height:100%;background:#3f8fd0}#abname{margin-bottom:4px}
-.hero{position:relative}.hero:disabled{cursor:not-allowed;background:#4a4438;border-color:#6f6654;color:#a59c86}.hero:disabled img{filter:grayscale(1) brightness(.6)}
-.who{position:absolute;left:14px;right:14px;top:62px;z-index:1;font:bold 15px/1.2 Verdana;color:#fff;text-shadow:0 0 4px #000,2px 2px 0 #000}
-.hero.sel .who{top:11px;left:auto;right:14px;padding:2px 8px;font-size:12px;background:#ffd83d;color:#3a2410;text-shadow:none;border-radius:3px}.who:empty{display:none}
+.hero{position:relative}.hero .you{position:absolute;top:11px;right:14px;z-index:1;padding:2px 8px;font-size:12px;line-height:1.5;background:#ffd83d;color:#3a2410;border-radius:3px}
+.who{position:absolute;left:11px;right:11px;bottom:calc(100% - 157px);padding:3px 0;font:bold 11px/1.35 Verdana;color:#fff;background:#14130cd0}.who:empty{display:none}.who span{display:block;white-space:nowrap}
+.hero.clash,.hero.clash.sel{border-color:#ff5a48;background:#6e3328}.hero.clash .who{background:#b3261ce0}
 #menu{justify-content:safe center;padding-top:46px}   /* in a low window the room code stays in reach */
 /* everybody in the room, on the lobby screen */
 #players{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}#players:empty{display:none}
@@ -67,6 +67,9 @@ button:hover{background:#84734f}
 #players b{font-size:15px;color:#ffe9a8}#players .me{border-color:#ffd83d;background:#6b5a2c}
 #players i,#players em{font:bold 11px Verdana;padding:2px 7px;border-radius:3px;background:#ffd83d;color:#3a2410}#players em{background:#8fd8ff;color:#0e2a3a}
 #play{display:flex;align-items:center;justify-content:center;gap:22px}
+#players .clash{border-color:#ff5a48;background:#5a2a20}
+#clash{padding:5px 14px;border:3px solid transparent;border-radius:4px;font-size:15px;line-height:1.4;white-space:pre-line;color:#ffe9a8}#clash.bad{color:#fff;background:#a3261c;border-color:#ff5a48}
+#start:disabled{background:#4a4438;border-color:#6f6654;color:#a59c86;cursor:not-allowed}
 #waiting{font-size:16px;color:#8ff0ff}
 .hero em{display:block;margin-top:6px;font-style:normal;color:#8fe4ff;font-size:12px}
 .hero{width:160px}.hero u{display:block;text-decoration:none;color:#ffd83d;margin-bottom:4px}
@@ -93,7 +96,7 @@ h1{font-size:52px}
 
 #actions{display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap}
 #start{background:#8a7540;border-color:#ffd83d;color:#fff3c4;padding:12px 40px;font-size:20px}
-#start:hover{background:#a58b4c}
+#start:enabled:hover{background:#a58b4c}
 .or{font-size:13px;color:#bdb49c;padding-left:22px;border-left:2px solid #6b5d43;line-height:34px}
 #joinrow{display:inline-flex;align-items:center}
 #code{height:46px;margin-right:6px}

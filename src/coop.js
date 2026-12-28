@@ -22,7 +22,7 @@ const heading = v => { const n = v.length() || 1; return [round(v.x / n), round(
 
 export function createCoop(game, hooks) {
   const c = { role: null, code: '', mates: new Map(), lobby: false, grief: false, seats: {}, why: '' };
-  let link = null, timer = 0, reviving = 0, ghosts = [], myName = '', asked = null;   // asked: the hero a guest wants and has no answer for yet
+  let link = null, timer = 0, reviving = 0, ghosts = [], myName = '', asked = null;   // asked: the hero a guest came with, until the host answers
   const drops = new Map();   // a guest's copies of the host's drops, by kind and place, so they keep spinning between messages
 
   c.on = () => c.role !== null;
@@ -89,8 +89,9 @@ export function createCoop(game, hooks) {
 
   // ---------- who is who: a name for the lobby, and one hero per player ----------
   // The host decides and tells everyone. c.seats: player id -> { name, hero }. A mate has no seat until their hello.
-  const holder = hero => Object.keys(c.seats).find(id => c.seats[id].hero === hero);
-  c.taken = hero => { const id = holder(hero); return id !== undefined && id !== c.myId() ? c.seats[id].name : null; };   // the name of the teammate who has it
+  // In the lobby two players may hold one hero, so that they can swap, but no run starts like that.
+  c.others = hero => Object.entries(c.seats).filter(([id, s]) => s.hero === hero && id !== c.myId()).map(([, s]) => s.name);   // the teammates who have it
+  c.clashes = () => HEROES.map(h => ({ hero: h.id, names: Object.values(c.seats).filter(s => s.hero === h.id).map(s => s.name) })).filter(x => x.names.length > 1);
   function freshName() {
     const used = new Set([myName, ...[...c.mates.values()].map(m => m.name)].filter(Boolean).flatMap(n => n.split(' ')));   // no word twice in a room
     const any = list => { const left = list.filter(w => !used.has(w)); return left[Math.random() * left.length | 0]; };
@@ -103,16 +104,15 @@ export function createCoop(game, hooks) {
     hooks.lobbyChanged();
   }
   function grant(id, m, wish) {
-    const free = h => { const by = holder(h.id); return by === undefined || by === id; };
-    const got = HEROES.find(h => h.id === wish && free(h));
-    if (got || !m.pick) m.pick = (got || HEROES.find(free)).id;
+    const held = Object.entries(c.seats).filter(([other]) => other !== id).map(([, s]) => s.hero);
+    const got = HEROES.find(h => h.id === wish && (c.lobby || !held.includes(wish)));   // joining a run: only a free one
+    if (got || !m.pick) m.pick = (got || HEROES.find(h => !held.includes(h.id))).id;
     m.name ||= freshName();
     shareSeats();
   }
-  // a click on a card: the host changes at once, a guest waits for the answer
+  // a click on a card: the host changes at once, a guest asks the host
   c.pick = hero => {
-    if (c.guest()) { if (c.lobby) link.send({ t: 'pick', hero: asked = hero }); return; }
-    if (c.taken(hero)) return;
+    if (c.guest()) { if (c.lobby) link.send({ t: 'pick', hero }); return; }
     game.ui.hero = hero;
     if (c.host()) shareSeats(); else hooks.lobbyChanged();
   };
@@ -120,8 +120,8 @@ export function createCoop(game, hooks) {
     c.seats = d.seats;
     const mine = c.seats[link.id]?.hero;
     if (mine) game.ui.hero = mine;
-    if (mine && asked && (mine === asked || c.taken(asked))) {   // the answer; otherwise it is news about someone else
-      c.why = mine === asked ? '' : `${heroInfo(asked).name} is taken, so you are ${heroInfo(mine).name}.`;
+    if (mine && asked) {   // the answer to my hello
+      if (mine !== asked) c.why = `${heroInfo(asked).name} is taken, so you are ${heroInfo(mine).name}.`;
       asked = null;
     }
     hooks.lobbyChanged();

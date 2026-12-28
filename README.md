@@ -31,7 +31,7 @@ Pick a map on the main menu. The map picker (and the Funhouse Mansion) only show
 
 ## Co-op
 Choose **Host co-op** to get a 5-letter code, and share it with friends so they can join. Hold E to wake a sleepy teammate.
-Everyone in a room gets a random name, shown in the lobby. Each hero can be picked by one player only; if yours is taken when you join, you get a free one.
+Everyone in a room gets a random name, shown in the lobby. Everyone needs a different hero: in the lobby you can pick any, so you can swap, but the host can only start once no two players have the same. If you join a run and your hero is taken, you get a free one.
 Waves grow with the team: more monsters, arriving faster, and tougher bosses. The team size is counted when each wave starts. Monsters arrive near everyone, not just the host, and chase whoever is the shortest walk away.
 Players connect directly to each other (introduced by the free PeerJS service), so only play with people you know. Some school or office networks block this.
 

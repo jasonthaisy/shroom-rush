@@ -58,31 +58,39 @@ export function createUI() {
         const b = document.createElement('button');
         b.className = 'hero';
         b.dataset.hero = h.id;
-        b.innerHTML = `<span class="who"></span><img src="${pictures[h.id]}" alt=""><b>${h.name}</b><u>${h.role}</u>${h.perk}<em>Q: ${h.ability.name}</em>${h.ability.text}`;
+        b.innerHTML = `<span class="you hidden">You</span><span class="who"></span><img src="${pictures[h.id]}" alt=""><b>${h.name}</b><u>${h.role}</u>${h.perk}<em>Q: ${h.ability.name}</em>${h.ability.text}`;
         b.onclick = () => ui.pick(h.id);
         box.appendChild(b);
       }
-      ui.cards(() => null);
+      ui.cards(() => [], false, []);
       const best = localStorage.getItem('sporefall.best');
       text('best', best ? `Best wave: ${best}` : '');
     },
-    // mark the chosen card, and grey the heroes that teammates have; taken(hero) gives the teammate's name
-    cards(taken, inRoom) {
+    // mark the chosen card, and name the teammates who have a hero (others(hero) gives them); clashes: heroes that several players have
+    cards(others, inRoom, clashes) {
       for (const b of $('heroes').children) {
-        const mine = b.dataset.hero === ui.hero, by = taken(b.dataset.hero);
+        const hero = b.dataset.hero, mine = hero === ui.hero, who = b.querySelector('.who');
         b.classList.toggle('sel', mine);
-        b.disabled = !!by;
-        b.querySelector('.who').textContent = by || (mine && inRoom ? 'You' : '');
+        b.classList.toggle('clash', clashes.some(c => c.hero === hero));
+        b.querySelector('.you').classList.toggle('hidden', !mine || !inRoom);
+        who.textContent = '';
+        for (const name of others(hero)) who.appendChild(document.createElement('span')).textContent = name;
       }
+      // the line is always there in a room, so the cards don't jump when a clash comes or goes
+      const line = $('clash'), and = names => `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+      line.classList.toggle('hidden', !inRoom);
+      line.classList.toggle('bad', clashes.length > 0);
+      line.textContent = clashes.map(c => `${and(c.names)} ${c.names.length > 2 ? 'all' : 'both'} picked ${HEROES.find(h => h.id === c.hero).name}. ${['One of you needs', 'Two of you need', 'Three of you need', 'Four of you need'][c.names.length - 2]} to switch.`).join('\n') || 'Pick any hero. Everyone needs a different one.';
     },
     // everybody in the room; textContent, since names come over the network
-    players(seats, me) {
+    players(seats, me, clashes) {
       const box = $('players');
       box.textContent = '';
       for (const [id, { name, hero }] of Object.entries(seats)) {
         const row = document.createElement('div');
         const add = (tag, words) => { const el = document.createElement(tag); el.textContent = words; row.appendChild(el); };
         if (id === me) { row.className = 'me'; add('i', 'YOU'); }
+        row.classList.toggle('clash', clashes.some(c => c.hero === hero));
         add('b', name);
         add('span', HEROES.find(h => h.id === hero)?.name || '');
         if (id === 'host') add('em', 'HOST');

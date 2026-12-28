@@ -672,15 +672,14 @@ function openDev() {
   // in co-op only the host can use it, from the lobby, so a second tab can join and test
   if (!onLocalhost || coop.guest() || (coop.host() && game.state !== 'menu')) return;
   if (game.state === 'playing') setState('paused');
-  const pick = document.getElementById('devclass');
-  pick.value = ui.hero;
-  for (const o of pick.options) o.disabled = !!coop.taken(o.value);
+  document.getElementById('devclass').value = ui.hero;
   dev.classList.toggle('hidden');
 }
 function startAt() {
   const wave = Math.max(1, Math.min(99, +document.getElementById('devwave').value || 1));
-  coop.pick(document.getElementById('devclass').value);   // stays the same if a teammate has just taken it
+  coop.pick(document.getElementById('devclass').value);
   dev.classList.add('hidden');
+  if (!mayStart()) return;
   if (coop.host()) { coop.lobby = true; coop.grief = document.getElementById('devgrief').checked; }
   loadMap(document.getElementById('devmap').value);
   game.monsters.rules.scrub = false;
@@ -757,8 +756,11 @@ addEventListener('blur', () => { if (game.state === 'playing' && !coop.on()) set
 const note = text => { $('netnote').textContent = text; };
 function lobby() {
   const inRoom = coop.on();
-  ui.cards(coop.taken, inRoom);
-  ui.players(coop.seats, coop.myId());
+  const clashes = coop.clashes();
+  ui.cards(coop.others, inRoom, clashes);
+  ui.players(coop.seats, coop.myId(), clashes);
+  $('start').disabled = coop.host() && clashes.length > 0;
+  $('waiting').textContent = clashes.length ? 'The host can start once the heroes differ…' : 'Waiting for the host to start…';
   $('blurb').classList.toggle('hidden', inRoom);
   $('waiting').classList.toggle('hidden', !coop.guest());
   $('joinrow').classList.toggle('hidden', inRoom);
@@ -774,7 +776,14 @@ function lobby() {
   if (coop.host()) note(`Room code: ${coop.code} · ${coop.mates.size + 1} of ${MAX_PLAYERS} players`);
   else if (coop.guest()) note(`Room code: ${coop.code}${coop.why && ` · ${coop.why}`}`);
 }
+// no co-op run starts while two players have the same hero; the lobby shows who
+function mayStart() {
+  if (!coop.host() || !coop.clashes().length) return true;
+  if (game.state !== 'menu') $('tomenu').onclick();
+  return false;
+}
 function startRun() {
+  if (!mayStart()) return;
   if (coop.host()) { coop.lobby = true; coop.grief = $('grief').checked; }
   loadMap(game.mapId);
   game.monsters.rules.scrub = $('scrub').checked;
