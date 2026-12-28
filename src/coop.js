@@ -93,9 +93,10 @@ export function createCoop(game, hooks) {
   c.others = hero => Object.entries(c.seats).filter(([id, s]) => s.hero === hero && id !== c.myId()).map(([, s]) => s.name);   // the teammates who have it
   c.clashes = () => HEROES.map(h => ({ hero: h.id, names: Object.values(c.seats).filter(s => s.hero === h.id).map(s => s.name) })).filter(x => x.names.length > 1);
   function freshName() {
-    const used = new Set([myName, ...[...c.mates.values()].map(m => m.name)].filter(Boolean).flatMap(n => n.split(' ')));   // no word twice in a room
-    const any = list => { const left = list.filter(w => !used.has(w)); return left[Math.random() * left.length | 0]; };
-    return `${any(MOODS)} ${any(CRITTERS)}`;
+    const all = [myName, ...[...c.mates.values()].map(m => m.name)].filter(Boolean).map(n => n.split(' ')), short = new Set(all.map(([a, b]) => a[0] + b[0]));
+    const used = new Set(all.flat());   // no word twice in a room, and no initials either: the cards show those
+    const free = MOODS.flatMap(a => CRITTERS.map(b => [a, b])).filter(([a, b]) => !used.has(a) && !used.has(b) && !short.has(a[0] + b[0]));
+    return free[Math.random() * free.length | 0].join(' ');
   }
   function shareSeats() {
     c.seats = { host: { name: myName, hero: game.ui.hero } };

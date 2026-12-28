@@ -57,15 +57,17 @@ button:hover{background:#84734f}
 #hud::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;box-shadow:inset 0 0 140px #0007}
 #ability{left:50%;bottom:12px;transform:translateX(-50%);width:220px;text-align:center;font-size:14px}
 #abfill{height:100%;background:#3f8fd0}#abname{margin-bottom:4px}
-.hero{position:relative}.hero .you{position:absolute;top:11px;right:14px;z-index:1;padding:2px 8px;font-size:12px;line-height:1.5;background:#ffd83d;color:#3a2410;border-radius:3px}
-.who{position:absolute;left:11px;right:11px;bottom:calc(100% - 157px);padding:3px 0;font:bold 11px/1.35 Verdana;color:#fff;background:#14130cd0}.who:empty{display:none}.who span{display:block;white-space:nowrap}
-.hero.clash,.hero.clash.sel{border-color:#ff5a48;background:#6e3328}.hero.clash .who{background:#b3261ce0}
+.hero{position:relative}
+/* who has this hero: You, and teammates' initials below */
+.who{position:absolute;top:11px;right:14px;z-index:1;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.who span,#players u{padding:2px 8px;font:bold 12px/1.5 Verdana;text-decoration:none;background:#2b261d;color:#ffe9a8;border-radius:3px}.who .you{background:#ffd83d;color:#3a2410}
+.hero.clash,.hero.clash.sel{border-color:#ff5a48;background:#6e3328}.hero.clash .who span:not(.you),#players .clash u{background:#c22d20;color:#fff}
 #menu{justify-content:safe center;padding-top:46px}   /* in a low window the room code stays in reach */
 /* everybody in the room, on the lobby screen */
 #players{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}#players:empty{display:none}
 #players div{display:flex;gap:8px;align-items:center;padding:6px 12px;background:#2b261d;border:3px solid #6b5d43;border-radius:4px;font-size:13px;color:#8fe4ff}
 #players b{font-size:15px;color:#ffe9a8}#players .me{border-color:#ffd83d;background:#6b5a2c}
-#players i,#players em{font:bold 11px Verdana;padding:2px 7px;border-radius:3px;background:#ffd83d;color:#3a2410}#players em{background:#8fd8ff;color:#0e2a3a}
+#players u{background:#14130c;font-size:11px;padding:2px 7px}#players i,#players em{font:bold 11px Verdana;padding:2px 7px;border-radius:3px;background:#ffd83d;color:#3a2410}#players em{background:#8fd8ff;color:#0e2a3a}
 #play{display:flex;align-items:center;justify-content:center;gap:22px}
 #players .clash{border-color:#ff5a48;background:#5a2a20}
 #clash{padding:5px 14px;border:3px solid transparent;border-radius:4px;font-size:15px;line-height:1.4;white-space:pre-line;color:#ffe9a8}#clash.bad{color:#fff;background:#a3261c;border-color:#ff5a48}

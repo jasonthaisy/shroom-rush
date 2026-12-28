@@ -16,6 +16,8 @@ export const PERKS = {
   fizz: { name: 'Fizz', color: 0xff7ab8 },
 };
 
+const initials = name => name.split(' ').map(w => w[0]).join('');   // Fuzzy Mushroom: FM
+
 export function createUI() {
   let msgTime = 0, hitTime = 0, shownItem = null, shownPerks = null;
   const tiles = { c: document.createElement('canvas') };
@@ -58,7 +60,7 @@ export function createUI() {
         const b = document.createElement('button');
         b.className = 'hero';
         b.dataset.hero = h.id;
-        b.innerHTML = `<span class="you hidden">You</span><span class="who"></span><img src="${pictures[h.id]}" alt=""><b>${h.name}</b><u>${h.role}</u>${h.perk}<em>Q: ${h.ability.name}</em>${h.ability.text}`;
+        b.innerHTML = `<span class="who"></span><img src="${pictures[h.id]}" alt=""><b>${h.name}</b><u>${h.role}</u>${h.perk}<em>Q: ${h.ability.name}</em>${h.ability.text}`;
         b.onclick = () => ui.pick(h.id);
         box.appendChild(b);
       }
@@ -66,15 +68,16 @@ export function createUI() {
       const best = localStorage.getItem('sporefall.best');
       text('best', best ? `Best wave: ${best}` : '');
     },
-    // mark the chosen card, and name the teammates who have a hero (others(hero) gives them); clashes: heroes that several players have
+    // mark the chosen card, and badge everyone who has a hero: You, then teammates' initials (others(hero) gives their names); clashes: heroes that several players have
     cards(others, inRoom, clashes) {
       for (const b of $('heroes').children) {
         const hero = b.dataset.hero, mine = hero === ui.hero, who = b.querySelector('.who');
         b.classList.toggle('sel', mine);
         b.classList.toggle('clash', clashes.some(c => c.hero === hero));
-        b.querySelector('.you').classList.toggle('hidden', !mine || !inRoom);
         who.textContent = '';
-        for (const name of others(hero)) who.appendChild(document.createElement('span')).textContent = name;
+        const badge = (words, title) => { const el = who.appendChild(document.createElement('span')); el.textContent = words; el.title = title; return el; };
+        if (mine && inRoom) badge('You', '').className = 'you';
+        for (const name of others(hero)) badge(initials(name), name);
       }
       // the line is always there in a room, so the cards don't jump when a clash comes or goes
       const line = $('clash'), and = names => `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
@@ -89,7 +92,7 @@ export function createUI() {
       for (const [id, { name, hero }] of Object.entries(seats)) {
         const row = document.createElement('div');
         const add = (tag, words) => { const el = document.createElement(tag); el.textContent = words; row.appendChild(el); };
-        if (id === me) { row.className = 'me'; add('i', 'YOU'); }
+        if (id === me) { row.className = 'me'; add('i', 'YOU'); } else add('u', initials(name));   // the same badges as on the cards
         row.classList.toggle('clash', clashes.some(c => c.hero === hero));
         add('b', name);
         add('span', HEROES.find(h => h.id === hero)?.name || '');
