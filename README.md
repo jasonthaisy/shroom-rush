@@ -12,11 +12,11 @@ Sprinting lasts 4 seconds and refills in 5, after a 1 second pause. If you run o
 Use the **Sound** button on the main menu or pause screen to set overall, music and effects volume. M mutes.
 
 ## Classes (Q ability)
-- Thornguard: Bulwark Charge
-- Arrowleaf: Arrow Rain
-- Starcaller: Frost Nova
-- Quickfinger: Shadow Dash
-- Tinker: Buddy Turret
+- Thornguard (140 health, a bit slower): Bulwark Charge. Steer it with the mouse to shove and stun monsters. It only does damage when you play solo.
+- Arrowleaf (100 health, 35% more damage beyond 12 units): Arrow Rain
+- Starcaller (100 health): Frost Nova. Freezes everything nearby, with little damage, every 10 seconds.
+- Quickfinger (70 health, faster, earns more coins): Shadow Dash
+- Tinker (100 health, wakes teammates in 1.5 seconds instead of 2.5, and at full health instead of half): Buddy Turret
 
 Clear wave 10 to reveal a new land north of the Old Mill.
 
@@ -31,6 +31,7 @@ Pick a map on the main menu. The map picker (and the Funhouse Mansion) only show
 
 ## Co-op
 Choose **Host co-op** to get a 5-letter code, and share it with friends so they can join. Hold E to wake a sleepy teammate.
+Everyone in a room gets a random name, shown in the lobby. Each hero can be picked by one player only; if yours is taken when you join, you get a free one.
 Waves grow with the team: more monsters, arriving faster, and tougher bosses. The team size is counted when each wave starts. Monsters arrive near everyone, not just the host, and chase whoever is the shortest walk away.
 Players connect directly to each other (introduced by the free PeerJS service), so only play with people you know. Some school or office networks block this.
 
