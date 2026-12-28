@@ -152,7 +152,7 @@ function armPose(out, swing, pitch, lift = 0) {
 // signature poses: [right swing, pitch, lift], [left swing, pitch, lift], clip
 const SIGNATURE = {
   guard: { right: [1.35, 0.75, 0], left: [0, 0, 1.0], clip: 'idle' },
-  ranger: { right: [1.57, 0.1, 0], left: [-2.0, 0.1, 0], clip: 'walk' },
+  ranger: { right: [1.57, 0.1, 0], left: [-2.0, 0.1, 0], clip: 'idle' },
   mage: { right: [1.2, 0.9, 0], left: [0, 0, 1.0], clip: 'idle' },
   rogue: { right: [1.3, 0.35, 0], left: [0, 0, -1.0], clip: 'idle' },
   tinker: { right: [1.4, 0.2, 0], left: [0, 0, 1.15], clip: 'idle' },
