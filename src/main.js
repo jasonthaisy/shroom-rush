@@ -236,6 +236,8 @@ game.hitMonster = (m, dmg, cap, quiet, gun, claimed, bullet) => {
     const glare = m.kind === 'mirage' && m.state === 'glare';   // synced state, so this works on whichever client fired
     if (glare && bullet) hurt(Math.min(REFLECT_CAP, dmg * GLARE_BACK));   // the shooter, here, takes it
     dmg *= scale;
+    const { info, pos } = game.player;   // Arrowleaf's bonus: only ever the shooter's own, a claimed hit already has it
+    if (info.far && Math.hypot(m.pos.x - pos.x, m.pos.z - pos.z) > 12) dmg *= info.far;
     if (scale < 1 && !quiet) {
       fx.burst(m.bodyPos(), [0xffffff, 0xcfe4ff, 0xffe070], glare ? 10 : 6, 4, 0.1);
       if (glare) sfx.ping(); else sfx.tink();   // armour: tink; glare: a glassy ping
@@ -250,8 +252,6 @@ game.hitMonster = (m, dmg, cap, quiet, gun, claimed, bullet) => {
   }
   m.by = game.credit || null;
   if (!quiet) { ui.hit(cap); sfx.hit(); if (pay) earn(10); }
-  const { info, pos } = game.player;
-  if (info.far && Math.hypot(m.pos.x - pos.x, m.pos.z - pos.z) > 12) dmg *= info.far;
   if (game.power.instant > 0 && !m.boss) dmg = 1e9;
   // grumpy Stumplings wear bark armour: aim for the sprout
   if (gun && !gun.drill && !cap && m.grumpy && m.kind === 'stump') dmg *= 0.2;
