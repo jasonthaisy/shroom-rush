@@ -38,6 +38,18 @@ export function createAbility(game, id) {
     return spot;
   };
 
+  // the same, but with the player's whole body: `ahead` looks at a single point, which slips through where two walls or a gate only meet at a corner
+  const blink = distance => {
+    const p = game.player, to = ahead(distance), spot = p.pos.clone();
+    const n = Math.ceil(Math.hypot(to.x - spot.x, to.z - spot.z) / 0.25), dx = (to.x - spot.x) / n, dz = (to.z - spot.z) / n;
+    for (let k = 0; k < n; k++) {
+      spot.x += dx; spot.z += dz;
+      game.map.collide(spot, 0.45);
+      spot.y = Math.max(spot.y, floor(spot));   // up the stairs
+    }
+    return spot;
+  };
+
   function end() {
     a.active = a.shield = a.charge = false;
     a.lure = a.turret = null;
@@ -77,7 +89,7 @@ export function createAbility(game, id) {
     },
     rogue() {
       const p = game.player;
-      const from = p.pos.clone().setY(0), to = ahead(10);
+      const from = p.pos.clone().setY(0), to = blink(10);
       time = 4;
       prop = new THREE.Group();
       prop.position.copy(from).setY(floor(from));
@@ -92,9 +104,7 @@ export function createAbility(game, id) {
       a.lure = from;
       game.flowTimer = 0;
       game.fx.burst(from.clone().setY(floor(from) + 1), [0x8a6ad0, 0xffffff], 22, 5, 0.2);
-      p.pos.x = to.x;
-      p.pos.z = to.z;
-      game.map.collide(p.pos, 0.45);
+      p.pos.copy(to);
       game.fx.burst(p.pos.clone().setY(floor(p.pos) + 1), [0x8a6ad0, 0xffffff], 22, 5, 0.2);
     },
     tinker() {
