@@ -7,7 +7,7 @@ import { sfx } from './audio.js';
 // base walking speed in units per second (the Grumpy Flutterbook's planes are 1.3x this)
 export const WALK_SPEED = 6;
 // sprint meter, in seconds: a full sprint, the pause before it refills, empty to full, and the wait after running out
-export const SPRINT = { max: 4, pause: 1, refill: 5, lock: 2.5 };
+export const SPRINT = { max: 5, pause: 1, refill: 4.5, lock: 2.5 };
 const SLIP_TURN = 1.4, SLIP_FRICTION = 0.5;   // soaked: how fast the velocity eases toward the steering, and how fast it dies with no input (per second)
 const SPRING_VY = 14.8;   // a spring pad launches you ~5.5 units straight up
 
