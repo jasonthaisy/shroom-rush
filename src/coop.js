@@ -254,7 +254,7 @@ export function createCoop(game, hooks) {
       for (const [id, type, x, y, z, hp, state, hidden, stateT, stun, airborne, squash, maxHp, out, ice] of d.mon) {
         if (!TYPES[type]) continue;
         let m = known.get(id);
-        if (!m) { m = mons.spawn(type, x, z, 1, 1, null); m.id = id; m.want = new THREE.Vector3(x, y, z); }
+        if (!m) { m = mons.spawn(type, x, z, 1, 1, null); m.id = id; m.pos.y = y; m.want = new THREE.Vector3(x, y, z); }
         m.want.set(x, y, z);
         Object.assign(m, { hp, maxHp, state, hidden: !!hidden, stateT, stun, netStun: stun, ice: ice || 0, airborne: !!airborne, squash: Math.max(m.squash, squash) });
         const s = out && game.map.spawns[out[0]];

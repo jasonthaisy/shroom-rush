@@ -165,7 +165,8 @@ export function createMonsters(scene, map, fx) {
       bodyR: t.body[1], headR: t.head[1], age: Math.random() * 9, born: 0, blink: 1 + Math.random() * 3, cool: 0, squash: 0, special: type === 'peekamole' ? 0.8 : 3, state: 'walk', stateT: 0, entry,
       pos: model.root.position,
       headPos() { return new THREE.Vector3(this.pos.x, this.pos.y + t.head[0], this.pos.z); },
-      bodyPos() { return new THREE.Vector3(this.pos.x, this.pos.y + t.body[0], this.pos.z); },
+      // down in a hole it still counts as just above the floor, so it can be aimed at
+      bodyPos() { return new THREE.Vector3(this.pos.x, Math.max(this.pos.y + t.body[0], inPit(this) ? map.heightAt(this.out.s.x, this.out.s.z) + 0.1 : -Infinity), this.pos.z); },
     };
     list.push(m);
     return m;
@@ -252,41 +253,59 @@ export function createMonsters(scene, map, fx) {
     return false;
   }
 
-  // Entrances in a wall: a monster waits inside the dark part with only its front showing, then walks out to the entrance's spot.
+  // Entrances. In a wall: a monster waits inside the dark part with only its front showing, then walks out to the entrance's spot.
   // m.out: s = the entrance, d = how far its middle is from the wall (below 0: inside), side = how far beside the middle of the hole
+  // A hole in the floor works the same way, upwards: it waits just under the boards, then floats up, a little too high, and settles.
+  // There d is how high its feet are (below 0: under the floor), and d from 0 to RISE is that last bit in the air.
   const PEEK = 0.35, SILL = 0.7;   // how much of it shows; how far a window sill reaches
-  const outFrom = m => PEEK - (m.boss ? 0 : Math.max(m.bodyR, m.headR));
+  const PEEK_UP = 0.15, RISE = 0.9, FLOAT = 0.5;   // how much shows above the floor; how high it floats
+  const talls = new Map();   // type -> how tall it is, hat and all
+  function tall(m) {
+    if (!talls.has(m.type)) {
+      const { root, body, scale } = m.model;
+      root.scale.setScalar(scale);
+      root.updateMatrixWorld(true);
+      talls.set(m.type, Math.max(m.head[0] + m.headR, new THREE.Box3().setFromObject(body).max.y - m.pos.y));
+    }
+    return talls.get(m.type);
+  }
+  const inPit = m => !!m.out && !m.out.s.wall;
+  const outFrom = (m, s) => s.wall ? PEEK - (m.boss ? 0 : Math.max(m.bodyR, m.headR)) : m.boss ? -0.6 : PEEK_UP - tall(m);
+  const outEnd = s => s.wall ? s.wall.gap : RISE;
   function comeOut(m, s) {
-    if (!s.wall) return;
     const n = list.filter(o => o !== m && o.out?.s === s).length;
-    m.out = { s, d: outFrom(m), side: m.boss ? 0 : [0, -0.65, 0.65][n % 3] };   // several at one hole wait side by side
+    m.out = { s, d: outFrom(m, s), side: m.boss ? 0 : [0, -0.65, 0.65][n % 3] };   // several at one hole wait side by side
     outPlace(m);
-    animateMonster(m, 0, outLook(m));   // already the right size and way round if it is drawn before its first turn
+    animateMonster(m, 0, outLook(m, { x: s.x, z: s.z + 5 }));   // already the right size and way round if it is drawn before its first turn
     outSize(m);
   }
   function outPlace(m) {
     const { s, d, side } = m.out, w = s.wall, floor = map.heightAt(s.x, s.z);
+    if (!w) { m.pos.set(s.x + side, floor + (d < 0 ? d : Math.sin(Math.min(1, d / RISE) * Math.PI) * FLOAT), s.z); return; }
     const u = Math.max(0, (d - SILL) / (w.gap - SILL));   // over the sill, then a hop down
     const up = m.fly ? w.sill || 0.8 : w.sill * (1 - u * u) + (w.sill ? Math.sin(u * Math.PI) * 0.4 : 0);
     m.pos.set(s.x + w.nx * (d - w.gap) + w.nz * side, floor + up, s.z + w.nz * (d - w.gap) - w.nx * side);
   }
-  const outLook = m => { const w = m.out.s.wall; return { x: m.pos.x + w.nx * 5, z: m.pos.z + w.nz * 5 }; };
+  // out of a wall it looks straight ahead, out of the floor at whoever it is after
+  const outLook = (m, goal) => { const w = m.out?.s.wall; return !w ? goal : { x: m.pos.x + w.nx * 5, z: m.pos.z + w.nz * 5 }; };
   // bosses are bigger than the hole: they grow on the way out
   function outSize(m) {
-    if (m.out && m.boss) m.model.root.scale.multiplyScalar(TUN_MIN + (1 - TUN_MIN) * Math.min(1, Math.max(0, (m.out.d - PEEK) / (m.out.s.wall.gap - PEEK))));
+    if (m.out && m.boss) m.model.root.scale.multiplyScalar(TUN_MIN + (1 - TUN_MIN) * Math.min(1, Math.max(0, (m.out.d - outFrom(m, m.out.s)) / (outEnd(m.out.s) - outFrom(m, m.out.s)))));
   }
+  // sent home in a hole: the goodbye is above the floor, where it can be seen
+  function surface(m) { if (inPit(m)) m.pos.y = Math.max(m.pos.y, map.heightAt(m.out.s.x, m.out.s.z)); }
   // true while the monster is on its way out (the rest of its turn is skipped)
-  function outTurn(m, dt) {
+  function outTurn(m, dt, goal) {
     if (!m.out) return false;
     m.stun = Math.max(0, (m.stun || 0) - dt);
     m.ice = Math.max(0, (m.ice || 0) - dt);
     m.slow = Math.max(0, (m.slow || 0) - dt);
-    if (!m.stun) m.out.d = Math.min(m.out.s.wall.gap, m.out.d + Math.max(2, m.speed) * (m.slow ? 0.4 : 1) * dt);
+    if (!m.stun) m.out.d = Math.min(outEnd(m.out.s), m.out.d + Math.max(2, m.speed) * (m.slow ? 0.4 : 1) * dt);
     outPlace(m);
-    animateMonster(m, dt, outLook(m));
+    animateMonster(m, dt, outLook(m, goal));
     outSize(m);
     if (m.stun) m.model.body.rotation.z = Math.sin(m.age * 16) * 0.22;
-    if (m.out.d >= m.out.s.wall.gap) m.out = null;
+    if (m.out.d >= outEnd(m.out.s)) m.out = null;
     return true;
   }
   // where things a monster leaves behind belong: never inside the wall
@@ -545,12 +564,12 @@ export function createMonsters(scene, map, fx) {
         m.ice = Math.max(0, (m.ice || 0) - dt);
         if (!m.stun) m.entry.timer += dt;   // frozen: no pulling at the boards
         if (m.out) outPlace(m);
-        animateMonster(m, dt, m.out ? outLook(m) : goal);
+        animateMonster(m, dt, outLook(m, goal));
         if (m.entry.timer > 1.6) { m.entry.timer = 0; map.setBoards(m.entry, m.entry.boards - 1); }
         continue;
       }
       m.entry = null;
-      if (outTurn(m, dt)) continue;
+      if (outTurn(m, dt, goal)) continue;
 
       const dist = Math.hypot(player.pos.x - m.pos.x, player.pos.z - m.pos.z);
       if (tunnelTurn(m, dt, dist < 22)) {
@@ -703,6 +722,7 @@ export function createMonsters(scene, map, fx) {
     if (m.fake) { shatterFake(m); return true; }
     // defeated mid-leap: settle on the landing spot so nothing ends up out of reach
     if (m.airborne) m.pos.copy(m.to);
+    surface(m);
     const at = m.bodyPos(), spot = roomSpot(m);
     thawLook(m.model);
     hideArena(m);
@@ -739,6 +759,7 @@ export function createMonsters(scene, map, fx) {
     list.splice(list.indexOf(m), 1);
     thawLook(m.model);
     hideArena(m);
+    surface(m);
     if (!crackOpen(fx, m, m.bodyPos())) sfx.poof();
     farewell(fx, m, m.bodyPos(), 0.6);
   }
@@ -752,7 +773,7 @@ export function createMonsters(scene, map, fx) {
       if (m.pos.distanceToSquared(m.want) > 36) m.pos.copy(m.want);   // a swap, a lunge or a tunnel trip: snap instead of gliding across the room
       else m.pos.lerp(m.want, Math.min(1, dt * 12));
       if (m.kind === 'jelly') m.hopY = Math.max(0, m.pos.y - map.heightAt(m.pos.x, m.pos.z));
-      animateMonster(m, dt, m.out ? outLook(m) : look);
+      animateMonster(m, dt, outLook(m, look));
       fizzLook(m, dt);
       tunnelLook(m);
       outSize(m);
