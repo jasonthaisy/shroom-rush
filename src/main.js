@@ -17,6 +17,7 @@ import { freezeLook } from './frost.js';
 import { PRANKS, IMMUNE, createPrankLooks } from './pranks.js';
 import { makeSky } from './scenery.js';
 import { ITEMS, createItems } from './items.js';
+import { ECONOMIES, economy, chosenEconomy, defeatCoins, splitCoins } from './economy.js';
 import { createChests } from './chest.js';
 import { dropShape } from './effects.js';
 import { createUI, PERKS } from './ui.js';
@@ -88,7 +89,7 @@ const mouse = { fire: false, aim: false, clicked: false };
 const onLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const debug = onLocalhost && new URLSearchParams(location.search).has('debug');
 
-export const game = { state: 'menu', mapId: 'town', camera, scene, renderer, ui, fx, looks: createPrankLooks(fx, () => game.map), keys, mouse, guns: [], power: {}, drops: [] };
+export const game = { state: 'menu', mapId: 'town', economy: chosenEconomy(), camera, scene, renderer, ui, fx, looks: createPrankLooks(fx, () => game.map), keys, mouse, guns: [], power: {}, drops: [] };
 game.items = createItems(game);
 game.chests = createChests(game, { pay, give });
 let world = null;
@@ -182,7 +183,7 @@ function newGame() {
   game.player = createPlayer(scene, camera, ui.hero);
   game.monsters = createMonsters(scene, game.map, fx);
   game.waves = createWaves(game);
-  Object.assign(game, { coins: 500, guns: [], slot: 0, reloading: 0, cooldown: 0, burstLeft: 0, burstWait: 0, wind: 0, windLock: false, windClick: 0, power: { double: 0, instant: 0 }, drops: [], poofs: 0, devRun: false, prompt: '', flowTimer: 0, area: game.map.firstArea || 'square' });
+  Object.assign(game, { coins: game.economy.start, guns: [], slot: 0, reloading: 0, cooldown: 0, burstLeft: 0, burstWait: 0, wind: 0, windLock: false, windClick: 0, power: { double: 0, instant: 0 }, drops: [], poofs: 0, devRun: false, prompt: '', flowTimer: 0, area: game.map.firstArea || 'square' });
   game.ability?.clear();
   coop?.mates.forEach(x => x.model = (x.model && (x.model.anim.stop(), scene.remove(x.model.hero.root), freeLabels(x.model.tag)), null));
   game.ability = createAbility(game, ui.hero);
@@ -250,29 +251,46 @@ game.hitMonster = (m, dmg, cap, quiet, gun, claimed, bullet) => {
   }
   const pay = !m.fake && scale > 0;   // hit coins: not for clones or for a glare that did nothing
   if (coop.guest()) {
-    if (!quiet) { ui.hit(cap); sfx.hit(); if (pay) earn(10); fx.number(m.headPos(), Math.round(dmg), cap); }
+    if (!quiet) { ui.hit(cap); sfx.hit(); if (pay) earn(game.economy.hit); fx.number(m.headPos(), Math.round(dmg), cap); }
     coop.claim(m, game.power.instant > 0 && !m.boss ? 1e9 : dmg, cap, gun, m.netPush);
     m.netPush = null;
     return;
   }
   m.by = game.credit || null;
-  if (!quiet) { ui.hit(cap); sfx.hit(); if (pay) earn(10); }
+  if (!quiet) { ui.hit(cap); sfx.hit(); if (pay) earn(game.economy.hit); }
   if (game.power.instant > 0 && !m.boss) dmg = 1e9;
   // grumpy Stumplings wear bark armour: aim for the sprout
   if (gun && !gun.drill && !cap && m.grumpy && m.kind === 'stump') dmg *= 0.2;
   const at = game.monsters.roomSpot(m);
   if (!quiet) fx.number(m.headPos(), dmg > 9999 ? 'POOF' : Math.round(dmg), cap);
-  if (game.monsters.damage(m, dmg)) {
+  const eco = game.economy, hp = m.hp, gone = game.monsters.damage(m, dmg);
+  if (eco.split) { const who = m.by || 'host'; m.dealt ||= {}; m.dealt[who] = (m.dealt[who] || 0) + hp - Math.max(0, m.hp); }   // only health it really lost
+  if (gone) {
     if (m.fake) return;   // a clone: no count, no coins, no drop
     game.poofs++;
-    const reward = m.coins + (cap ? 40 : 0) + (m.loot || 0);
-    if (m.by) coop.tellKill(m, reward);
-    else { earn(m.coins + (cap ? 40 : 0)); game.coins += m.loot || 0; }
+    const reward = defeatCoins(eco, m), bonus = cap ? eco.headshot : 0, loot = m.loot || 0;
+    if (eco.split) shareOut(m, reward, bonus, loot);
+    else if (m.by) coop.tellKill(m, reward + bonus + loot);
+    else { earn(reward + bonus); game.coins += loot; }
     sfx.coin();
     if (m.boss || Math.random() < 0.03) drop(at);
     else if (Math.random() < 0.02) drop(at, game.items.roll());
   }
 };
+
+// everyone who hurt it gets a share; the headshot bonus and stolen coins go to the last hit. Players who left get nothing.
+function shareOut(m, reward, bonus, loot) {
+  const last = m.by || 'host', dealt = {};
+  for (const id in m.dealt) if (id === 'host' || coop.mates.has(id)) dealt[id] = m.dealt[id];
+  const parts = splitCoins(reward, dealt, last);
+  parts[last] += bonus;
+  for (const id in parts) {
+    if (id === 'host') earn(parts[id]);
+    else if (id === last) coop.tellKill(m, parts[id], loot);
+    else if (parts[id]) coop.tellShare(id, parts[id]);
+  }
+  if (last === 'host') game.coins += loot;
+}
 
 const dropTags = {};   // one label picture per kind of drop, shared by all of them
 function dropMesh(type) {
@@ -378,7 +396,8 @@ function nearby() {
     if (Math.hypot(s.x - p.x, s.z - p.z) > 2.6) continue;
     if (s.type === 'gun') {
       const owned = guns.find(g => g.id === s.gun);
-      if (owned) return { text: `[E] ${owned.name} ammo (${s.cost / 2})`, act: () => { if (owned.ammo >= owned.reserve) ui.message('Ammo already full', 1.2); else if (pay(s.cost / 2)) owned.ammo = owned.reserve; } };
+      const refill = game.economy.refill(s.gun, s.cost);
+      if (owned) return { text: `[E] ${owned.name} ammo (${refill})`, act: () => { if (owned.ammo >= owned.reserve) ui.message('Ammo already full', 1.2); else if (pay(refill)) owned.ammo = owned.reserve; } };
       return { text: `[E] Buy ${GUNS[s.gun].name} (${s.cost})`, act: () => { if (pay(s.cost)) give(s.gun); } };
     }
     if (s.type === 'chest') return game.chests.prompt(s);
@@ -394,7 +413,7 @@ function nearby() {
   }
   for (const s of map.spawns) {
     if (s.boards >= 4 || Math.hypot(s.x - p.x, s.z - p.z) > 2.8) continue;
-    return { text: '[E] Repair the boards (+10)', act: () => { if (game.repairWait > 0) return; game.repairWait = 0.6; map.setBoards(s, s.boards + 1); s.timer = 0; earn(10); sfx.hit(); coop.tellRepair(map.spawns.indexOf(s)); } };
+    return { text: `[E] Repair the boards (+${game.economy.board})`, act: () => { if (game.repairWait > 0) return; game.repairWait = 0.6; map.setBoards(s, s.boards + 1); s.timer = 0; earn(game.economy.board); sfx.hit(); coop.tellRepair(map.spawns.indexOf(s)); } };
   }
   return null;
 }
@@ -678,6 +697,7 @@ function openDev() {
   if (!onLocalhost || coop.guest() || (coop.host() && game.state !== 'menu')) return;
   if (game.state === 'playing') setState('paused');
   document.getElementById('devclass').value = ui.hero;
+  document.getElementById('deveconomy').value = game.economy.id;
   dev.classList.toggle('hidden');
 }
 function startAt() {
@@ -686,6 +706,7 @@ function startAt() {
   dev.classList.add('hidden');
   if (!mayStart()) return;
   if (coop.host()) { coop.lobby = true; coop.grief = document.getElementById('devgrief').checked; }
+  game.economy = economy(document.getElementById('deveconomy').value);
   loadMap(document.getElementById('devmap').value);
   game.monsters.rules.scrub = false;
   play();
@@ -703,6 +724,7 @@ function startAt() {
   if (coop.host()) coop.start();   // tell the guests only after the dev settings are in
 }
 for (const h of HEROES) document.getElementById('devclass').add(new Option(h.name, h.id));
+for (const id in ECONOMIES) document.getElementById('deveconomy').add(new Option(id, id));
 document.getElementById('devstart').onclick = startAt;
 document.getElementById('devclose').onclick = () => dev.classList.add('hidden');
 
@@ -790,6 +812,7 @@ function mayStart() {
 function startRun() {
   if (!mayStart()) return;
   if (coop.host()) { coop.lobby = true; coop.grief = $('grief').checked; }
+  game.economy = chosenEconomy();
   loadMap(game.mapId);
   game.monsters.rules.scrub = $('scrub').checked;
   play();
@@ -800,7 +823,8 @@ const coop = createCoop(game, {
   hurt,
   prank,
   revive,
-  killReward(coins) { game.poofs++; earn(coins); sfx.coin(); },
+  killReward(coins, at, loot) { game.poofs++; earn(coins); game.coins += loot || 0; sfx.coin(); },
+  share(coins) { earn(coins); sfx.coin(); },
   power: applyPower,
   dropMesh,
   animateDrop,
@@ -810,6 +834,7 @@ const coop = createCoop(game, {
   over: wave => gameOver(wave),
   closed(reason) { coop.leave(); setState('menu'); lobby(); note(reason); },
   guestStart(d) {
+    game.economy = economy(d.economy || 'classic');   // the host's
     loadMap(d.map || 'town');
     game.monsters.rules.scrub = !!d.scrub;
     setState('playing');

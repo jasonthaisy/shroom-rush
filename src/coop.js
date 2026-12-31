@@ -203,10 +203,11 @@ export function createCoop(game, hooks) {
     myName = freshName();
     shareSeats();
   };
-  const welcome = () => ({ t: 'start', map: game.mapId, grief: c.grief, scrub: !!game.monsters.rules.scrub, gates: game.map.gates.map(g => g.open), sealed: game.map.gates.some(g => g.sealed) });
+  const welcome = () => ({ t: 'start', map: game.mapId, economy: game.economy.id, grief: c.grief, scrub: !!game.monsters.rules.scrub, gates: game.map.gates.map(g => g.open), sealed: game.map.gates.some(g => g.sealed) });
   c.start = () => { c.lobby = false; link.all(welcome()); };
   c.players = () => [game.player, ...c.mates.values()];
-  c.tellKill = (m, coins) => link.send(m.by, { t: 'kill', coins, at: [m.pos.x, m.pos.z] });
+  c.tellKill = (m, coins, loot) => link.send(m.by, { t: 'kill', coins, loot, at: [m.pos.x, m.pos.z] });
+  c.tellShare = (id, coins) => link.send(id, { t: 'share', coins });   // hurt it, but someone else had the last hit
   c.hurt = (player, dmg, chill, push, steal, fx) => link.send(player.id, { t: 'hurt', dmg, chill, push: push && [push.x, push.z], steal, fx });
   c.event = data => link?.all(data);
   c.allDown = () => c.players().every(p => p.down);
@@ -284,7 +285,8 @@ export function createCoop(game, hooks) {
     if (d.t === 'gate') { const g = game.map.gates[d.i]; if (!g.open) game.map.openGate(g); }
     if (d.t === 'reveal' && game.map.reveal()) game.ui.message(game.map.revealText || 'The trees past the Old Mill are parting…', 5);
     if (d.t === 'hurt') hooks.hurt(d.dmg, d.chill, d.push && new THREE.Vector3(d.push[0], 0, d.push[1]), d.steal, d.fx);
-    if (d.t === 'kill') hooks.killReward(d.coins, d.at);
+    if (d.t === 'kill') hooks.killReward(d.coins, d.at, d.loot);
+    if (d.t === 'share') hooks.share(d.coins);
     if (d.t === 'revive') hooks.revive(d.share);
     if (d.t === 'over') hooks.over(d.wave);
     if (d.t === 'power') hooks.power(d.type);

@@ -10,7 +10,7 @@ export function addGrumpTypes(TYPES) {
   const tint = new THREE.Color(), shade = new THREE.Color(0xa890c8);
   for (const base of Object.keys(TYPES)) {
     const t = TYPES[base];
-    TYPES[`g-${base}`] = { ...t, base, grumpy: true, hp: t.hp * 2, speed: t.speed * 1.15, coins: Math.round(t.coins * 1.5), color: tint.setHex(t.color).multiply(shade).getHex() };
+    TYPES[`g-${base}`] = { ...t, base, grumpy: true, hp: t.hp * 2, speed: t.speed * 1.15, color: tint.setHex(t.color).multiply(shade).getHex() };
   }
 }
 
