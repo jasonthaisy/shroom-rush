@@ -910,15 +910,22 @@ export function buildMansion(scene) {
   else setBoards = batchEntrances(scene, spawns);
 
   // ---------- shops ----------
+  // where the one Mystery Chest can be; it starts at the first. late: only once the shaft and the Big Top are unsealed
+  const chestSpots = [
+    { ...pos(room(3, 6)), h: CELLAR },       // Basement
+    { x: 31, z: -33, h: UPPER },             // Library
+    { x: -70, z: 150, h: CELLAR },           // Bunker, across from the Big Top passage
+    { x: -80, z: -14, h: CELLAR, late: true },   // Big Top pit 1; the seltzer is in the other pit
+    { x: 34, z: 25, h: UPPER, late: true },      // Pendulum Shaft gallery, beside the window to the foyer
+  ];
   const stations = [
     { type: 'gun', gun: 'ironbark', cost: 1500, x: -14, z: -8, h: UPPER },
     { type: 'perk', perk: 'hearty', name: 'Hearty Stew (more health)', cost: 2500, x: -44, z: -8, h: UPPER },
     { type: 'gun', gun: 'thunder', cost: 1200, ...pos(room(2, 5)), h: CELLAR },
     { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, ...pos(room(5, 3)), h: CELLAR },
-    { type: 'chest', cost: 1200, ...pos(room(3, 6)), h: CELLAR },
+    { type: 'chest', cost: 1200, ...chestSpots[0], spots: chestSpots },
     { type: 'gun', gun: 'bramble', cost: 1000, x: 34, z: -43, h: UPPER },
     { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, x: 10, z: -23, h: UPPER },
-    { type: 'chest', cost: 1200, x: 31, z: -33, h: UPPER },
     { type: 'gun', gun: 'popper', cost: 4000, x: 40, z: 66, h: 0 },   // the Pendulum Shaft landing
     { type: 'perk', perk: 'fizz', name: 'Rubber Band Fizz (monsters bounce off you)', cost: 2500, x: -70, z: 7, h: UPPER },   // Big Top landing B, the reward for crossing pit 1
     { type: 'gun', gun: 'tripop', cost: 1750, x: -14, z: 150.6, h: CELLAR },   // the Bunker's south wall

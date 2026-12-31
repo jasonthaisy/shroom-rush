@@ -63,14 +63,22 @@ function groundPaint() {
   return paint;
 }
 
+// where the one Mystery Chest can be; it starts at the first. late: only once the Hollow is revealed
+const CHEST_SPOTS = [
+  { x: -56, z: 0 },      // Crystal Mine
+  { x: 64.8, z: 26.5 },   // Toadstool Creek, between a rock and a small toadstool, clear of the trees
+  { x: -28, z: 42 },     // Frosty Pond
+  { x: 10, z: -54 },     // Old Mill
+  { x: -125, z: -117, late: true },   // Deep Mineshaft
+  { x: 124, z: -109, late: true },    // Mushroom Market
+];
 // shops: wall guns, mystery chest, perk shrines
 const STATIONS = [
   { type: 'gun', gun: 'bramble', cost: 1000, x: 0, z: -15.5 },
   { type: 'gun', gun: 'thunder', cost: 1200, x: 34, z: 0 },
   { type: 'gun', gun: 'ironbark', cost: 1500, x: 0, z: 72 },
   { type: 'gun', gun: 'longreach', cost: 1500, x: 46, z: -46 },
-  { type: 'chest', cost: 1200, x: -56, z: 0 },
-  { type: 'chest', cost: 1200, x: -28, z: 42 },
+  { type: 'chest', cost: 1200, ...CHEST_SPOTS[0], spots: CHEST_SPOTS },
   { type: 'perk', perk: 'hearty', name: 'Hearty Stew (more health)', cost: 2500, x: 0, z: -70 },
   { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, x: 68, z: 0 },
   { type: 'perk', perk: 'swift', name: 'Breeze Berry (faster run)', cost: 2000, x: -10, z: 46 },
@@ -368,7 +376,7 @@ export function buildMap(scene) {
   const wheatAnimate = buildWheatfield(scene, g, block);
 
   // round spots where nothing small may grow: [x, z, radius]
-  const bare = [[0, 0, 3.2], [-42, 42, 10.8], [0, -106, 3.2], ...SPAWNS.map(s => [...s, 1.7]), ...[...STATIONS, ...HOLLOW_STATIONS].map(s => [s.x, s.z, 1])];
+  const bare = [[0, 0, 3.2], [-42, 42, 10.8], [0, -106, 3.2], ...SPAWNS.map(s => [...s, 1.7]), ...[...STATIONS, ...HOLLOW_STATIONS, ...CHEST_SPOTS].map(s => [s.x, s.z, 1])];
   for (let x = 44; x <= 88; x += 14) for (const z of [-124, -94]) bare.push([x, z, 3.4]);   // orchard pools
   const townAnimate = decorate(scene, g, { grid, colors, blades, bare });
   const animate = (t, dt, focus) => { townAnimate(t, dt, focus); creekAnimate(t, dt, focus); wheatAnimate(t, dt, focus); };

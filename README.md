@@ -22,6 +22,7 @@ Clear wave 10 to reveal a new land north of the Old Mill.
 
 ## Mystery Chest
 Pay 1200 and the chest flips through its guns for 4 seconds, then stops on one. Press E again to take it within 10 seconds, before it sinks back. There are no refunds.
+There is one chest per map. Now and then (10% of rolls in Shroom Town, 6% in the mansion) it stops on the evil mushroom doll: you get nothing, and the chest vanishes to another spot. Finding it again is up to you. It never goes to a part of the map that is still sealed, but it may be behind a gate you have not bought.
 In co-op with **Enable griefing** on, anyone can steal it. With griefing off, only the buyer can take it.
 
 ## Maps

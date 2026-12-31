@@ -401,6 +401,67 @@ def chest_lid():
     return g
 
 
+DOLL_SIZE = 0.68   # drawn 1 high, then made this small; the same as in makeDoll() in src/chest.js
+
+
+def doll(evil):
+    """The evil mushroom doll that comes out of the Mystery Chest: a tiny armless Puffcap, sewn from cloth.
+    evil: the same doll with burning eyes and a jagged grin (src/chest.js swaps the two)."""
+    g, seg = Part(0), 18
+    CREAM, PEACH, SHADE = rgb(0xfbe4c4), rgb(0xe8b48c), rgb(0xb07c94)
+    INK, RED = rgb(0x120c12), rgb(0xff2436)
+    skin_at = lambda y: mix(mix(PEACH, CREAM, smooth(0.04, 0.3, y)), SHADE, smooth(0.42, 0.58, y) * (0.95 if evil else 0.8))
+    for x in (-0.16, 0.16):
+        g.ball((x, 0.06, 0.09), (0.22, 0.16, 0.28), 9, 4, lambda p, t, a: mix(rgb(0xc98a70), rgb(0xf8d6ae), smooth(-0.06, 0.06, p.y)), glow=0.1)
+    g.lathe([(max(0, p.x), p.y) for p in curve([(0.0, 0.03), (0.16, 0.036), (0.29, 0.08), (0.345, 0.18), (0.35, 0.3), (0.325, 0.44), (0.28, 0.6)], 8)], seg, lambda p, t, a: skin_at(p.y), glow=0.12, squash=(1, 0.96), away=(0, 0.3, 0))
+    front, mid, Z = g.surface(), (0, 0.3, 0), (0, 0, 1)
+    for s in (-1, 1):
+        x, y = s * 0.135, 0.36
+        if evil:
+            # glowing slanted eyes in dark sockets, under heavy brows
+            g.patch(front, (x, y, 0), Z, (0, 1, 0), (0.105, 0.095), 14, 2, lambda u, v, f: mix(rgb(0x3a1030), rgb(0x7a4060), smooth(0.7, 1, f)), lift=0.008, turn=s * 0.35, away=mid)
+            g.patch(front, (x, y - 0.006, 0), Z, (0, 1, 0), (0.08, 0.056), 14, 3, lambda u, v, f: mix(rgb(0xffe070), RED, smooth(0.15, 0.65, f)), glow=0.85, lift=0.02, puff=0.022, turn=s * 0.35, away=mid)
+            g.patch(front, (x - s * 0.012, y - 0.008, 0), Z, (0, 1, 0), (0.014, 0.04), 8, 1, lambda *_: INK, lift=0.047, away=mid)
+            g.stroke(front, [(x - s * 0.1, y + 0.035), (x, y + 0.075), (x + s * 0.095, y + 0.13)], 0.045, INK, 7, lift=0.03, away=mid)
+        else:
+            # shiny button eyes
+            g.patch(front, (x, y, 0), Z, (0, 1, 0), (0.066, 0.084), 14, 3, lambda u, v, f: mix(INK, rgb(0x5b3868), smooth(0.1, -0.95, v) * smooth(1.05, 0.7, f)), glow=0.25, lift=0.012, puff=0.024, away=mid)
+            g.patch(front, (x + 0.022, y + 0.034, 0), Z, (0, 1, 0), (0.024, 0.026), 8, 1, lambda *_: (1, 1, 1), glow=0.9, lift=0.037, away=mid)
+            g.patch(front, (s * 0.21, y - 0.09, 0), Z, (0, 1, 0), (0.055, 0.036), 10, 2, lambda u, v, f: mix(rgb(0xff8fa8), skin_at(y - 0.09), smooth(0.35, 1, f)), glow=0.2, lift=0.007, away=mid)
+    if evil:   # a wide grin full of little teeth
+        low = lambda x: 0.215 + 1.5 * x * x
+        g.stroke(front, [(-0.18, low(0.18)), (-0.1, low(0.1)), (0, low(0)), (0.1, low(0.1)), (0.18, low(0.18))], 0.092, rgb(0x4a0c1c), 13, lift=0.01, away=mid, taper=0.3)
+        for k in range(-3, 4):
+            x, up = k * 0.041, 1 if k % 2 else -1
+            y, tip = low(abs(x)) + up * 0.034, low(abs(x)) - up * 0.018
+            at = [front.ray_cast(Vector((a, b, 3)), Vector((0, 0, -1)))[0] + Vector((0, 0, 0.036)) for a, b in ((x - 0.021, y), (x + 0.021, y), (x, tip))]
+            g.poly(at, (0, 0, 1), rgb(0xfff6e0), glow=0.25)
+    else:
+        g.stroke(front, [(-0.045, 0.27), (-0.022, 0.244), (0, 0.24), (0.022, 0.244), (0.045, 0.27)], 0.022, INK, 9, lift=0.012, away=mid, taper=0.6)
+    for y in (0.075, 0.125, 0.175):   # the seam on its belly
+        g.stroke(front, [(-0.026, y + 0.008), (0, y), (0.026, y - 0.008)], 0.014, rgb(0x8a4a5a), 3, lift=0.01, away=mid, taper=0.8)
+    # the cap, with a patch sewn on
+    deep, main, light = rgb(0x5a2ea8), rgb(0x9a62e8), rgb(0xdcbcff)
+    def cap_paint(p, t, a):
+        if p.y < 0 and math.hypot(p.x, p.z) < 0.42:
+            return rgb(0xc99c8e) if round(a / TAU * seg) % 2 else rgb(0xf0d4b4)
+        shine = p.normalized().dot(Vector((0.35, 0.8, 0.48)).normalized())
+        return mix(mix(deep, main, smooth(-0.03, 0.22, p.y)), light, smooth(0.72, 1, shine) * 0.8)
+    top = Part(0)
+    top.lathe([(0.22, -0.01), (0.42, -0.038)] + [(max(0, p.x), p.y) for p in curve([(0.475, -0.05), (0.51, -0.02), (0.505, 0.05), (0.45, 0.19), (0.33, 0.33), (0.17, 0.405), (0.0, 0.42)], 9)], seg, cap_paint, glow=0.13, away=(0, 0.12, 0))
+    dome = top.surface()
+    for turn, tilt, size in ((0.62, 0.5, 0.09), (0.0, 1.15, 0.09), (3.4, 0.7, 0.1), (2.2, 0.5, 0.085), (-2.0, 0.5, 0.08)):
+        n = (math.sin(turn) * math.cos(tilt), math.sin(tilt), math.cos(turn) * math.cos(tilt))
+        top.patch(dome, (0, 0.02, 0), n, (0, 1, 0.01), (size, size * 0.92), 10, 2, lambda u, v, f: mix(rgb(0xfdf0dc), rgb(0xccb0f0), smooth(0.6, 1.05, f) * 0.7), glow=0.08, lift=0.004, puff=0.022, away=(0, 0.1, 0))
+    n = (math.sin(-0.75) * math.cos(0.55), math.sin(0.55), math.cos(-0.75) * math.cos(0.55))
+    top.patch(dome, (0, 0.02, 0), n, (0, 1, 0.01), (0.115, 0.115), 4, 2, lambda u, v, f: mix(rgb(0xe8607a), rgb(0xb83a5c), smooth(0.4, 1, f)), glow=0.08, lift=0.012, turn=0.6, away=(0, 0.1, 0))
+    k = len(g.v)
+    g.v += [p + Vector((0, 0.56, 0)) for p in top.v]; g.c += top.c; g.g += top.g; g.t += top.t
+    g.f += [tuple(i + k for i in f) for f in top.f]
+    g.v = [p * DOLL_SIZE for p in g.v]
+    return g
+
+
 def shrine():
     """Perk shrine: a leafy stone cup holding a glossy orb in the perk's colour."""
     g = Part(0)
@@ -428,7 +489,7 @@ def run():
     walls, trim = house()
     (g8, t8), (g12, t12) = gate(8), gate(12)
     pieces = {'house': walls, 'house_trim': trim, 'gills': gills, 'stem': stem(), 'cap': caps, 'spots': spots, 'pine': pine(), 'oak': oak(), 'bush': bush(), 'tuft': tuft(),
-              'gate8': g8, 'gate8_trim': t8, 'gate12': g12, 'gate12_trim': t12, 'counter': counter(), 'chest': chest(), 'shrine': shrine(), 'chest_open': chest_open()}
+              'gate8': g8, 'gate8_trim': t8, 'gate12': g12, 'gate12_trim': t12, 'counter': counter(), 'chest': chest(), 'shrine': shrine(), 'chest_open': chest_open(), 'doll': doll(False), 'doll_evil': doll(True)}
     parts = {'root': (None, None, (0, 0, 0))}
     parts.update({n: (p, 'root', (0, 0, 0)) for n, p in pieces.items()})
     parts['chest_lid'] = (chest_lid(), 'root', CHEST_HINGE)
@@ -439,7 +500,7 @@ def run():
     export(made, path)
     # laid out side by side for a look in Blender; in the file every piece is at its own origin
     x = 0
-    for n, w in (('house', 0), ('house_trim', 8), ('stem', 0), ('cap', 0), ('gills', 0), ('spots', 7), ('pine', 4), ('oak', 4), ('bush', 3), ('tuft', 2), ('counter', 3), ('chest', 3), ('shrine', 6), ('gate8', 0), ('gate8_trim', 11), ('gate12', 14), ('gate12_trim', 0), ('chest_open', 0), ('chest_lid', 0)):
+    for n, w in (('house', 0), ('house_trim', 8), ('stem', 0), ('cap', 0), ('gills', 0), ('spots', 7), ('pine', 4), ('oak', 4), ('bush', 3), ('tuft', 2), ('counter', 3), ('chest', 3), ('shrine', 6), ('gate8', 0), ('gate8_trim', 11), ('gate12', 14), ('gate12_trim', 0), ('chest_open', 0), ('chest_lid', 4), ('doll', 2), ('doll_evil', 0)):
         made[n].location.x = x
         if n in ('cap', 'spots', 'gills'):
             made[n].location.z = 4

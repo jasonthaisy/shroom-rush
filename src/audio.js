@@ -95,6 +95,9 @@ export const sfx = {
   chestOpen: () => { tone(180, 0.3, 'triangle', 0.3, 160); [659, 784, 988].forEach((f, i) => tone(f, 0.18, 'sine', 0.16, 0, 0.12 + i * 0.07)); },
   flip: p => tone(1100 - p * 350, 0.04, 'triangle', 0.16, -200),   // a gun flipping past, lower as the roll slows
   chestReady: () => [784, 988, 1319, 1568].forEach((f, i) => tone(f, 0.3, 'triangle', 0.24, 0, i * 0.07)),
+  dollStop: () => { tone(784, 0.18, 'triangle', 0.24); tone(740, 0.5, 'triangle', 0.22, -30, 0.18); },   // the chest stops on the doll: something is off
+  giggle: () => [1175, 988, 1245, 1047, 1319, 1109, 1480].forEach((f, i) => tone(f, 0.09, 'square', 0.11, -f * 0.25, i * 0.1)),
+  chestGone: () => { tone(200, 0.8, 'sine', 0.35, 1400); tone(300, 0.7, 'triangle', 0.18, 1700, 0.08); },
   no: () => tone(150, 0.18, 'sawtooth', 0.2),
   reload: () => { tone(220, 0.05, 'square', 0.2); tone(330, 0.05, 'square', 0.2, 0, 0.12); },
   bong: () => { tone(110, 0.9, 'sine', 0.6, -30); tone(165, 0.7, 'triangle', 0.25, -40); tone(55, 1.0, 'sine', 0.4); },

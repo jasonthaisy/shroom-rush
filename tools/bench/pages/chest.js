@@ -8,6 +8,7 @@ hook(window,'host');const wait=ms=>new Promise(r=>setTimeout(r,ms));
 try{const T=performance.now();const until=async(f,n)=>{while(!f()){if(performance.now()-T>100000)throw Error('waiting for '+n);await wait(40);}};
  await until(()=>window.game&&window.booted,'host');
  const g=game;g.renderer.setAnimationLoop(null);
+ const dice=Math.random;Math.random=()=>.15+.85*dice();   // never the mushroom doll, which has a page of its own (doll.js)
  const calm=x=>{x.waves.empty=true;x.waves.active=true;x.player.maxHp=x.player.hp=1e9;x.coins=5000;};
  const chestOf=x=>x.map.stations.find(s=>s.type==='chest'),box=x=>chestOf(x).box;
  const go=(x,dz=1.8)=>{const s=chestOf(x);x.player.pos.set(s.x,x.map.heightAt(s.x,s.z),s.z+dz);x.player.yaw=dz>0?Math.PI:0;x.player.pitch=-.1;};
