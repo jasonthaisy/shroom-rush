@@ -121,8 +121,8 @@ export function createWaves(game) {
 }
 
 export const POWERUPS = {
-  double: { name: 'Double coins', color: 0xffd83d, time: 20 },
-  instant: { name: 'Instant poof', color: 0xff70b0, time: 15 },
-  ammo: { name: 'Full ammo', color: 0x70e070, time: 0 },
+  double: { name: 'Double coins', color: 0xffd83d, time: 20, weight: 40 },
+  instant: { name: 'Instant poof', color: 0xff70b0, time: 15, weight: 20 },
+  ammo: { name: 'Full ammo', color: 0x70e070, time: 0, weight: 40 },
 };
 export { TYPES };

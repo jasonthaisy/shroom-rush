@@ -5,9 +5,9 @@ import { heroInfo } from './classes.js';
 import { sfx } from './audio.js';
 
 export const ITEMS = {
-  sticky: { name: 'Sticky Spore Bomb', icon: '💣', color: 0x9ad040, weight: 40 },
-  squeak: { name: 'Squeaky Toy', icon: '🧸', color: 0xffa0c8, weight: 30 },
-  picnic: { name: 'Picnic Blanket', icon: '🧺', color: 0xe05050, weight: 25 },
+  sticky: { name: 'Sticky Spore Bomb', icon: '💣', color: 0x9ad040, weight: 42 },
+  squeak: { name: 'Squeaky Toy', icon: '🧸', color: 0xffa0c8, weight: 15 },
+  picnic: { name: 'Picnic Blanket', icon: '🧺', color: 0xe05050, weight: 42 },
   feather: { name: 'Wake-up Feather', icon: '🪶', color: 0xfff4c0, weight: 5 },
 };
 const FUSE = 1.6, TOY_TIME = 7, BLANKET_TIME = 12, BLANKET_R = 3.5, SUB = 0.02;

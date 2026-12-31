@@ -269,7 +269,7 @@ game.hitMonster = (m, dmg, cap, quiet, gun, claimed, bullet) => {
     if (m.by) coop.tellKill(m, reward);
     else { earn(m.coins + (cap ? 40 : 0)); game.coins += m.loot || 0; }
     sfx.coin();
-    if (m.boss || Math.random() < 0.045) drop(at);
+    if (m.boss || Math.random() < 0.03) drop(at);
     else if (Math.random() < 0.02) drop(at, game.items.roll());
   }
 };
@@ -289,9 +289,14 @@ function animateDrop(mesh, life, dt) {
   mesh.rotation.y += dt * 2;
   mesh.visible = life > 5 || (life * 5 % 1) > 0.3;
 }
+function rollPower() {
+  const kinds = Object.keys(POWERUPS);
+  let r = Math.random() * kinds.reduce((s, k) => s + POWERUPS[k].weight, 0);
+  for (const k of kinds) if ((r -= POWERUPS[k].weight) < 0) return k;
+  return kinds[0];
+}
 function drop(at, item) {
-  const types = Object.keys(POWERUPS);
-  const type = item || types[Math.random() * types.length | 0];
+  const type = item || rollPower();
   const mesh = dropMesh(type);
   mesh.position.set(at.x, 1 + (at.y || 0), at.z);
   scene.add(mesh);
