@@ -16,9 +16,18 @@ const HEAR = 22;
 
 const flips = t => Math.max(0, Math.floor(FAST * t - (FAST - SLOW) / 2 / TIME.roll * t * t));
 const LAST = flips(TIME.roll - 0.01);
-// twice in the list: twice as likely
-const pool = mapId => ['bramble', 'ironbark', 'thunder', 'longreach', 'longreach', 'bubble', 'bubble', ...(mapId === 'mansion' ? ['pinwheel'] : [])];
-const kinds = mapId => [...new Set(pool(mapId))];
+// each rare gun has its own fixed chance; the normal guns share the rest evenly
+const NORMAL = ['bramble', 'ironbark', 'thunder', 'longreach'];
+const RARE = { town: { bubble: 0.1 }, mansion: { bubble: 0.06, pinwheel: 0.06 } };
+const rares = mapId => RARE[mapId] || RARE.town;
+const kinds = mapId => [...NORMAL, ...Object.keys(rares(mapId))];
+// a gun you carry never comes up: a rare one leaves its chance to the normal guns, never to the other rare one
+function pick(mapId, owned) {
+  let r = Math.random();
+  for (const [id, chance] of Object.entries(rares(mapId))) if (!owned.includes(id) && (r -= chance) < 0) return id;
+  const guns = NORMAL.filter(id => !owned.includes(id));
+  return guns[Math.random() * guns.length | 0];
+}
 
 // hooks = { pay(cost), give(gun id) }
 export function createChests(game, hooks) {
@@ -33,8 +42,7 @@ export function createChests(game, hooks) {
   function open(i, who) {
     const s = chestAt(i);
     if (!s || s.box) return false;
-    const guns = pool(game.mapId).filter(id => !who.owned.includes(id)), all = kinds(game.mapId);
-    const gun = guns[Math.random() * guns.length | 0];
+    const all = kinds(game.mapId), gun = pick(game.mapId, who.owned);
     // the last gun to flip past is never the prize, so the stop is always a change
     let from = Math.random() * all.length | 0;
     if (all[(from + LAST) % all.length] === gun) from++;

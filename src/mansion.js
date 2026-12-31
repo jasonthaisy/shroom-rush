@@ -915,10 +915,10 @@ export function buildMansion(scene) {
     { type: 'perk', perk: 'hearty', name: 'Hearty Stew (more health)', cost: 2500, x: -44, z: -8, h: UPPER },
     { type: 'gun', gun: 'thunder', cost: 1200, ...pos(room(2, 5)), h: CELLAR },
     { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, ...pos(room(5, 3)), h: CELLAR },
-    { type: 'chest', cost: 950, ...pos(room(3, 6)), h: CELLAR },
+    { type: 'chest', cost: 1200, ...pos(room(3, 6)), h: CELLAR },
     { type: 'gun', gun: 'bramble', cost: 1000, x: 34, z: -43, h: UPPER },
     { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, x: 10, z: -23, h: UPPER },
-    { type: 'chest', cost: 950, x: 31, z: -33, h: UPPER },
+    { type: 'chest', cost: 1200, x: 31, z: -33, h: UPPER },
     { type: 'gun', gun: 'popper', cost: 4000, x: 40, z: 66, h: 0 },   // the Pendulum Shaft landing
     { type: 'perk', perk: 'fizz', name: 'Rubber Band Fizz (monsters bounce off you)', cost: 2500, x: -70, z: 7, h: UPPER },   // Big Top landing B, the reward for crossing pit 1
     { type: 'gun', gun: 'tripop', cost: 1750, x: -14, z: 150.6, h: CELLAR },   // the Bunker's south wall
