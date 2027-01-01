@@ -5,7 +5,7 @@ Run it: `python3 -m http.server 8000 --bind 127.0.0.1`, then open http://localho
 
 - `src/main.js` game loop; `map.js` and its areas = Shroom Town; `mansion*.js`, `funhouse*.js` = Funhouse Mansion; `monsters.js`, `waves.js`, `weapons.js` = rules; `coop.js`, `net.js` = co-op.
 - `src/sculpted.js` (monsters), `props.js` (everything else), `characters.js` (heroes; `hero-faces.js` paints their faces) load the models in `assets/`, which the scripts in `tools/blender/` make.
-- `tools/bench/` compares old and new in headless Chrome. `docs/blender-guide.md` = how to make art. `docs/graphics-upgrade.md` = history only.
+- `tools/bench/` compares old and new in headless Chrome. `docs/blender-guide.md` = how to make art. `docs/ui-guide.md` = the look of the HUD and menus. `docs/graphics-upgrade.md` = history only.
 
 ## Art
 - Make every new or changed visible object, character, gun or prop in Blender, with a script in `tools/blender/` that builds it from nothing. Never model by hand and never edit a `.glb`: the next run of the script would undo it.
@@ -16,6 +16,10 @@ Run it: `python3 -m http.server 8000 --bind 127.0.0.1`, then open http://localho
 - Never bypass the face check in `kit.py`: a malformed face crashes Blender itself.
 - Keep a simple fallback for every model. The game must run with any one file missing.
 - Do not raise draw calls or triangles in total. Limits are in the guide.
+
+## UI
+- Read `docs/ui-guide.md` before you change the HUD, a menu or any other screen. In short: light, slightly see-through slanted lettering on the game, no boxes, colour only where it means something.
+- Icons for the UI come from `tools/blender/hud.py`.
 
 ## Rules of the game
 - Never change existing collision, gate order, spawn order or seeded random calls for the sake of looks. A new solid prop may block its own cells; how is in the guide. Co-op matches things by their index.
