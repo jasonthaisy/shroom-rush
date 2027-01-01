@@ -11,10 +11,11 @@ export const ITEMS = {
   shield: { name: 'Shield', icon: '🛡️', color: 0x4aa0f4, weight: 42 },   // also in the Mystery Chest
   feather: { name: 'Wake-up Feather', icon: '🪶', color: 0xfff4c0, weight: 5 },
 };
+const WAKE_WAIT = 3;   // seconds to wait for the answer to a feather before F works again
 const FUSE = 1.6, TOY_TIME = 9, SUB = 0.02;
 
 export function createItems(game) {
-  const it = { held: null, lure: null };
+  const it = { held: null, lure: null, waking: 0 };   // waking: a feather is on its way to a teammate
   let bombs = [], toys = [];
 
   const remove = o => { o.mesh.removeFromParent(); o.mat?.dispose(); };
@@ -54,6 +55,7 @@ export function createItems(game) {
     for (const o of [...bombs, ...toys]) remove(o);
     bombs = []; toys = [];
     it.held = null;
+    it.waking = 0;
     it.lure = null;
   };
 
@@ -80,13 +82,13 @@ export function createItems(game) {
     const p = game.player, kind = it.held;
     if (!kind || p.down) return;
     if (kind === 'feather') {
+      if (it.waking > 0) return;
       const asleep = [...(game.coop?.mates.values() || [])].filter(m => m.down);
       if (!game.coop?.on() || !asleep.length) { game.ui.message('Nobody needs waking', 1.5); return; }
       const m = asleep[Math.random() * asleep.length | 0];
-      game.coop.wakeMate(m.id);
-      game.fx.burst(p.pos.clone().setY(p.pos.y + 1.2), [0xffe070, 0xffffff], 26, 4, 0.2);
-      game.ui.message(`You woke ${heroInfo(m.hero).name}!`, 2);
-      sfx.buy();
+      it.waking = WAKE_WAIT;
+      game.coop.featherWake(m.id);
+      return;   // kept until they are really awake (see it.revived)
     } else if (kind === 'shield') {
       if (p.shield >= SHIELD) { game.ui.message('Your shield is already full', 1.5); return; }   // kept for later
       p.shield = SHIELD;   // the same for every hero; a second one only fills it up
@@ -95,6 +97,17 @@ export function createItems(game) {
       sfx.shieldOn();
     } else throwIt(kind);
     it.held = null;
+  };
+
+  // a feather woke someone: everyone reads it, the two of them also hear it. by, who: player ids
+  it.revived = ({ by, hero, who, whoHero }) => {
+    const me = game.coop.myId(), p = game.player;
+    game.ui.message(`${heroInfo(hero).name} revived ${heroInfo(whoHero).name}!`, 2.5);
+    if (by === me || who === me) sfx.feather();
+    if (by !== me) return;
+    if (it.held === 'feather') it.held = null;
+    it.waking = 0;
+    game.fx.burst(p.pos.clone().setY(p.pos.y + 1.2), [0xffe070, 0xffffff], 26, 4, 0.2);
   };
 
   // other players' effects, drawn here (the thrower already did the damage)
@@ -149,6 +162,7 @@ export function createItems(game) {
   }
 
   it.update = dt => {
+    it.waking = Math.max(0, it.waking - dt);
     // bombs
     for (const b of bombs) {
       b.fuse -= dt;

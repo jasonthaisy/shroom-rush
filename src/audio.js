@@ -104,6 +104,11 @@ export const sfx = {
   tick: () => tone(900, 0.04, 'triangle', 0.07, -300),
   hurt: () => tone(330, 0.2, 'sine', 0.5, -200),
   shieldOn: () => [392, 587, 784, 1175].forEach((f, i) => tone(f, 0.22, 'triangle', 0.26, f * 0.15, i * 0.06)),
+  // the Wake-up Feather: a light harp run with a sparkle at the end
+  feather: () => {
+    [523, 587, 698, 784, 880, 1047, 1175, 1397].forEach((f, i) => tone(f, 0.4, 'triangle', 0.17, 0, i * 0.05));
+    [2093, 2794, 3520].forEach((f, i) => tone(f, 0.5, 'sine', 0.1, 0, 0.42 + i * 0.08));
+  },
   shieldHit: () => { tone(620, 0.12, 'triangle', 0.35, -180); tone(1240, 0.08, 'sine', 0.16, -300); },
   shieldBreak: () => [1400, 1050, 760, 480].forEach((f, i) => tone(f, 0.14, 'triangle', 0.3, -f * 0.4, i * 0.05)),
   wave: () => [392, 523, 659, 784].forEach((f, i) => tone(f, 0.3, 'triangle', 0.3, 0, i * 0.14)),

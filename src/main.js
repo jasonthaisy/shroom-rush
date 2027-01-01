@@ -326,7 +326,7 @@ function drop(at, item) {
 
 // an item for me: the one I hold goes to the floor
 function takeItem(kind) {
-  const held = game.items.held;
+  const held = game.items.waking > 0 ? null : game.items.held;   // a feather on its way to a teammate is as good as used
   if (held && coop.guest()) coop.tellToss(held);
   else if (held) drop(game.player.pos, held);
   game.items.give(kind);
@@ -622,7 +622,7 @@ game.hurt = (...args) => hurt(...args);   // for tests (window.game is only expo
 // fx: 'splat' | 'flip' | 'launch' | { rewind: [x, y, z] } | { swap: [x, y, z] }
 function hurt(dmg, chill, push, steal, fx) {
   const { player, ability } = game;
-  if (ability.shield || player.down || player.prank?.fx === 'honey') return 0;   // stuck in honey: monsters can't touch you
+  if (ability.shield || player.safe > 0 || player.down || player.prank?.fx === 'honey') return 0;   // stuck in honey: monsters can't touch you
   if (push) player.knock = { x: push.x * 5, z: push.z * 5, glide: false };   // a quick slide about as long as the push; one jump would skip through gates and walls
   if (steal) {
     const taken = Math.min(steal, game.coins);
@@ -673,9 +673,11 @@ function prank(kind, from, dir) {
   sfx[P.sound]();
   if (P.verb) ui.message(`${heroInfo(from).name} ${P.verb} you!`, 2);
 }
-function revive(share) {
+// feather: woken by a Wake-up Feather, so nothing hurts for a moment. Gives true if I was asleep.
+const FEATHER_SAFE = 3;
+function revive(share, feather) {
   const p = game.player;
-  if (!p.down) return;
+  if (!p.down) return false;
   p.down = false;
   p.hp = p.maxHp * (share || 0.5);
   p.stamina = SPRINT.max; p.sprintLock = 0;
@@ -683,7 +685,9 @@ function revive(share) {
   p.hero.root.rotation.z = 0;
   p.hero.root.position.y = 0;
   p.hero.model.head.rotation.set(0, 0, 0);
-  ui.message('You are awake again!', 1.5);
+  if (feather) p.safe = FEATHER_SAFE;   // the message comes from items.revived
+  else ui.message('You are awake again!', 1.5);
+  return true;
 }
 function gameOver(wave) {
   const best = Math.max(wave, +localStorage.getItem('sporefall.best') || 0);

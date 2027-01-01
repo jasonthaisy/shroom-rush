@@ -195,6 +195,8 @@ export function createCoop(game, hooks) {
         if (d.t === 'swap' && !m.down) hooks.swap(m, d.kind);
         if (d.t === 'toss') hooks.tossed(m.want, d.kind);
         if (d.t === 'wake') c.wake(d.who, d.share);
+        if (d.t === 'feather') sendFeather(d.who, id, m.hero);
+        if (d.t === 'woken') { m.down = false; tellRevived(d.by, d.hero, id, m.hero); }
         if (d.t === 'prank') { if (d.who === 'host') hooks.prank(d.fx, d.from, d.dir); else link.send(d.who, d); }
         if (d.t === 'chest' && !m.down) {
           if (d.take) game.chests.take(d.i, id, m.hero);
@@ -294,6 +296,8 @@ export function createCoop(game, hooks) {
     if (d.t === 'kill') hooks.killReward(d.coins, d.at, d.loot);
     if (d.t === 'share') hooks.share(d.coins);
     if (d.t === 'revive') hooks.revive(d.share);
+    if (d.t === 'feather' && hooks.revive(undefined, true)) link.send({ t: 'woken', by: d.by, hero: d.hero });
+    if (d.t === 'revived') game.items.revived(d);
     if (d.t === 'over') hooks.over(d.wave);
     if (d.t === 'power') hooks.power(d.type);
     if (d.t === 'item') hooks.gotItem(d.kind);
@@ -392,6 +396,17 @@ export function createCoop(game, hooks) {
   c.affect = (m, { push, stun, ice, mark }) => link.send({ t: 'affect', id: m.id, stun: stun || 0, ice: ice ? 1 : 0, ...(mark && { mark }), ...(push && { push: [round(push[0]), round(push[1])] }) });
   // share: how much of their health they wake with (half if not given)
   c.wakeMate = (id, share) => c.host() ? c.wake(id, share) : link.send({ t: 'wake', who: id, share });
+  // the Wake-up Feather: user -> host -> sleeper, and back once they are awake; then the host tells everyone
+  c.featherWake = id => c.host() ? sendFeather(id, 'host', game.player.info.id) : link.send({ t: 'feather', who: id });
+  function sendFeather(who, by, hero) {
+    if (who !== 'host') link.send(who, { t: 'feather', by, hero });
+    else if (hooks.revive(undefined, true)) tellRevived(by, hero, 'host', game.player.info.id);
+  }
+  function tellRevived(by, hero, who, whoHero) {
+    const d = { t: 'revived', by, hero, who, whoHero };
+    link.all(d);
+    game.items.revived(d);
+  }
   c.prank = (who, fx, dir) => {
     const d = { t: 'prank', who, fx, from: game.player.info.id, dir: [round(dir.x), round(dir.z)] };
     if (c.host()) link.send(who, d); else link.send(d);

@@ -49,6 +49,7 @@ export function createPlayer(scene, camera, heroId) {
     p.sprint = shift && f > 0 && !aiming && !p.sprintLock && !p.sprintSpent;
     p.chill = Math.max(0, (p.chill || 0) - dt);
     p.immune = Math.max(0, (p.immune || 0) - dt);
+    p.safe = Math.max(0, (p.safe || 0) - dt);   // after a Wake-up Feather
     if (p.prank && (p.prank.t -= dt) <= 0) p.prank = null;
     const fx = p.prank?.fx, rooted = fx === 'honey', floaty = fx === 'bubble';
     if (floaty || fx === 'zap') p.sprint = false;
