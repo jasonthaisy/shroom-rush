@@ -3,7 +3,7 @@
 // cell also has a floor height. The rooms sit side by side (never on top of each other),
 // so one flat grid still describes the whole building.
 import * as THREE from '../vendor/three.module.js';
-import { part, mat, label, freeLabels } from './models.js';
+import { part, mat } from './models.js';
 import { tex } from './textures.js';
 import { tagBlock, blockOf, cullBlocks, groupByBlock } from './optimize.js';
 import { bake, batchEntrances, fountain } from './scenery.js';
@@ -358,9 +358,6 @@ export function buildMansion(scene) {
       part(g.mesh, 'cyl', k % 2 ? 0xffffff : 0xff5f8f, 0.34, 2.8, 0.34, along ? o : 0, 1.4, along ? 0 : o);
     }
     if (!sculpted) for (const y of [0.6, 1.5, 2.6]) part(g.mesh, 'box', 0xffd24a, along ? len : 0.3, 0.2, along ? 0.3 : len, 0, y, 0);
-    g.sign = label(`${g.name} · ${g.sealed ? 'sealed' : g.cost}`);
-    g.sign.position.y = 4.2;
-    g.mesh.add(g.sign);
     if (g.sealed) g.clock = clockFace(g.mesh, 1.5, 0, 1.6, 0, along ? 0 : Math.PI / 2);
     scene.add(g.mesh);
   }
@@ -1025,11 +1022,6 @@ export function buildMansion(scene) {
       for (const g of gates) if (g.sealed) {
         g.sealed = false; any = true;
         if (g.clock) { g.mesh.remove(g.clock); g.clock = null; }
-        g.mesh.remove(g.sign);
-        freeLabels(g.sign);
-        g.sign = label(`${g.name} · ${g.cost}`);
-        g.sign.position.y = 4.2;
-        g.mesh.add(g.sign);
       }
       return any;
     },
@@ -1069,7 +1061,6 @@ export function buildMansion(scene) {
         other.open = true;
         cells(other.x0, other.x1, other.z0, other.z1, (i, j, k) => { grid[k] = FLOOR; });
         scene.remove(other.mesh);
-        freeLabels(other.mesh);
       }
     },
     collide(p, r) {

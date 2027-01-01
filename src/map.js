@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { part, mat, label, freeLabels } from './models.js';
+import { part, mat } from './models.js';
 import { groundTex, GROUND_TONE } from './textures.js';
 import { blockOf, tagBlock, groupByBlock, cullBlocks } from './optimize.js';
 import { bake, decorate, moonlit, house, fountain, runWater, wallCell, batchEntrances } from './scenery.js';
@@ -145,9 +145,6 @@ export function buildMap(scene) {
       part(g.mesh, 'box', k % 2 ? 0x7a5028 : 0x8c5c30, along ? 0.8 : 0.6, 2.6 + (k % 2) * 0.3, along ? 0.6 : 0.8, along ? o : 0, 1.3, along ? 0 : o, { tex: 'planks' });
     }
     if (!hasProps('gate8')) for (const y of [0.7, 2]) part(g.mesh, 'box', 0x3c3c40, along ? len : 0.75, 0.2, along ? 0.75 : len, 0, y, 0);
-    const s = label(`${g.name} · ${g.cost}`);
-    s.position.y = 4;
-    g.mesh.add(s);
     scene.add(g.mesh);
   }
 
@@ -415,7 +412,6 @@ export function buildMap(scene) {
       gate.open = true;
       set(gate.x0, gate.x1, gate.z0, gate.z1, FLOOR);
       scene.remove(gate.mesh);
-      freeLabels(gate.mesh);
     },
     // push a circle out of blocked cells
     collide(p, r) {

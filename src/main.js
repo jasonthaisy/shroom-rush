@@ -94,8 +94,9 @@ export const game = { state: 'menu', mapId: 'town', economy: chosenEconomy(), ca
 game.items = createItems(game);
 game.chests = createChests(game, { pay, give, takeItem });
 let world = null;
-const stage = createStage(game, () => world, ui.place);   // the heroes on the main menu
+const stage = createStage(game, ui.place);   // the heroes on the main menu
 
+// no signs over the shops or gates: name and price are in the prompt
 function buildStations(map) {
   for (const s of map.stations) {
     const g = s.mesh;
@@ -108,7 +109,6 @@ function buildStations(map) {
       gun.position.set(-0.3, 1.45, 0);
       g.add(gun);
       if (hasProps('gun_' + s.gun)) s.shade = gun.children[0];
-      s.title = `${GUNS[s.gun].name} · ${s.cost}`;
     } else if (s.type === 'chest') {
       s.closed = new THREE.Group();   // hidden while the chest is in use (see chest.js)
       g.add(s.closed);
@@ -118,7 +118,6 @@ function buildStations(map) {
         part(s.closed, 'cyl', 0x8c5a2a, 1.3, 2.2, 1.3, 0, 1.0, 0).rotation.z = Math.PI / 2;
         for (const x of [-0.8, 0.8]) part(s.closed, 'box', 0xe0b840, 0.2, 1.75, 1.4, x, 0.8, 0);
       }
-      s.title = `Mystery Chest · ${s.cost}`;
     } else {
       const c = PERKS[s.perk].color;
       if (hasProps('shrine')) prop(g, 'shrine', 0, 0, 0, c);
@@ -127,11 +126,7 @@ function buildStations(map) {
         part(g, 'cyl', 0x8d877a, 0.8, 1.0, 0.8, 0, 1.0, 0);
         part(g, 'ball', c, 1.0, 1.0, 1.0, 0, 2.0, 0, { emissive: 0x222222 });
       }
-      s.title = `${s.name.split(' (')[0]} · ${s.cost}`;
     }
-    const tag = label(s.title);
-    tag.position.y = 3.3;
-    g.add(tag);
   }
 }
 
@@ -162,14 +157,13 @@ function warmNext() {
 function newGame() {
   if (world) {
     // free the old map's graphics memory (shared shapes are simply re-uploaded)
-    freeLabels(world);
     world.traverse(o => {
       o.geometry?.dispose();
       if (o.isInstancedMesh) o.dispose();
     });
     scene.remove(world);
     // three.js uploads a shape at most once per frame number. Without a new number, the shared shapes freed above
-    // could count as already uploaded, and gates, shops and signs would stay invisible for the whole game.
+    // could count as already uploaded, and gates and shops would stay invisible for the whole game.
     renderer.info.render.frame++;
   }
   fx.clear();

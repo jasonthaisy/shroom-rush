@@ -6,7 +6,7 @@ for(const k of['error','warn'])console[k]=(...a)=>out.errors.push(a.map(x=>x?.st
 try{while(!window.game||!window.booted)await new Promise(r=>setTimeout(r,50));
  const g=window.game,R=g.renderer,cam=g.camera;R.setAnimationLoop(null);g.mapId='town';g.newGame();g.setState('playing');g.waves.empty=true;g.waves.active=true;g.monsters.clear();
  for(let i=0;i<60;i++)g.render(.016);
- g.player.pos.set(0,0,9);g.player.hero.root.visible=false;g.scene.traverse(o=>{if(o.isSprite)o.visible=false;});   // no price labels
+ g.player.pos.set(0,0,9);g.player.hero.root.visible=false;
  const eye={x:0,y:2.7,z:18.2};
  const HEROES=[['guard',-3.3,10.6,'acorn'],['ranger',-1.65,11.1,'longreach'],['rogue',0,11.4,'acorn'],['mage',1.65,11.1,'thunder'],['tinker',3.3,10.6,'ironbark']];
  for(const[id,x,z,gun]of HEROES){const h=makeHero(id,true),a=createHeroAnimator(h);h.hand.add(makeGun(gun));for(let t=0;t<.4;t+=.02)a.update(.02,{speed:0,forward:0,side:0,sprint:false,reload:0,pitch:0,air:0,vy:0});h.root.position.set(x,0,z);h.root.rotation.y=Math.atan2(eye.x-x,eye.z-z)*.8;g.scene.add(h.root);}

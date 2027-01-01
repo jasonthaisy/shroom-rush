@@ -8,22 +8,16 @@ const ALONE = { up: 1.5, back: 3.7, at: 1.02, ahead: 0 }, ROOM = { up: 1.7, back
 const STAND = { speed: 0, forward: 0, side: 0, sprint: false, reload: 0, pitch: 0, air: 0, vy: 0 };
 const TOWN = { x: 0, z: 12.2 };
 
-// world: gives the map's group. place(id, x, y, n): where on the screen, in pixels, a player's name goes, and at which place they stand
-export function createStage(game, world, place) {
+// place(id, x, y, n): where on the screen, in pixels, a player's name goes, and at which place they stand
+export function createStage(game, place) {
   const actors = new Map(), view = { ...ALONE }, v = new THREE.Vector3();
-  let on = false, dressed = null, signs = [], settled = false;
+  let on = false, settled = false;
 
   function leave(id) {
     const a = actors.get(id);
     a.anim.stop();
     game.scene.remove(a.hero.root);
     actors.delete(id);
-  }
-  // no prices in the picture
-  function hideSigns() {
-    dressed = world();
-    signs = [];
-    dressed.traverse(o => { if (o.isSprite && o.visible) { o.visible = false; signs.push(o); } });
   }
 
   const stage = {
@@ -34,14 +28,11 @@ export function createStage(game, world, place) {
       settled = false;
       if (on) return;
       for (const id of [...actors.keys()]) leave(id);
-      for (const s of signs) s.visible = true;
-      dressed = null;
       game.player.hero.root.visible = true;
     },
     // seats: id -> { hero }, me: my id
     update(dt, seats, me) {
       if (!on) return;
-      if (dressed !== world()) hideSigns();
       game.player.hero.root.visible = false;
       const ids = [me, ...Object.keys(seats).filter(id => id !== me)].filter(id => seats[id]).slice(0, PLACES.length);
       for (const id of [...actors.keys()]) if (!ids.includes(id)) leave(id);
