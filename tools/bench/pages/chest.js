@@ -9,7 +9,8 @@ try{const T=performance.now();const until=async(f,n)=>{while(!f()){if(performanc
  await until(()=>window.game&&window.booted,'host');
  const g=game;g.renderer.setAnimationLoop(null);
  const dice=Math.random;Math.random=()=>.15+.85*dice();   // never the mushroom doll, which has a page of its own (doll.js)
- const calm=x=>{x.waves.empty=true;x.waves.active=true;x.player.maxHp=x.player.hp=1e9;x.coins=5000;};
+ const calm=x=>{if(x.items)x.items.held='shield';   // holding one, so that only guns come up; the Shield has a page of its own (shield.js)
+  x.waves.empty=true;x.waves.active=true;x.player.maxHp=x.player.hp=1e9;x.coins=5000;};
  const chestOf=x=>x.map.stations.find(s=>s.type==='chest'),box=x=>chestOf(x).box;
  const go=(x,dz=1.8)=>{const s=chestOf(x);x.player.pos.set(s.x,x.map.heightAt(s.x,s.z),s.z+dz);x.player.yaw=dz>0?Math.PI:0;x.player.pitch=-.1;};
  const E=x=>x.nearby()?.act(),say=x=>x.nearby()?.text,ids=x=>x.guns.map(q=>q.id).join();

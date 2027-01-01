@@ -1,9 +1,11 @@
-// The Mystery Chest: pay, watch the guns flip past, then take the one it stops on before it sinks back.
+// The Mystery Chest: pay, watch the guns (and the Shield, an item) flip past, then take the one it stops on before it sinks back.
 // Now and then it stops on the evil mushroom doll instead: no gun, no refund, and the chest is gone to another spot. Nobody is told where.
 // The host decides everything (the roll, the timers, who was first); guests ask, and see it through the snapshots.
 import * as THREE from '../vendor/three.module.js';
 import { sfx } from './audio.js';
 import { GUNS } from './weapons.js';
+import { ITEMS } from './items.js';
+import { shieldItem } from './effects.js';
 import { heroInfo } from './classes.js';
 import { makeGun, part } from './models.js';
 import { hasProps, prop } from './props.js';
@@ -19,15 +21,16 @@ const HEAR = 22;
 
 const flips = t => Math.max(0, Math.floor(FAST * t - (FAST - SLOW) / 2 / TIME.roll * t * t));
 const LAST = flips(TIME.roll - 0.01);
-// each rare gun has its own fixed chance; the normal guns share the rest evenly
-const NORMAL = ['bramble', 'ironbark', 'thunder', 'longreach'];
+// each rare gun has its own fixed chance; the normal guns and the Shield share the rest evenly
+const NORMAL = ['bramble', 'ironbark', 'thunder', 'longreach', 'shield'];
+const prize = id => GUNS[id] || ITEMS[id];
 const RARE = { town: { bubble: 0.1 }, mansion: { bubble: 0.06, pinwheel: 0.06 } };
 const rares = mapId => RARE[mapId] || RARE.town;
 const kinds = mapId => [...NORMAL, ...Object.keys(rares(mapId))];
 // the doll is as likely as one rare gun of the map, whatever you carry
 const DOLL_CHANCE = { town: 0.1, mansion: 0.06 };
 const dollChance = mapId => DOLL_CHANCE[mapId] ?? DOLL_CHANCE.town;
-// a gun you carry never comes up: a rare one leaves its chance to the normal guns, never to the other rare one
+// what you carry never comes up, guns or item: a rare one leaves its chance to the normal guns, never to the other rare one
 function pick(mapId, owned) {
   let r = Math.random() - dollChance(mapId);
   if (r < 0) return 'doll';
@@ -36,7 +39,7 @@ function pick(mapId, owned) {
   return guns[Math.random() * guns.length | 0];
 }
 
-// hooks = { pay(cost), give(gun id) }
+// hooks = { pay(cost), give(gun id), takeItem(item) }
 export function createChests(game, hooks) {
   const coop = () => game.coop;
   const me = () => coop().myId();
@@ -59,7 +62,7 @@ export function createChests(game, hooks) {
     const free = s.spots.map((_, k) => k).filter(k => k !== (s.spot || 0) && !(sealed && s.spots[k].late));
     return free[Math.random() * free.length | 0];
   }
-  // who: { id, hero, owned: gun ids, side: 1 or -1, where they stand }
+  // who: { id, hero, owned: ids of the guns and the item they carry, side: 1 or -1, where they stand }
   function open(i, who) {
     const s = chestAt(i);
     if (!s || s.box) return false;
@@ -74,6 +77,7 @@ export function createChests(game, hooks) {
     const s = chestAt(i), box = s?.box;
     if (box?.phase !== 'ready' || !mayTake(box, id)) return;
     Object.assign(box, { phase: 'close', t: 0 });
+    if (ITEMS[box.gun] && id !== 'host') coop().mates.get(id).item = box.gun;   // so that the drop they put down stays there
     const d = { t: 'taken', gun: box.gun, who: id, hero, owner: box.owner, from: box.hero };
     coop().event(d);
     taken(d);
@@ -91,13 +95,16 @@ export function createChests(game, hooks) {
 
   // ---------- everyone ----------
   function taken(d) {
-    const name = GUNS[d.gun].name, mine = d.who === me();
+    const name = prize(d.gun).name, item = !!ITEMS[d.gun], mine = d.who === me();
     if (mine) {
       const own = game.guns.find(g => g.id === d.gun);
-      if (own) { own.ammo = own.reserve; own.clip = own.mag; } else hooks.give(d.gun);
-      sfx.buy();
+      if (item) hooks.takeItem(d.gun);
+      else {
+        if (own) { own.ammo = own.reserve; own.clip = own.mag; } else hooks.give(d.gun);
+        sfx.buy();
+      }
     }
-    if (d.who === d.owner) { if (mine) game.ui.message(`You got the ${name}!`); return; }
+    if (d.who === d.owner) { if (mine) game.ui.message(`You got the ${name}!${item ? ' [F] to use' : ''}`); return; }
     const thief = mine ? 'You' : heroInfo(d.hero).name, victim = d.owner === me() ? 'your' : `${heroInfo(d.from).name}'s`;
     game.ui.message(`${thief} stole ${victim} ${name}!`, 3);
   }
@@ -109,7 +116,7 @@ export function createChests(game, hooks) {
       text: `[E] Open the Mystery Chest (${s.cost})`,
       act() {
         if (s.asked > 0 || !hooks.pay(s.cost)) return;
-        const who = { owned: game.guns.map(g => g.id), side: game.player.pos.z < s.z ? -1 : 1 };
+        const who = { owned: [...game.guns.map(g => g.id), ...(game.items.held ? [game.items.held] : [])], side: game.player.pos.z < s.z ? -1 : 1 };
         if (coop().guest()) { s.asked = 1; coop().askChest({ i, ...who }); }   // paid now, and paid back if someone was faster
         else open(i, { ...who, id: 'host', hero });
       },
@@ -118,7 +125,7 @@ export function createChests(game, hooks) {
     if (box.phase === 'roll') return wait('Rolling…');
     if (box.phase === 'close') return wait('The chest is closing…');
     if (box.phase === 'doll') return wait(box.t < DOLL.evil ? 'A mushroom doll?' : 'Hee hee hee!');
-    const name = GUNS[box.gun].name, mine = box.owner === me(), whose = `${heroInfo(box.hero).name}'s`;
+    const name = prize(box.gun).name, mine = box.owner === me(), whose = `${heroInfo(box.hero).name}'s`;
     if (!mine && !mayTake(box, me())) return wait(`${whose} ${name}`);
     const ammo = game.guns.some(g => g.id === box.gun) ? ' (ammo)' : '';
     return {
@@ -158,6 +165,7 @@ export function createChests(game, hooks) {
       }
     }
     for (const id of kinds(game.mapId)) {
+      if (ITEMS[id]) { hover.add(guns[id] = shieldItem()); continue; }
       const gun = guns[id] = makeGun(id);
       gun.scale.setScalar(1.8);
       gun.rotation.y = Math.PI / 2;
@@ -203,7 +211,7 @@ export function createChests(game, hooks) {
     if (phase === 'doll') drawDoll(s, v, t, at);
     if (changed && near(s)) {
       if (phase === 'roll') { sfx.chestOpen(); v.root.updateWorldMatrix(true, true); game.fx.burst(at(), [0xfff0a0, 0xffd050, 0xffffff], 14, 3, 0.14); }
-      if (phase === 'ready') { sfx.chestReady(); v.root.updateWorldMatrix(true, true); game.fx.burst(at(), [GUNS[box.gun].color, 0xffffff, 0xffe070], 20, 4, 0.16); }
+      if (phase === 'ready') { sfx.chestReady(); v.root.updateWorldMatrix(true, true); game.fx.burst(at(), [prize(box.gun).color, 0xffffff, 0xffe070], 20, 4, 0.16); }
       if (phase === 'close') sfx.thump();
     } else if (phase === 'roll' && flip !== v.flip && near(s)) sfx.flip(t / TIME.roll);
     v.phase = phase;

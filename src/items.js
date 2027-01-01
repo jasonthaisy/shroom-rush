@@ -1,20 +1,20 @@
 // Held items: rare monster drops you carry (one at a time) and use with F.
 import * as THREE from '../vendor/three.module.js';
-import { blastDome, stickyBomb, squeakyToy, picnicBlanket } from './effects.js';
+import { blastDome, stickyBomb, squeakyToy } from './effects.js';
 import { heroInfo } from './classes.js';
 import { sfx } from './audio.js';
 
 export const ITEMS = {
   sticky: { name: 'Sticky Spore Bomb', icon: '💣', color: 0x9ad040, weight: 42 },
   squeak: { name: 'Squeaky Toy', icon: '🧸', color: 0xffa0c8, weight: 15 },
-  picnic: { name: 'Picnic Blanket', icon: '🧺', color: 0xe05050, weight: 42 },
+  shield: { name: 'Shield', icon: '🛡️', color: 0x4aa0f4, weight: 42 },   // also in the Mystery Chest
   feather: { name: 'Wake-up Feather', icon: '🪶', color: 0xfff4c0, weight: 5 },
 };
-const FUSE = 1.6, TOY_TIME = 7, BLANKET_TIME = 12, BLANKET_R = 3.5, SUB = 0.02;
+const FUSE = 1.6, TOY_TIME = 7, SUB = 0.02;
 
 export function createItems(game) {
   const it = { held: null, lure: null };
-  let bombs = [], toys = [], blankets = [];
+  let bombs = [], toys = [];
 
   const remove = o => { o.mesh.removeFromParent(); o.mat?.dispose(); };
   const shell = (pos, radius, color) => {
@@ -31,13 +31,10 @@ export function createItems(game) {
     game.fx.burst(pos.clone(), [0x9ad040, 0xff6040, 0xffe070], 36, 7, 0.28);
     sfx.boom();
   };
-  const blanketAt = (x, z, life, yaw = 0) => {
-    const y = game.map.heightAt(x, z) + 0.03;
-    const { mesh: g, basket, material } = picnicBlanket();
-    g.position.set(x, y, z);
-    g.rotation.y = yaw;
-    game.scene.add(g);
-    blankets.push({ mesh: g, mat: material, basket, x, z, y, life, heal: 0 });
+  // someone put a shield on: a blue bubble around them; pos is at their feet
+  const shieldFx = pos => {
+    shell(pos.clone().setY(pos.y + 0.9), 1.9, 0x62b8ff);
+    game.fx.burst(pos.clone().setY(pos.y + 1), [0x62d4ff, 0xe4faff, 0xffd050], 22, 4, 0.18);
   };
 
   it.roll = () => {
@@ -53,8 +50,8 @@ export function createItems(game) {
     sfx.buy();
   };
   it.clear = () => {
-    for (const o of [...bombs, ...toys, ...blankets]) remove(o);
-    bombs = []; toys = []; blankets = [];
+    for (const o of [...bombs, ...toys]) remove(o);
+    bombs = []; toys = [];
     it.held = null;
     it.lure = null;
   };
@@ -89,11 +86,12 @@ export function createItems(game) {
       game.fx.burst(p.pos.clone().setY(p.pos.y + 1.2), [0xffe070, 0xffffff], 26, 4, 0.2);
       game.ui.message(`You woke ${heroInfo(m.hero).name}!`, 2);
       sfx.buy();
-    } else if (kind === 'picnic') {
-      const x = p.pos.x + Math.sin(p.yaw) * 1.5, z = p.pos.z + Math.cos(p.yaw) * 1.5;
-      blanketAt(x, z, BLANKET_TIME, p.yaw);
-      game.coop?.itemFx({ t: 'itemfx', kind: 'blanket', x, y: game.map.heightAt(x, z), z, life: BLANKET_TIME });
-      sfx.buy();
+    } else if (kind === 'shield') {
+      if (p.shield >= p.maxHp) { game.ui.message('Your shield is already full', 1.5); return; }   // kept for later
+      p.shield = p.maxShield = p.maxHp;   // as much again as your health; a second one only fills it up
+      shieldFx(p.pos.clone());
+      game.coop?.itemFx({ t: 'itemfx', kind: 'shield', x: p.pos.x, y: p.pos.y, z: p.pos.z });
+      sfx.shieldOn();
     } else throwIt(kind);
     it.held = null;
   };
@@ -102,7 +100,7 @@ export function createItems(game) {
   it.remote = d => {
     const pos = new THREE.Vector3(d.x, d.y, d.z);
     if (d.kind === 'boom') boomFx(pos);
-    else if (d.kind === 'blanket') blanketAt(d.x, d.z, d.life);
+    else if (d.kind === 'shield') shieldFx(pos);
     else if (d.kind === 'toy') {
       const mesh = squeakyToy();
       mesh.position.copy(pos);
@@ -192,20 +190,6 @@ export function createItems(game) {
     if (!!mine !== !!it.lure) game.flowTimer = 0;
     if (mine) { if (!it.lure) it.lure = new THREE.Vector3(); it.lure.set(mine.pos.x, 0, mine.pos.z); }
     else it.lure = null;
-
-    // blankets heal whoever of us is standing on them
-    const p = game.player;
-    for (const b of blankets) {
-      b.life -= dt;
-      const fade = Math.min(1, b.life);
-      b.mat.opacity = Math.max(0, fade);
-      b.basket.scale.setScalar(Math.max(0.01, fade));
-      if (p.down || Math.hypot(p.pos.x - b.x, p.pos.z - b.z) > BLANKET_R || Math.abs(p.pos.y - b.y) > 2.2) continue;
-      if (p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + 20 * dt);
-      if ((b.heal -= dt) <= 0) { b.heal = 0.4; game.fx.burst(p.pos.clone().setY(p.pos.y + 1.7), [0x70e070, 0xc0ffc0], 3, 1.2, 0.22); }
-    }
-    for (const b of blankets) if (b.life <= 0) remove(b);
-    blankets = blankets.filter(b => b.life > 0);
   };
 
   return it;

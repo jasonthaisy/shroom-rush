@@ -188,6 +188,8 @@ export function createCoop(game, hooks) {
         if (d.t === 'volley') { drawVolley(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
         if (d.t === 'shot') { drawShot(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
         if (d.t === 'itemfx') { hooks.itemFx(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
+        if (d.t === 'swap' && !m.down) hooks.swap(m, d.kind);
+        if (d.t === 'toss') hooks.tossed(m.want, d.kind);
         if (d.t === 'wake') c.wake(d.who, d.share);
         if (d.t === 'prank') { if (d.who === 'host') hooks.prank(d.fx, d.from, d.dir); else link.send(d.who, d); }
         if (d.t === 'chest' && !m.down) {
@@ -332,7 +334,7 @@ export function createCoop(game, hooks) {
         const mesh = hooks.dropMesh(type);
         mesh.position.set(x, y, z);
         game.scene.add(mesh);
-        drops.set(key, { mesh });
+        drops.set(key, { type, mesh });
       }
       drops.get(key).life = life;
     }
@@ -375,6 +377,9 @@ export function createCoop(game, hooks) {
   c.claim = (m, dmg, cap, gun, push) => link.send({ t: 'hit', id: m.id, dmg: round(dmg), cap, stun: m.stun > (m.netStun || 0) ? m.stun : 0, gun: !!gun, drill: !!gun?.drill, ...(push && { push: [round(push[0]), round(push[1])] }) });
   // held items: the host hands a pickup to a guest; effects are shown on every screen
   c.giveItem = (id, kind) => link.send(id, { t: 'item', kind });
+  c.floor = () => [...drops.values()];   // what a guest sees on the floor
+  c.askSwap = kind => link.send({ t: 'swap', kind });   // a guest wants this item; the host gives it, and then the old one is put down
+  c.tellToss = kind => link.send({ t: 'toss', kind });   // a guest put an item down: the host makes the drop
   c.itemFx = d => {
     if (!c.on() || c.lobby || !link) return;
     if (c.host()) link.all(d); else link.send(d);
@@ -393,6 +398,8 @@ export function createCoop(game, hooks) {
   c.tellGate = i => (c.guest() ? link.send({ t: 'gate', i }) : link?.all({ t: 'gate', i }));
   c.tellRepair = i => { if (c.guest()) link.send({ t: 'repair', i }); };
 
+  c.sleepy = () => [...c.mates.values()].find(m => m.down && m.pos.distanceTo(game.player.pos) < 2.5);   // a teammate close enough to wake
+
   // ---------- every frame ----------
   c.update = dt => {
     if (!c.on() || c.lobby) return;
@@ -400,7 +407,7 @@ export function createCoop(game, hooks) {
     for (const d of drops.values()) hooks.animateDrop(d.mesh, d.life -= dt, dt);
     // hold E beside a sleepy teammate to wake them
     const p = game.player;
-    const near = [...c.mates.values()].find(m => m.down && m.pos.distanceTo(p.pos) < 2.5);
+    const near = c.sleepy();
     const { time, share } = p.info.wake || { time: 2.5 };   // Tinker is quicker, and wakes them with full health
     if (near && !p.down) {
       reviving = game.keys.KeyE ? reviving + dt : 0;

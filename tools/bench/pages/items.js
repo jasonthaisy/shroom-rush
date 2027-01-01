@@ -1,11 +1,12 @@
 // Every drop, item, ability, prank and flying bit: cost in the real game, and pictures at the start, middle and end of its life.
 // ?do=cost,use,drops,items,abilities,pranks,fx,floors (default: all but floors)  ?floors=carpet,hollow  pictures on other floors
 import * as THREE from './vendor/three.module.js';
-import{GUNS,launchVolley}from'./src/weapons.js';import{PRANKS}from'./src/pranks.js';
+import{GUNS,launchVolley}from'./src/weapons.js';import{PRANKS}from'./src/pranks.js';import{ITEMS}from'./src/items.js';
+const SH=!!ITEMS.shield,THIRD=SH?'shield':'picnic';   // versions before the Shield have the Picnic Blanket in its place
 const Q=new URLSearchParams(location.search),todo=(Q.get('do')||'cost,use,drops,items,abilities,pranks,fx').split(','),out={errors:[],cost:{},use:{}};
 for(const k of['error','warn'])console[k]=(...a)=>out.errors.push(a.map(x=>x?.stack||String(x)).join(' ').slice(0,300));
 addEventListener('error',e=>out.errors.push('page '+e.message));
-const DROPS=['double','instant','ammo','sticky','squeak','picnic','feather'],ITEM=DROPS.slice(3),HEROES=['guard','ranger','mage','rogue','tinker'],V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const DROPS=['double','instant','ammo','sticky','squeak',THIRD,'feather'],ITEM=DROPS.slice(3),HEROES=['guard','ranger','mage','rogue','tinker'],V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const FLOORS={dirt:['town',0,10,0],grass:['town',7,25,0],snow:['town',-48,30,2.5],cobble:['town',13,16,-1.5708],hollow:['town',-10,-100,3.6],carpet:['mansion',0,30,0],courtyard:null,library:null,basement:null,bigtop:null,bunker:null};
 try{while(!window.game||!window.booted)await new Promise(r=>setTimeout(r,50));
  const g=window.game,R=g.renderer,I=R.info,cam=g.camera,rnd=Math.random;R.setAnimationLoop(null);
@@ -28,7 +29,7 @@ try{while(!window.game||!window.booted)await new Promise(r=>setTimeout(r,50));
  const drops=(d,gap,list=DROPS)=>list.forEach((t,i)=>{g.drop(at((i-(list.length-1)/2)*gap,0,d),ITEM.includes(t)?t:undefined);const e=g.drops.at(-1);if(e.type!==t){g.scene.remove(e.mesh);g.drops.pop();let n=0;while(n++<200){g.drop(at((i-(list.length-1)/2)*gap,0,d));const q=g.drops.at(-1);if(q.type===t)break;g.scene.remove(q.mesh);g.drops.pop();}}g.drops.at(-1).mesh.rotation.y=.5+i*.35+(spot[3]);});
  const bomb=t=>{clear();g.items.give('sticky');g.player.pitch=-.3;g.items.use();tick(t,dt=>g.items.update(dt));};
  const toy=t=>{clear();g.items.give('squeak');g.player.pitch=-.35;g.items.use();tick(t,dt=>g.items.update(dt));};
- const cloth=t=>{clear();g.items.give('picnic');g.items.use();tick(t,dt=>g.items.update(dt));};
+ const cloth=t=>{clear();g.items.give(THIRD);g.items.use();tick(t,dt=>g.items.update(dt));};
  const ability=(t,run=true)=>{clear();g.player.pitch=-.35;g.player.update(.001,{},g.map,false);g.ability.use();tick(t,dt=>{g.ability.update(dt);g.player.update(dt,{},g.map,false);});};
  const prank=(name,t)=>{const r=g.player.hero.root;g.looks.show(r,null,0);clear();tick(t,dt=>g.looks.show(r,name,dt));};
 
@@ -44,7 +45,7 @@ try{while(!window.game||!window.booted)await new Promise(r=>setTimeout(r,50));
   cost('spray 0.5 s',()=>{for(let i=0;i<8;i++){g.fx.spray(at(-3,1,6),at(5,1,6));tick(.064);}});
   const aims=[-1,0,1,-.5,.5].map(u=>({dir:at(u,1,8).sub(at(0,1,2)).normalize(),target:null}));cost('5 rockets 0.1 s',()=>{launchVolley(g,GUNS.pinwheel,at(0,1,2),aims,false);tick(.1);});
   look(0,5,-5,0,.8,4,70);
-  cost('sticky bomb',()=>bomb(.2));cost('sticky boom 0.1 s',()=>{g.items.remote({kind:'boom',x:mid.x,y:mid.y,z:mid.z});tick(.1);});cost('toy',()=>g.items.remote({kind:'toy',x:mid.x,y:0,z:mid.z,life:7}));cost('blanket',()=>g.items.remote({kind:'blanket',x:mid.x,y:0,z:mid.z,life:12}));
+  cost('sticky bomb',()=>bomb(.2));cost('sticky boom 0.1 s',()=>{g.items.remote({kind:'boom',x:mid.x,y:mid.y,z:mid.z});tick(.1);});cost('toy',()=>g.items.remote({kind:'toy',x:mid.x,y:0,z:mid.z,life:7}));cost(SH?'shield on':'blanket',()=>g.items.remote({kind:SH?'shield':'blanket',x:mid.x,y:0,z:mid.z,life:12}));
   const holder=g.player.hero.root;holder.visible=true;for(const n of['honey','chill','bubble','zap','slip','launch']){g.looks.show(holder,null,0);cost('prank '+n,()=>g.looks.show(holder,n,.05));}g.looks.show(holder,null,0);
   for(const h of HEROES){start('town',h);stand(0,10,0);look(0,8,-9,0,.8,7,75);cost('ability '+h,()=>{g.ability.use();tick(.2,dt=>g.ability.update(dt));});}
  }
@@ -54,7 +55,7 @@ try{while(!window.game||!window.booted)await new Promise(r=>setTimeout(r,50));
   const foes=()=>{g.monsters.clear();for(let i=0;i<6;i++){const q=at((i-2.5)*1.2,0,7);g.monsters.spawn(i%2?'puffcap':'slime',q.x,q.z,1,1);}};
   const round=async n=>{for(const h of HEROES){start('town',h);g.player.maxHp=g.player.hp=1e9;stand(0,10,0);seed(5);foes();const hp=()=>Math.round(g.monsters.list.reduce((s,x)=>s+x.hp,0))+' in '+g.monsters.list.length;
     g.waves.active=true;const b=hp();g.ability.wait=0;const ok=g.ability.use();play(h==='tinker'?10.5:4.6);if(!n)out.use['ability '+h]=[ok,b,hp(),g.ability.active];}
-   for(const k of['sticky','squeak','picnic']){stand(0,10,0);foes();g.player.pitch=-.2;g.items.give(k);g.items.use();play(1);const during=g.items.held;play(k==='picnic'?12:7.5);if(!n)out.use['item '+k]=[during,g.monsters.list.length];}
+   for(const k of['sticky','squeak',THIRD]){stand(0,10,0);foes();g.player.pitch=-.2;g.items.give(k);g.items.use();play(1);const during=g.items.held;play(k==='picnic'?12:7.5);if(!n)out.use['item '+k]=[during,g.monsters.list.length];}
    for(const id in GUNS){stand(0,10,0);foes();g.guns=[{id,...GUNS[id],clip:GUNS[id].mag,ammo:GUNS[id].reserve}];g.slot=0;g.reloading=g.cooldown=0;g.player.equip(id);play(.2);play(1.3,true);play(.4);if(!n)out.use['gun '+id]=[GUNS[id].mag-g.guns[0].clip,g.monsters.list.length];}
    for(const n2 in PRANKS){for(let i=0;i<30;i++)g.looks.show(g.player.hero.root,n2,.016);g.looks.show(g.player.hero.root,null,0);}
    for(let i=0;i<40;i++){g.drop(at(0,0,20),i%2?ITEM[i%4]:undefined);}play(26);};
@@ -68,7 +69,7 @@ try{while(!window.game||!window.booted)await new Promise(r=>setTimeout(r,50));
    ['a quarter turn on',()=>{clear();drops(6,1.25);for(const d of g.drops)d.mesh.rotation.y+=1.57;look(0,2.4,0,0,1.2,6,60);}],['half a turn on',()=>{clear();drops(6,1.25);for(const d of g.drops)d.mesh.rotation.y+=3.14;look(0,2.4,0,0,1.2,6,60);}]]);}
  if(todo.includes('items')){hide(true);const boom=t=>()=>{clear();const q=at(0,.4,7);g.items.remote({kind:'boom',x:q.x,y:q.y,z:q.z});tick(t);look(-1,4,-4,0,.6,7,60);};
   await sheet('items',3,[['bomb thrown',()=>{bomb(.3);near(1,.5,-2.4,30);}],['bomb on the ground, light on',()=>{bomb(1.42);near(1,1,-2.2,30);}],['toy',()=>{toy(1.2);near(1.4,1.1,-3,34);}],
-   ['boom 0.05 s',boom(.05)],['boom 0.2 s',boom(.2)],['boom 0.4 s',boom(.4)],['blanket',()=>{cloth(1);look(-1,4.5,-4,0,0,1.5,60);}],['blanket from the side',()=>{cloth(1);look(-5,1.8,-3,0,.2,1.5,55);}],['blanket fading',()=>{cloth(11.5);look(-1,4.5,-4,0,0,1.5,60);}]]);}
+   ['boom 0.05 s',boom(.05)],['boom 0.2 s',boom(.2)],['boom 0.4 s',boom(.4)],...(SH?[.05,.2,.4].map(t=>['shield on '+t+' s',()=>{g.player.shield=0;cloth(t);look(-1,2.6,-5,0,.9,0,50);}]):[['blanket',()=>{cloth(1);look(-1,4.5,-4,0,0,1.5,60);}],['blanket from the side',()=>{cloth(1);look(-5,1.8,-3,0,.2,1.5,55);}],['blanket fading',()=>{cloth(11.5);look(-1,4.5,-4,0,0,1.5,60);}]])]);}
  if(todo.includes('abilities')){const list=[];for(const h of HEROES)for(const t of{guard:[.1,.5,1],ranger:[.1,1.5,2.9],mage:[.05,.2,.4],rogue:[.3,2,4.15],tinker:[.3,.4,5]}[h])list.push([h+' '+t+' s',()=>{if(g.ability.name!==undefined&&g.ui.hero!==h||!g.started){start('town',h);g.started=h;}hide(true);stand(0,10,0);ability(t);const c=h==='rogue'?0:h==='tinker'?2:4;({guard:()=>look(-3.5,2.2,t*17-3,0,1,t*17,55),ranger:()=>look(-2,6,-2,0,0,12,60),mage:()=>look(0,7,-14,0,0,0,65),rogue:()=>t>4?look(0,5,-9,0,0,0,60):look(-1,1.9,4,0,1.1,0,42),tinker:()=>t>4?look(1.4,1.6,-1,0,.7,2,40):look(-1.6,1.5,4.4,0,.7,2,40)})[h]();}]);
   await sheet('abilities',3,list);g.started=null;start('town','rogue');stand(0,10,0);}
  if(todo.includes('pranks')){hide(true);const list=[];for(const[n,ts]of Object.entries({honey:[.3,1.1],chill:[.3,1.5],bubble:[.3,1.5],zap:[.1,.4],slip:[.3,1.3],launch:[.1,.3]}))for(const t of ts)list.push([n+' '+t+' s',()=>{prank(n,t);look(-1.5,2.1,4.6,0,.95,0,40);}]);
@@ -87,7 +88,7 @@ try{while(!window.game||!window.booted)await new Promise(r=>setTimeout(r,50));
    await sheet('floor-'+n,3,[['drops from '+Math.min(15,far-1),()=>{hide(false);clear();drops(Math.min(15,far-1),1.5);look(0,2.6,-.5,0,1.2,Math.min(15,far-1),50);}],
     ['boom, poof, bits',()=>{clear();const q=at(0,.4,Math.min(6,far-1));g.items.remote({kind:'boom',x:q.x,y:q.y,z:q.z});g.fx.poof(at(-1.5,1,Math.min(5,far-1)),0xb796e8);tick(.14);look(0,2.8,-1,0,.8,5,60);}],
     ['frost nova',()=>{hide(true);stand(f[1],f[2],f[3]);ability(.16);g.player.update(.001,{},g.map,false);}],
-    ['blanket, toy',()=>{hide(false);clear();g.items.remote({kind:'blanket',x:poolAt.x,y:spot[1],z:poolAt.z,life:9});g.items.remote({kind:'toy',x:poolAt.x,y:spot[1],z:poolAt.z,life:5});tick(.2,dt=>g.items.update(dt));look(0,3,-1,0,.3,4.5,60);}],
+    ['blanket, toy',()=>{hide(false);clear();g.items.remote({kind:SH?'shield':'blanket',x:poolAt.x,y:spot[1],z:poolAt.z,life:9});g.items.remote({kind:'toy',x:poolAt.x,y:spot[1],z:poolAt.z,life:5});tick(.2,dt=>g.items.update(dt));look(0,3,-1,0,.3,4.5,60);}],
     ['shots',()=>{clear();const d=Math.min(9,far-1);[0xffd070,0xc8ff80,0xa0e8ff,0xff70d0,0x80d0ff,0xe0a060].forEach((c,i)=>g.fx.tracer(at((i-2.5)*.35,1.1,1),at((i-2.5)*1.1,.6,d),c));look(0,2.2,-1.5,0,.8,5,55);}],
     ['honey',()=>{hide(true);clear();const r=g.player.hero.root;tick(.4,dt=>g.looks.show(r,'honey',dt));look(-1.2,2.4,Math.min(4.6,far-1),0,.8,0,45);}],
    ]);g.looks.show(g.player.hero.root,null,0);

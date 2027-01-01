@@ -21,7 +21,9 @@ Use the **Sound** button on the main menu or pause screen to set overall, music 
 Clear wave 10 to reveal a new land north of the Old Mill.
 
 ## Mystery Chest
-Pay 1200 and the chest flips through its guns for 4 seconds, then stops on one. Press E again to take it within 10 seconds, before it sinks back. There are no refunds.
+Pay 1200 and the chest flips through its guns and the Shield for 4 seconds, then stops on one. Press E again to take it within 10 seconds, before it sinks back. There are no refunds.
+The Shield is an item (F puts it on): it takes damage before your health does, up to as much as your full health, and never grows back. It comes up as often as a normal gun, and monsters drop it too.
+You carry one item at a time. With your hands full, stand next to another one and press E to swap: yours goes to the floor, where it stays for 25 seconds.
 There is one chest per map. Now and then (10% of rolls in Shroom Town, 6% in the mansion) it stops on the evil mushroom doll: you get nothing, and the chest vanishes to another spot. Finding it again is up to you. It never goes to a part of the map that is still sealed, but it may be behind a gate you have not bought.
 In co-op with **Enable griefing** on, anyone can steal it. With griefing off, only the buyer can take it.
 

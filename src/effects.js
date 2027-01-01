@@ -2,7 +2,6 @@
 // with the simple shapes as fallback. Only looks: reach, damage and timing are decided where these are used.
 import * as THREE from '../vendor/three.module.js';
 import { hasProps, prop, propPaint, propShape } from './props.js';
-import { addGlow } from './sculpted.js';
 import { mat, part } from './models.js';
 
 // ---------- paint ----------
@@ -124,33 +123,17 @@ export function squeakyToy() {
   return g;
 }
 
-let checks = null;
-const checkTexture = () => {
-  if (checks) return checks;
-  const c = document.createElement('canvas');
-  c.width = c.height = 8;
-  const x = c.getContext('2d');
-  for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { x.fillStyle = (i + j) % 2 ? '#f4f0e8' : '#d83a3a'; x.fillRect(i, j, 1, 1); }
-  checks = new THREE.CanvasTexture(c);
-  checks.magFilter = THREE.NearestFilter;
-  checks.colorSpace = THREE.SRGBColorSpace;
-  return checks;
-};
-// 7 x 7; `material` is this blanket's own, for fading out
-export function picnicBlanket() {
-  const mesh = new THREE.Group(), basket = new THREE.Group(), painted = hasProps('blanket') && hasProps('blanket_basket');
-  const material = new THREE.MeshLambertMaterial(painted ? { vertexColors: true, transparent: true } : { map: checkTexture(), transparent: true });
-  if (painted) { material.onBeforeCompile = addGlow; material.customProgramCacheKey = () => 'prop'; }
-  const cloth = new THREE.Mesh(painted ? propShape('blanket') : new THREE.BoxGeometry(7, 0.04, 7), material);
-  cloth.receiveShadow = true;
-  basket.position.set(1.4, 0.2, -1.2);
-  if (painted) prop(basket, 'blanket_basket', 0, 0, 0);
+// the shield as it hovers over the Mystery Chest; its middle is the origin
+export function shieldItem() {
+  const g = new THREE.Group();
+  if (hasProps('shield_item')) prop(g, 'shield_item', 0, 0, 0).castShadow = false;
   else {
-    part(basket, 'box', 0x9a6a30, 0.8, 0.4, 0.55);
-    part(basket, 'ring', 0x7a4a20, 0.6, 0.6, 0.6, 0, 0.3, 0).rotation.x = Math.PI / 2;
+    part(g, 'box', 0xffc62e, 0.56, 0.5, 0.12, 0, 0.1, 0);
+    part(g, 'box', 0xffc62e, 0.38, 0.38, 0.118, 0, -0.14, 0).rotation.z = Math.PI / 4;
+    part(g, 'box', 0x2f86f0, 0.44, 0.38, 0.16, 0, 0.1, 0, { emissive: 0x103060 });
+    part(g, 'box', 0x2f86f0, 0.29, 0.29, 0.158, 0, -0.1, 0, { emissive: 0x103060 }).rotation.z = Math.PI / 4;
   }
-  mesh.add(cloth, basket);
-  return { mesh, basket, material };
+  return g;
 }
 
 // ---------- abilities ----------

@@ -7,7 +7,7 @@ import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib, kit
 importlib.reload(kit)
-from kit import Part, Vector, Matrix, rgb, mix, smooth, grey, build, export, triangles, TAU, INK, WHITE
+from kit import Part, Vector, Matrix, rgb, mix, smooth, curve, grey, build, export, triangles, TAU, INK, WHITE
 
 SHADE, SUN = rgb(0x2c1636), rgb(0xfff2cc)
 GOLD, GOLD_DARK, GOLD_LIGHT = rgb(0xffc62e), rgb(0xc87a18), rgb(0xfff0a0)
@@ -146,16 +146,12 @@ def drop_squeak():
     return d
 
 
-def drop_picnic():
-    """A checked hamper with a handle."""
-    d = gift(rgb(0xe84848))
-    for x, z in ((0, 1), (1, 0), (0, -1), (-1, 0)):
-        side, out = Vector((z, 0, -x)), Vector((x, 0, z))
-        for a, b in ((-1, 1), (1, -1)):
-            mid = out * 0.35 + side * a * 0.2 + UP * b * 0.15
-            d.poly([mid + side * u * 0.085 + UP * v * 0.12 for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))], out, rgb(0xffb8a8), 0.25)
-    d.tube([(-0.27, 0.33, 0), (-0.2, 0.56, 0), (0, 0.66, 0), (0.2, 0.56, 0), (0.27, 0.33, 0)], [0.045] * 5, 3, lambda p, t, a: mix(rgb(0x9a5a28), rgb(0xe8b468), smooth(0.35, 0.65, p.y)), glow=0.2, side=(0, 0, 1))
-    return d
+def drop_shield():
+    """The shield stands on its box."""
+    d = gift(rgb(0x4aa0f4))
+    start = len(d.v)
+    shield_item(d, 0.48, 0.6, 4, False)
+    return d.move(start, Matrix.Identity(3), (0, 0.6, 0))
 
 
 def drop_feather():
@@ -217,41 +213,36 @@ def squeaky():
     return d
 
 
-def blanket():
-    """A gingham cloth, 7 x 7, with soft folds and a white hem."""
-    c = Part(0)
-    n, half, hem = 8, 3.28, 3.5
-    red, mid, white = rgb(0xe23c40), rgb(0xf79a92), rgb(0xfff6ea)
-    lift = lambda x, z: 0.012 + 0.016 * (1 + math.sin(x * 1.7 + z * 0.8) * math.cos(z * 1.5 - x * 0.4))
-    normal = lambda x, z: Vector((lift(x - 0.05, z) - lift(x + 0.05, z), 0.1, lift(x, z - 0.05) - lift(x, z + 0.05))).normalized()
-
-    def corner(x, z, q, y=None):
-        k = c._vert((x, lift(x, z) if y is None else y, z), mix(q, SHADE, 0.10 * (1 - smooth(0.012, 0.04, lift(x, z)))), 0.05, None)
-        c.n[k] = normal(x, z)
-        return k
-    step = half * 2 / n
-    for i in range(n):
-        for j in range(n):
-            q = (white, mid, red)[i % 2 + j % 2]
-            x, z = i * step - half, j * step - half
-            c._faces([[corner(x, z, q), corner(x + step, z, q), corner(x + step, z + step, q), corner(x, z + step, q)]], (x, -9, z))
-    for s in range(4):   # the hem
-        turn = Matrix.Rotation(s * TAU / 4, 3, 'Y')
-        pts = [turn @ Vector(p) for p in ((-half, 0, half), (half, 0, half), (hem, 0, hem), (-hem, 0, hem))]
-        c._faces([[corner(p.x, p.z, q, y) for p, q, y in zip(pts, (white, white, rgb(0xe8d0c8), rgb(0xe8d0c8)), (None, None, 0.0, 0.0))]], (0, -9, 0))
-    return c
-
-
-def blanket_basket():
-    """The hamper on it."""
-    b = Part(0)
-    straw, dark, light = rgb(0xc08040), rgb(0x7a4820), rgb(0xf0c078)
-    weave = lambda p, t, a: mix(mix(dark, straw, smooth(-0.2, 0.1, p.y)), light, 0.45 if (round(a / TAU * 10) + round(t * 3)) % 2 else 0)
-    b.lathe([(0.3, -0.2), (0.38, 0.0), (0.42, 0.19), (0.36, 0.2), (0.3, 0.08)], 10, weave, glow=0.06, squash=(1, 0.72), away=(0, 0, 0))
-    b.lathe([(0.37, 0.12), (0.22, 0.2), (0, 0.23)], 8, lambda p, t, a: rgb(0xe84850) if round(a / TAU * 8) % 2 else CREAM, glow=0.08, squash=(1, 0.72), away=(0, -1, 0))
-    b.tube([(-0.38, 0.15, 0), (-0.29, 0.44, 0), (0, 0.6, 0), (0.29, 0.44, 0), (0.38, 0.15, 0)], [0.036] * 5, 4, lambda p, t, a: mix(dark, light, smooth(0.15, 0.6, p.y)), glow=0.06, side=(0, 0, 1))
-    b.tube([(0.02, 0.15, 0.08), (0.2, 0.34, 0.1), (0.3, 0.46, 0.1)], [0.07, 0.075, 0.03], 5, lambda p, t, a: mix(rgb(0xc87830), rgb(0xffd890), smooth(0.1, 0.42, p.y)), glow=0.08)
-    return b
+def shield_item(d=None, w=0.56, h=0.74, count=7, fine=True):
+    """A slim shield, the same on both sides: a raised gold frame, a blue field and a white star. Its middle is the origin; about as high as the mushroom doll.
+    count: points along one flank. Without `fine` it has fewer points, for the drop."""
+    d = d or Part(0)
+    deep, blue, cyan, ice = rgb(0x1c3fb8), rgb(0x2f86f0), rgb(0x62d4ff), rgb(0xe4faff)
+    flank = [(p.x, p.y) for p in curve([(w * 0.5, h * 0.43, 0), (w * 0.49, h * 0.08, 0), (w * 0.33, -h * 0.26, 0), (0, -h * 0.5, 0)], count)[:-1]]
+    half = [(0, h * 0.5)] + ([(w * 0.27, h * 0.425)] if fine else []) + flank
+    edge = half + [(0, -h * 0.5)] + [(-x, y) for x, y in reversed(half[1:])]
+    n = len(edge)
+    gold = lambda p, k: mix(mix(GOLD_DARK, GOLD, smooth(-h * 0.5, 0.0, p.y)), GOLD_LIGHT, smooth(0.0, h * 0.45, p.y) * 0.75 * k)
+    field = lambda p: mix(mix(mix(deep, blue, smooth(-h * 0.42, -h * 0.05, p.y)), cyan, smooth(-h * 0.1, h * 0.36, p.y)), ice, 0.65 * smooth(h * 0.16, h * 0.42, p.y - p.x * 0.45))
+    ring = lambda share, z, paint, glow: [d._vert(p, paint(p), glow, None) for p in (Vector((x * share, y * share, z)) for x, y in edge)]
+    join = lambda a, b, away: d._faces([(a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]) for k in range(n)], away)
+    rim = ring(1, 0, lambda p: mix(gold(p, 0), GOLD_DARK, 0.45), 0.16)
+    for s in (1, -1):
+        front = ring(0.96, s * 0.06, lambda p: gold(p, 1), 0.22)
+        join(rim, front, (0, 0, 0))
+        join(front, ring(0.8, s * 0.07, lambda p: gold(p, 0.7), 0.22), (0, 0, -s * 0.5))
+        last = ring(0.81, s * 0.055, field, 0.3)
+        if fine:
+            inner = ring(0.5, s * 0.084, field, 0.3)
+            join(last, inner, (0, 0, 0))
+            last = inner
+        mid = d._vert((0, 0, s * 0.09), field(Vector((0, 0, 0))), 0.3, None)
+        d._faces([(last[k], last[(k + 1) % n], mid) for k in range(n)], (0, 0, 0))
+        # the star lies flat on the field
+        tips = [d._vert((x, y + 0.02, s * (0.094 if fine else 0.082)), rgb(0xcdefff), 0.45, None) for x, y in starry(0.13, 0.4, 4)]
+        top = d._vert((0, 0.02, s * 0.108), WHITE, 0.45, None)
+        d._faces([(tips[k], tips[(k + 1) % 8], top) for k in range(8)], (0, 0, 0))
+    return d
 
 
 # ---------- abilities ----------
@@ -549,8 +540,8 @@ def rocket():
     return r.move(0, Matrix.Rotation(math.pi / 2, 3, 'X'))
 
 
-PIECES = (drop_double, drop_instant, drop_ammo, drop_sticky, drop_squeak, drop_picnic, drop_feather,
-          sticky_bomb, bomb_bulb, squeaky, blanket, blanket_basket,
+PIECES = (drop_double, drop_instant, drop_ammo, drop_sticky, drop_squeak, drop_shield, drop_feather,
+          sticky_bomb, bomb_bulb, squeaky, shield_item,
           nova, frost_nova, rain_ring, turret_legs, turret_head,
           honey_pool, honey_drip, ice_shell, snowflake, soap_bubble, zap_bolt, soda_pool, soda_bead, launch_ring,
           bit_star, bit_ball, flash_star, tracer_streak, tracer_bolt, fizz_band, puff_cloud, poof_star, rocket)
@@ -561,7 +552,7 @@ def run():
     path = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'props', 'items.glb'))
     export(made, path)
     for i, make in enumerate(PIECES):   # side by side in Blender, all at the middle in the file
-        made[make.__name__].location = (i % 9 * 2, -(i // 9) * 2.5, 0) if make not in (rain_ring, blanket) else (i % 9 * 2 + 30, 0, 0)
+        made[make.__name__].location = (i % 9 * 2, -(i // 9) * 2.5, 0) if make is not rain_ring else (i % 9 * 2 + 30, 0, 0)
     print(triangles(made), os.path.getsize(path), 'bytes')
 
 

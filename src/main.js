@@ -91,7 +91,7 @@ const debug = onLocalhost && new URLSearchParams(location.search).has('debug');
 
 export const game = { state: 'menu', mapId: 'town', economy: chosenEconomy(), camera, scene, renderer, ui, fx, looks: createPrankLooks(fx, () => game.map), keys, mouse, guns: [], power: {}, drops: [] };
 game.items = createItems(game);
-game.chests = createChests(game, { pay, give });
+game.chests = createChests(game, { pay, give, takeItem });
 let world = null;
 
 function buildStations(map) {
@@ -292,6 +292,7 @@ function shareOut(m, reward, bonus, loot) {
   if (last === 'host') game.coins += loot;
 }
 
+const SWAP_REACH = 1.8;   // a little more than walking over it
 const dropTags = {};   // one label picture per kind of drop, shared by all of them
 function dropMesh(type) {
   const info = ITEMS[type] || POWERUPS[type], mesh = new THREE.Group();
@@ -319,6 +320,28 @@ function drop(at, item) {
   mesh.position.set(at.x, 1 + (at.y || 0), at.z);
   scene.add(mesh);
   game.drops.push({ type, mesh, life: item ? 25 : 20, item: !!item });
+}
+
+// an item for me: the one I hold goes to the floor
+function takeItem(kind) {
+  const held = game.items.held;
+  if (held && coop.guest()) coop.tellToss(held);
+  else if (held) drop(game.player.pos, held);
+  game.items.give(kind);
+}
+// the nearest item on the floor in reach of `pos`, other than the kind in hand; of one kind only, if given
+function floorItem(pos, held, only) {
+  const far = d => Math.hypot(d.mesh.position.x - pos.x, d.mesh.position.z - pos.z);
+  const list = coop.guest() ? coop.floor() : game.drops;
+  return list.filter(d => ITEMS[d.type] && d.type !== held && (!only || d.type === only) && far(d) < SWAP_REACH && Math.abs(d.mesh.position.y - 1 - pos.y) < 2).sort((a, b) => far(a) - far(b))[0];
+}
+// the host gives it to whoever asked first
+function swapItem(d, mate) {
+  scene.remove(d.mesh);
+  game.drops = game.drops.filter(x => x !== d);
+  if (!mate) return takeItem(d.type);
+  mate.item = d.type;   // so that the one they put down stays on the floor
+  coop.giveItem(mate.id, d.type);
 }
 
 function applyPower(type) {
@@ -411,6 +434,12 @@ function nearby() {
       },
     };
   }
+  // hands full: E swaps with an item on the floor, unless it is needed to wake a teammate (see coop.update)
+  const held = game.items.held, floor = held && !coop.sleepy() && floorItem(p, held);
+  if (floor) return {
+    text: `[E] Swap ${ITEMS[held].name} for ${ITEMS[floor.type].name}`,
+    act: () => { if (coop.guest()) coop.askSwap(floor.type); else swapItem(floor); },
+  };
   for (const s of map.spawns) {
     if (s.boards >= 4 || Math.hypot(s.x - p.x, s.z - p.z) > 2.8) continue;
     return { text: `[E] Repair the boards (+${game.economy.board})`, act: () => { if (game.repairWait > 0) return; game.repairWait = 0.6; map.setBoards(s, s.boards + 1); s.timer = 0; earn(game.economy.board); sfx.hit(); coop.tellRepair(map.spawns.indexOf(s)); } };
@@ -593,7 +622,11 @@ function hurt(dmg, chill, push, steal, fx) {
     if (taken) ui.message(`A Puffbee took ${taken} coins!`, 1.5);
     return taken;
   }
-  if (dmg) { player.hurt(dmg); sfx.hurt(); }
+  if (dmg) {
+    const had = player.shield > 0;
+    player.hurt(dmg);
+    if (!had) sfx.hurt(); else if (player.shield > 0) sfx.shieldHit(); else sfx.shieldBreak();
+  }
   if (fx) playerEffect(fx);
   if (chill) player.chill = Math.max(player.chill || 0, chill);
   return 0;
@@ -828,8 +861,10 @@ const coop = createCoop(game, {
   power: applyPower,
   dropMesh,
   animateDrop,
-  gotItem: kind => game.items.give(kind),
+  gotItem: takeItem,
   itemFx: d => game.items.remote(d),
+  swap(mate, kind) { const d = ITEMS[kind] && floorItem(mate.want, null, kind); if (d) swapItem(d, mate); },
+  tossed: (at, kind) => { if (ITEMS[kind]) drop(at, kind); },
   toMenu() { setState('menu'); lobby(); },
   over: wave => gameOver(wave),
   closed(reason) { coop.leave(); setState('menu'); lobby(); note(reason); },

@@ -17,7 +17,7 @@ export function createPlayer(scene, camera, heroId) {
   scene.add(hero.root);
   const p = {
     pos: new THREE.Vector3(0, 0, 7), yaw: 0, pitch: -0.12, vy: 0,
-    hp: info.hp || 100, maxHp: info.hp || 100, info, sinceHurt: 99, moving: 0, sprint: false, aim: 0, run: 0,
+    hp: info.hp || 100, maxHp: info.hp || 100, shield: 0, maxShield: 0, info, sinceHurt: 99, moving: 0, sprint: false, aim: 0, run: 0,
     perks: {}, hero, gunMesh: null, grounded: true,
     stamina: SPRINT.max, sprintRest: 0, sprintLock: 0, sprintSpent: false,   // spent: ran out, so Shift must be let go first
   };
@@ -27,7 +27,13 @@ export function createPlayer(scene, camera, heroId) {
     hero.hand.add(p.gunMesh);
   };
   const anim = createHeroAnimator(hero);
-  p.hurt = n => { p.hp = Math.max(0, p.hp - n); p.sinceHurt = 0; };
+  // the shield (an item) takes the damage first, and never grows back; maxShield is how big it was when put on
+  p.hurt = n => {
+    const soaked = Math.min(p.shield, n);
+    p.shield -= soaked;
+    p.hp = Math.max(0, p.hp - (n - soaked));
+    p.sinceHurt = 0;
+  };
   p.kick = power => anim.kick(power);
   p.cheer = () => anim.cheer();
   p.sleep = dt => anim.sleep(dt);
