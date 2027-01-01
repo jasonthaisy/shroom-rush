@@ -41,22 +41,24 @@ try{await until(()=>window.game&&window.booted,'host');
  $('host').click();await until(()=>g.coop.host(),'room');
  const join=async()=>{const f=await add(960,540),d=f.contentDocument,n=g.coop.mates.size;d.getElementById('code').value=g.coop.code;d.getElementById('join').click();await until(()=>f.contentWindow.game.coop.seats[f.contentWindow.game.coop.myId()]&&g.coop.mates.size===n+1,'join');return f.contentWindow;};
  const A=await join(),B=await join(),idA=A.game.coop.myId(),idB=B.game.coop.myId(),name=(w,id)=>w.game.coop.seats[id]?.name;
- const type=async(w,text,key='Enter')=>{w.document.querySelector('#players .me .name').click();const i=w.document.getElementById('myname');i.value=text;i.dispatchEvent(new w.KeyboardEvent('keydown',{code:key,bubbles:true}));await wait(120);};
+ // messages between the frames take longer on a busy computer, so wait for the name and note the slowest
+ const comes=async(what,get,want)=>{const T=performance.now(),ok=()=>want instanceof RegExp?want.test(get()):get()===want;while(!ok()&&performance.now()-T<5000)await wait(20);out.slowest=Math.max(out.slowest||0,Math.round(performance.now()-T));if(!ok())out.bad.push(`${what}: ${get()}, not ${want}`);};
+ const type=(w,text,key='Enter')=>{w.document.querySelector('#players .me .name').click();const i=w.document.getElementById('myname');i.value=text;i.dispatchEvent(new w.KeyboardEvent('keydown',{code:key,bubbles:true}));};
  is('random name',/^\w+ \w+$/.test(name(window,idA)),true);
- const was=name(window,idA);await type(A,'Nope','Escape');is('Escape keeps the name',name(window,idA),was);
- await type(A,'Mike');for(const[n,w]of[['host',window],['A',A],['B',B]])is('Mike at '+n,name(w,idA),'Mike');
+ const was=name(window,idA);type(A,'Nope','Escape');await wait(1000);is('Escape keeps the name',name(window,idA),was);
+ type(A,'Mike');for(const[n,w]of[['host',window],['A',A],['B',B]])await comes('Mike at '+n,()=>name(w,idA),'Mike');
  is('badge',[...document.querySelectorAll('.who span')].some(e=>e.textContent==='MI'),true);
- await type(B,'mike');is('taken',name(A,idB),'mike 2');
- await type(window,'Mike');is('host, taken',name(A,'host'),'Mike 3');
- await type(window,'  <b>Ann</b>   Bee ');is('signs',name(A,'host'),'bAnnb Bee');
- await type(B,'');is('empty: random',/^\w+ \w+$/.test(name(A,idB)),true);
+ type(B,'mike');await comes('taken',()=>name(A,idB),'mike 2');
+ type(window,'Mike');await comes('host, taken',()=>name(A,'host'),'Mike 3');
+ type(window,'  <b>Ann</b>   Bee ');await comes('signs',()=>name(A,'host'),'bAnnb Bee');
+ type(B,'');await comes('empty: random',()=>name(A,idB),/^[A-Z][a-z]+ [A-Z][a-z]+$/);
  // what the host does with names that no text field sent
  const {cleanName,initials,freeName}=await import('./src/names.js');
  is('too long',[...cleanName('x'.repeat(500))].length,16);is('no text',[null,undefined,7,{},[]].map(cleanName).join('|'),'||||');is('controls',cleanName('a\u202eb\u0000c'),'abc');
  is('initials',['Mike','Fuzzy Mushroom','x','Émile'].map(initials),'MI,FM,X,ÉM');is('long and taken',freeName('abcdefghijklmnop',['abcdefghijklmnop']),'abcdefghijklmn 2');
  // typing goes on while others come and go; and the name comes back in the next room
  A.document.querySelector('#players .me .name').click();A.document.getElementById('myname').value='Half';B.document.getElementById('leave').click();await wait(200);is('still typing',A.document.getElementById('myname')?.value,'Half');
- await type(window,'Zoe');$('leave').click();await until(()=>A.game.coop.role===null,'room closed');is('told why',A.document.getElementById('netnote').textContent,'The host left the room.');
+ type(window,'Zoe');await comes('Zoe',()=>name(A,'host'),'Zoe');$('leave').click();await until(()=>A.game.coop.role===null,'room closed');is('told why',A.document.getElementById('netnote').textContent,'The host left the room.');
  $('host').click();await until(()=>g.coop.host(),'second room');is('remembered',name(window,'host'),'Zoe');$('leave').click();localStorage.removeItem('shroomrush.name');
 }catch(e){out.errors.push('test '+e.stack);}
 await fetch('/menu.json',{method:'POST',body:JSON.stringify(out)});}
