@@ -103,72 +103,49 @@ def drop_ammo():
     return d
 
 
-# ---------- items: gift boxes in a white ring ----------
-def gift(c, ribbon=CREAM):
-    d = Part(0)
-    h = 0.34
-    d.box((0, 0, 0), (h * 2, h * 2, h * 2), lambda p, n: mix(c, SUN, 0.4) if n.y > 0.5 else mix(mix(c, SHADE, 0.4), c, smooth(-h, 0.05, p.y)), bevel=0.05, glow=0.2)
-    w, e = 0.085, h + 0.012
-    for x, z in ((0, 1), (1, 0), (0, -1), (-1, 0)):
-        side = Vector((z, 0, -x))
-        out = Vector((x, 0, z))
-        d.poly([out * e + side * a * w + UP * b * e for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], out, lambda p: mix(mix(ribbon, SHADE, 0.22), ribbon, smooth(-0.3, 0.1, p.y)), 0.25)
-    d.poly([(a * w, e, b * e) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], UP, ribbon, 0.3)
-    d.poly([(a * e, e + 0.004, b * w) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], UP, ribbon, 0.3)
-    # the ring that marks an item
-    n, rows = 14, []
-    for k in range(n):
-        a = k / n * TAU
-        rows.append([d._vert((math.sin(a) * (0.65 + dr), y, math.cos(a) * (0.65 + dr)), q, 0.35, None) for dr, y, q in ((-0.06, 0, grey(0.95)), (0.01, 0.055, WHITE), (0.06, 0, grey(0.96)), (0.01, -0.055, grey(0.7)))])
-    for k in range(n):
-        A, B = rows[k], rows[(k + 1) % n]
-        a = (k + 0.5) / n * TAU
-        d._faces([(A[i], A[(i + 1) % 4], B[(i + 1) % 4], B[i]) for i in range(3)], (math.sin(a) * 0.65, 0, math.cos(a) * 0.65))
-    return d
-
-
+# ---------- items: the thing itself, as big as a power-up ----------
 def drop_sticky():
-    """Green goo with a red fuse light, running over the edge."""
-    d = gift(rgb(0x9ad040))
-    goo = lit(rgb(0x7ac828), 0.3, 0.6, -0.1, 0.14)
-    d.lathe([(0.2, -0.01), (0.19, 0.12), (0.0, 0.2)], 7, goo, glow=0.25, at=(0, 0.35, 0), away=(0, 0.3, 0))
-    d.ball((0, 0.58, 0), (0.17, 0.17, 0.17), 5, 3, lambda p, t, a: mix(rgb(0xd01c1c), rgb(0xff9a80), t), glow=0.5)
-    return d
+    """The bomb as it is thrown, with its light on."""
+    d = sticky_bomb()
+    d.ball((0, 0.25, 0), (0.2, 0.2, 0.2), 7, 4, lambda p, t, a: mix(rgb(0xd01c1c), rgb(0xff9a80), t), glow=0.5)
+    return d.move(0, Matrix.Identity(3) * 1.6, (0, -0.05, 0))
 
 
 def drop_squeak():
-    """The toy duck looks out of its box."""
-    d = gift(rgb(0xffa0c8))
-    d.ball((0, 0.47, 0), (0.36, 0.34, 0.34), 7, 4, lit(rgb(0xff8cbc), 0.2, 0.7, -0.15, 0.17), glow=0.25)
-    d.tube([(0, 0.46, 0.14), (0, 0.45, 0.3)], [0.09, 0], 4, lambda p, t, a: mix(rgb(0xff9020), GOLD_LIGHT, t * 0.6), glow=0.3, side=(1, 0, 0), flat=0.55)
-    for s in (-1, 1):
-        dot(d, (s * 0.085, 0.53, 0.155), (s * 0.45, 0.25, 1), 0.035, INK, 5)
-    return d
+    """The toy duck with fewer points."""
+    return squeaky(False).move(0, Matrix.Identity(3) * 1.2, (0, -0.22, 0))
 
 
 def drop_shield():
-    """The shield stands on its box."""
-    d = gift(rgb(0x4aa0f4))
-    start = len(d.v)
-    shield_item(d, 0.48, 0.6, 4, False)
-    return d.move(start, Matrix.Identity(3), (0, 0.6, 0))
+    return shield_item(None, 0.74, 0.96, 6, False)
 
 
 def drop_feather():
-    """A long golden feather stuck in a cream box."""
-    d = gift(rgb(0xfff4c0), GOLD)
-    quill = [Vector(p) for p in ((0, 0.32, 0), (0.03, 0.5, 0), (0.09, 0.68, 0), (0.2, 0.84, 0), (0.33, 0.9, 0))]
-    wide = (0.02, 0.13, 0.17, 0.13, 0)
+    """A big golden feather, bent so that it shows from every side, with sparkles that circle it as it turns."""
+    d = Part(0)
+    quill = curve([(0, -0.36, 0.06), (-0.03, -0.06, -0.04), (0.03, 0.26, -0.03), (0.24, 0.56, 0.12)], 51)
+    # share of the way up, width of the left and the right half; where a width drops at once the feather is split
+    vane = ((0, 0.02, 0.02), (0.1, 0.13, 0.11), (0.25, 0.2, 0.17), (0.36, 0.22, 0.2), (0.38, 0.12, 0.2), (0.54, 0.21, 0.2), (0.62, 0.21, 0.2), (0.64, 0.2, 0.1), (0.78, 0.17, 0.16), (0.9, 0.11, 0.1), (1, 0, 0))
+    deep, gold, pale = rgb(0xe88a08), rgb(0xffbe18), rgb(0xffe27a)
     for s in (1, -1):   # both faces of a folded leaf
         rows = []
-        for k, (p, w) in enumerate(zip(quill, wide)):
-            way = (quill[min(k + 1, 4)] - quill[max(k - 1, 0)]).normalized()
-            across = Vector((way.y, -way.x, 0))
-            rows.append([d._vert(p + across * u * w + Vector((0, 0, s * 0.004 + (0.05 if u == 0 else 0))), q, 0.35, None) for u, q in ((-1, WHITE), (0, rgb(0xffd860)), (1, rgb(0xffeeb0)))])
+        for t, left, right in vane:
+            k = round(t * 50)
+            p, way = quill[k], (quill[min(k + 1, 50)] - quill[max(k - 1, 0)]).normalized()
+            across = Vector((way.y, -way.x, 0)).normalized()
+            edge = mix(mix(deep, gold, smooth(0, 0.5, t)), pale, smooth(0.6, 1, t))
+            rows.append([d._vert(p + across * w + way * 0.3 * abs(w) + Vector((0, 0, s * rise)), q, 0.3, None)
+                         for w, rise, q in ((-left, 0.004, edge), (0, 0.06 * (1 - t * 0.7), mix(gold, CREAM, 0.75)), (right, 0.004, edge))])
         for A, B in zip(rows, rows[1:]):
             for i in (0, 1):
                 f = [A[i], A[i + 1], B[i + 1], B[i]]
-                d._faces([f], (0.1, 0.6, -s))
+                d._faces([f], sum((d.v[j] for j in f), Vector()) / 4 - Vector((0, 0, s)))
+    d.tube([(0.03, -0.58, 0.1), (0, -0.34, 0.06), (-0.03, -0.06, -0.04)], [0.024, 0.045, 0.03], 5, lambda p, t, a: mix(GOLD_DARK, GOLD_LIGHT, 0.3 + t * 0.6), glow=0.25)
+    d.move(0, Matrix.Rotation(-0.2, 3, 'Z'))
+    for k, (y, size) in enumerate(((0.34, 0.15), (-0.3, 0.11), (0.05, 0.13), (-0.42, 0.14))):
+        a, start = k / 4 * TAU + 0.5, len(d.v)
+        puffy(d, starry(size, 0.36, 4), 0.045, lambda t: mix(WHITE, rgb(0xffe27a), t), glow=0.6)
+        d.move(start, Matrix.Rotation(a, 3, 'Y'), (math.sin(a) * 0.55, y, math.cos(a) * 0.55))
     return d
 
 
@@ -191,25 +168,26 @@ def bomb_bulb():
     return Part(0).ball((0, 0, 0), (0.19, 0.19, 0.19), 7, 4, lambda p, t, a: grey(mix((0.62,), (1,), smooth(-0.07, 0.04, p.y))[0]))
 
 
-def squeaky():
-    """A pink rubber duck."""
+def squeaky(fine=True):
+    """A pink rubber duck. Without `fine` it has fewer points, for the drop."""
     d = Part(0)
     pink, deep, pale = rgb(0xffa0c8), rgb(0xd8609c), rgb(0xffdcec)
     skin = lambda lo, hi: lambda p, t, a: mix(mix(deep, pink, smooth(lo, lo * 0.2 + hi * 0.2, p.y)), pale, smooth(hi * 0.3, hi, p.y) * 0.8)
 
     def hull(p):   # flat underneath, tail up at the back
         return Vector((p.x * (1 - 0.35 * smooth(-0.05, -0.35, p.z)), max(p.y, -0.14) + 0.16 * smooth(-0.1, -0.36, p.z), p.z))
-    d.ball((0, 0, 0), (0.6, 0.46, 0.76), 12, 7, skin(-0.2, 0.24), glow=0.18, bend=hull)
-    d.ball((0, 0.38, 0.17), (0.43, 0.42, 0.41), 10, 6, skin(-0.24, 0.2), glow=0.18)
+    d.ball((0, 0, 0), (0.6, 0.46, 0.76), *((12, 7) if fine else (10, 6)), skin(-0.2, 0.24), glow=0.18, bend=hull)
+    d.ball((0, 0.38, 0.17), (0.43, 0.42, 0.41), *((10, 6) if fine else (9, 5)), skin(-0.24, 0.2), glow=0.18)
     beak = lambda p, t, a: mix(rgb(0xf08018), rgb(0xffd048), smooth(-0.01, 0.05, p.y))
-    d.ball((0, 0.34, 0.4), (0.24, 0.075, 0.2), 7, 4, beak, glow=0.2, bend=lambda p: Vector((p.x, p.y + 0.12 * max(0, p.z), p.z)))
+    d.ball((0, 0.34, 0.4), (0.24, 0.075, 0.2), *((7, 4) if fine else (5, 3)), beak, glow=0.2, bend=lambda p: Vector((p.x, p.y + 0.12 * max(0, p.z), p.z)))
     for s in (-1, 1):
-        d.tube([(s * 0.26, 0.06, 0.14), (s * 0.33, 0.07, -0.04), (s * 0.3, 0.15, -0.24)], [0.07, 0.115, 0], 5, lambda p, t, a: mix(pink, pale, 0.4 + 0.4 * t), glow=0.18, side=(0, 1, 0), flat=0.45)
+        d.tube([(s * 0.26, 0.06, 0.14), (s * 0.33, 0.07, -0.04), (s * 0.3, 0.15, -0.24)], [0.07, 0.115, 0], 5 if fine else 3, lambda p, t, a: mix(pink, pale, 0.4 + 0.4 * t), glow=0.18, side=(0, 1, 0), flat=0.45)
         n = Vector((s * 0.48, 0.28, 0.85)).normalized()
         at = Vector((0, 0.38, 0.17)) + n * 0.213
-        dot(d, at, n, 0.047, INK, 7, squash=1.2)
+        dot(d, at, n, 0.047, INK, 7 if fine else 5, squash=1.2)
         dot(d, at + n * 0.008 + Vector((0.013, 0.02, 0)), n, 0.018, WHITE, 4, 0.9)
-    d.tube([(0, 0.56, 0.17), (0, 0.65, 0.14), (0, 0.67, 0.22)], [0.05, 0.035, 0], 4, lambda p, t, a: mix(pink, pale, t), glow=0.18)
+    if fine:
+        d.tube([(0, 0.56, 0.17), (0, 0.65, 0.14), (0, 0.67, 0.22)], [0.05, 0.035, 0], 4, lambda p, t, a: mix(pink, pale, t), glow=0.18)
     return d
 
 
