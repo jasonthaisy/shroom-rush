@@ -616,9 +616,9 @@ game.shotHit = shot => { if (coop.guest()) coop.claimShot(shot.id); else game.mo
 game.hurt = (...args) => hurt(...args);   // for tests (window.game is only exposed with ?debug)
 // fx: 'splat' | 'flip' | 'launch' | { rewind: [x, y, z] } | { swap: [x, y, z] }
 function hurt(dmg, chill, push, steal, fx) {
-  const { player, map, ability } = game;
+  const { player, ability } = game;
   if (ability.shield || player.down || player.prank?.fx === 'honey') return 0;   // stuck in honey: monsters can't touch you
-  if (push) { player.pos.x += push.x; player.pos.z += push.z; map.collide(player.pos, 0.45); }
+  if (push) player.knock = { x: push.x * 5, z: push.z * 5, glide: false };   // a quick slide about as long as the push; one jump would skip through gates and walls
   if (steal) {
     const taken = Math.min(steal, game.coins);
     game.coins -= taken;
