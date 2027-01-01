@@ -20,7 +20,7 @@ const heading = v => { const n = v.length() || 1; return [round(v.x / n), round(
 
 export function createCoop(game, hooks) {
   const c = { role: null, code: '', mates: new Map(), lobby: false, grief: false, seats: {}, why: '' };
-  let link = null, timer = 0, reviving = 0, ghosts = [], myName = '', asked = null;   // asked: the hero a guest came with, until the host answers
+  let link = null, timer = 0, reviving = 0, ghosts = [], myName = '', myWish = '', asked = null;   // myWish: the name I typed, if any; asked: the hero a guest came with, until the host answers
   const drops = new Map();   // a guest's copies of the host's drops, by kind and place, so they keep spinning between messages
 
   c.on = () => c.role !== null;
@@ -36,10 +36,12 @@ export function createCoop(game, hooks) {
     return m;
   }
   function dress(m) {
-    if (m.model && m.model.world === game.map) return;
+    const name = c.nameOf(m.hero);
+    if (m.model && m.model.world === game.map && m.model.tag.userData.name === name) return;   // a name can come after the hero
     undress(m);
     const hero = makeHero(m.hero, true);
-    const tag = label(heroInfo(m.hero).name, '#8ff0ff');
+    const tag = label(name, '#8ff0ff');
+    tag.userData.name = name;
     tag.scale.set(3.8, 0.72, 1);
     tag.position.y = 2.6;
     tag.material.depthTest = false; tag.material.depthWrite = false; tag.material.fog = false; tag.renderOrder = 10;
@@ -85,15 +87,17 @@ export function createCoop(game, hooks) {
     Object.assign(m, { yaw: s.yaw, pitch: s.pitch, down: s.down, brave: !!s.brave, gun: s.gun, fx: s.fx || null, fizz: !!s.fz, item: s.item || null, lure: s.lure ? new THREE.Vector3(s.lure[0], 0, s.lure[1]) : null });
   }
 
-  // ---------- who is who: a name for the lobby, and one hero per player ----------
-  // The host decides and tells everyone. c.seats: player id -> { name, hero }. A mate has no seat until their hello.
+  // ---------- who is who: a name, and one hero per player ----------
+  // The host decides and tells everyone. c.seats: player id -> { name, hero, own }. A mate has no seat until their hello.
+  // own: they typed the name themselves, so it is also shown during a run; a random one is only for the lobby.
   // In the lobby two players may hold one hero, so that they can swap, but no run starts like that.
   c.others = hero => Object.entries(c.seats).filter(([id, s]) => s.hero === hero && id !== c.myId()).map(([, s]) => s.name);   // the teammates who have it
+  c.nameOf = hero => Object.values(c.seats).find(s => s.hero === hero && s.own)?.name || heroInfo(hero).name;   // during a run: nobody shares a hero then
   c.clashes = () => HEROES.map(h => ({ hero: h.id, names: Object.values(c.seats).filter(s => s.hero === h.id).map(s => s.name) })).filter(x => x.names.length > 1);
   const namesWithout = id => [id !== 'host' && myName, ...[...c.mates].filter(([other]) => other !== id).map(([, m]) => m.name)].filter(Boolean);
   function shareSeats() {
-    c.seats = { host: { name: myName, hero: game.ui.hero } };
-    for (const [id, m] of c.mates) if (m.pick) c.seats[id] = { name: m.name, hero: m.pick };
+    c.seats = { host: { name: myName, hero: game.ui.hero, own: !!myWish } };
+    for (const [id, m] of c.mates) if (m.pick) c.seats[id] = { name: m.name, hero: m.pick, own: !!cleanName(m.wish) };
     link?.all({ t: 'seats', seats: c.seats });
     hooks.lobbyChanged();
   }
@@ -115,7 +119,7 @@ export function createCoop(game, hooks) {
     const name = cleanName(raw);
     saveName(name);
     if (c.guest()) link.send({ t: 'name', name });
-    else if (c.host()) { myName = freeName(name, namesWithout('host')); shareSeats(); }
+    else if (c.host()) { myName = freeName(myWish = name, namesWithout('host')); shareSeats(); }
   };
   function seatsCame(d) {
     c.seats = d.seats;
@@ -142,7 +146,7 @@ export function createCoop(game, hooks) {
     c.role = null;
     c.lobby = false;
     c.seats = {};
-    c.why = myName = '';
+    c.why = myName = myWish = '';
     asked = null;
     c.mates.forEach(undress);
     c.mates.clear();
@@ -171,7 +175,7 @@ export function createCoop(game, hooks) {
         if (!m) return;
         if (d.t === 'hello' && !m.pick) { m.wish = d.name; grant(id, m, d.s.hero); if (!c.lobby) link.send(id, welcome()); }   // their hero first: the start builds their game
         if (d.t === 'pick' && m.pick && c.lobby) grant(id, m, d.hero);   // never during a run
-        if (d.t === 'name' && m.pick && c.lobby) { m.name = freeName(d.name, namesWithout(id)); shareSeats(); }
+        if (d.t === 'name' && m.pick && c.lobby) { m.wish = d.name; m.name = freeName(d.name, namesWithout(id)); shareSeats(); }
         if ((d.t === 'me' || d.t === 'hello') && m.pick) apply(m, { ...d.s, hero: m.pick });
         if (game.state === 'menu') return;
         const mon = d.id && game.monsters.list.find(x => x.id === d.id);
@@ -208,7 +212,7 @@ export function createCoop(game, hooks) {
     });
     c.role = 'host';
     c.lobby = true;
-    myName = freeName(savedName(), []);
+    myName = freeName(myWish = savedName(), []);
     shareSeats();
   };
   const welcome = () => ({ t: 'start', map: game.mapId, economy: game.economy.id, grief: c.grief, scrub: !!game.monsters.rules.scrub, gates: game.map.gates.map(g => g.open), sealed: game.map.gates.some(g => g.sealed) });
@@ -430,7 +434,7 @@ export function createCoop(game, hooks) {
     const { time, share } = p.info.wake || { time: 2.5 };   // Tinker is quicker, and wakes them with full health
     if (near && !p.down) {
       reviving = game.keys.KeyE ? reviving + dt : 0;
-      game.prompt = reviving ? `Waking ${heroInfo(near.hero).name}… ${Math.round(reviving / time * 100)}%` : `[Hold E] Wake ${heroInfo(near.hero).name}`;
+      game.prompt = reviving ? `Waking ${c.nameOf(near.hero)}… ${Math.round(reviving / time * 100)}%` : `[Hold E] Wake ${c.nameOf(near.hero)}`;
       if (reviving >= time) {
         reviving = 0;
         c.wakeMate(near.id, share);

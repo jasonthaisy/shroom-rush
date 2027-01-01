@@ -344,6 +344,7 @@ tools/bench/run.sh "$W" new sight 'views=6000&seed=5' && python3 tools/bench/sig
 | Moving things of the mansion | `moves` | the same numbers as `old`, except `gear` (random start angle) |
 | Gun / hero / item, effect | `guns` / `heroes` / `items` | no errors; pictures |
 | Anything a co-op guest sees | `guest` with `local` | the guest sees what the host sees |
+| Names during a run | `nametags` with `local` | `bad` is empty; a picture of a typed name over a hero |
 | The Mystery Chest | `chest` with `local` | solo, stealing, two buyers at once and a late joiner; pictures of every phase |
 | The Shield, or items in the chest | `shield` with `local` | `failed` is empty: damage, odds, full hands, guest, late joiner, stealing |
 | The evil mushroom doll, or where the chest can go | `doll` with `local` | odds, every spot free and reachable, sealed parts left out, host and guest agree; pictures of the doll and of every spot |

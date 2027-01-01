@@ -6,7 +6,7 @@ import { loadCharacters } from './characters.js';
 import { loadSculpted } from './sculpted.js';
 import { loadProps, hasProps, prop } from './props.js';
 import { createCoop, MAX_PLAYERS } from './coop.js';
-import { heroInfo, HEROES } from './classes.js';
+import { HEROES } from './classes.js';
 import { createPlayer, SPRINT } from './player.js';
 import { createMonsters, damageScale, TYPES } from './monsters.js';
 import { createWaves, POWERUPS } from './waves.js';
@@ -671,7 +671,7 @@ function prank(kind, from, dir) {
   if (kind === 'chill') player.chill = Math.max(player.chill || 0, P.dur);
   player.shake = Math.max(player.shake || 0, P.shake);
   sfx[P.sound]();
-  if (P.verb) ui.message(`${heroInfo(from).name} ${P.verb} you!`, 2);
+  if (P.verb) ui.message(`${coop.nameOf(from)} ${P.verb} you!`, 2);
 }
 // feather: woken by a Wake-up Feather, so nothing hurts for a moment. Gives true if I was asleep.
 const FEATHER_SAFE = 3;

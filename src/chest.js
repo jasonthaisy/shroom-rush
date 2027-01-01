@@ -6,7 +6,6 @@ import { sfx } from './audio.js';
 import { GUNS } from './weapons.js';
 import { ITEMS } from './items.js';
 import { shieldItem } from './effects.js';
-import { heroInfo } from './classes.js';
 import { makeGun, part } from './models.js';
 import { hasProps, prop } from './props.js';
 
@@ -105,7 +104,7 @@ export function createChests(game, hooks) {
       }
     }
     if (d.who === d.owner) { if (mine) game.ui.message(`You got the ${name}!${item ? ' [F] to use' : ''}`); return; }
-    const thief = mine ? 'You' : heroInfo(d.hero).name, victim = d.owner === me() ? 'your' : `${heroInfo(d.from).name}'s`;
+    const thief = mine ? 'You' : coop().nameOf(d.hero), victim = d.owner === me() ? 'your' : `${coop().nameOf(d.from)}'s`;
     game.ui.message(`${thief} stole ${victim} ${name}!`, 3);
   }
 
@@ -125,7 +124,7 @@ export function createChests(game, hooks) {
     if (box.phase === 'roll') return wait('Rolling…');
     if (box.phase === 'close') return wait('The chest is closing…');
     if (box.phase === 'doll') return wait(box.t < DOLL.evil ? 'A mushroom doll?' : 'Hee hee hee!');
-    const name = prize(box.gun).name, mine = box.owner === me(), whose = `${heroInfo(box.hero).name}'s`;
+    const name = prize(box.gun).name, mine = box.owner === me(), whose = `${coop().nameOf(box.hero)}'s`;
     if (!mine && !mayTake(box, me())) return wait(`${whose} ${name}`);
     const ammo = game.guns.some(g => g.id === box.gun) ? ' (ammo)' : '';
     return {

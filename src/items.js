@@ -1,7 +1,6 @@
 // Held items: rare monster drops you carry (one at a time) and use with F.
 import * as THREE from '../vendor/three.module.js';
 import { blastDome, stickyBomb, squeakyToy } from './effects.js';
-import { heroInfo } from './classes.js';
 import { sfx } from './audio.js';
 
 const SHIELD = 100;   // what a Shield takes before your health does
@@ -102,7 +101,7 @@ export function createItems(game) {
   // a feather woke someone: everyone reads it, the two of them also hear it. by, who: player ids
   it.revived = ({ by, hero, who, whoHero }) => {
     const me = game.coop.myId(), p = game.player;
-    game.ui.message(`${heroInfo(hero).name} revived ${heroInfo(whoHero).name}!`, 2.5);
+    game.ui.message(`${game.coop.nameOf(hero)} revived ${game.coop.nameOf(whoHero)}!`, 2.5);
     if (by === me || who === me) sfx.feather();
     if (by !== me) return;
     if (it.held === 'feather') it.held = null;
