@@ -12,6 +12,8 @@ export const CELL = 2, N = 160, HALF = 160;
 export const FLOOR = 0, SOLID = 1, WALL = 2, GATE = 3, PROP = 4;
 export const toCell = v => Math.floor((v + HALF) / CELL);
 export const cellMid = i => -HALF + i * CELL + CELL / 2;
+// the middle of the cells that block() marks for a prop `wide` across: one less than v if its edges fall between two cells
+export const blockMid = (v, wide = 2) => -HALF + (toCell(v - wide / 2) + toCell(v + wide / 2)) * CELL / 2;
 
 // world rectangles [x0, x1, z0, z1, ground colour]
 export const AREAS = {
@@ -255,13 +257,13 @@ export function buildMap(scene) {
     block(x, z, 6, 6);
   }
   // mill
-  if (hasProps('mill')) for (const piece of ['mill', 'mill_trim']) prop(g, piece, -11, 0, -40);
+  if (hasProps('mill')) for (const piece of ['mill', 'mill_trim']) prop(g, piece, -11, 0, -41);
   else {
-    part(g, 'cyl', 0xbfae8a, 6, 7, 6, -11, 3.5, -40, { tex: 'stone' });
-    part(g, 'cone', 0x8a3a28, 7, 3, 7, -11, 8.5, -40, { tex: 'shingle' });
+    part(g, 'cyl', 0xbfae8a, 6, 7, 6, -11, 3.5, -41, { tex: 'stone' });
+    part(g, 'cone', 0x8a3a28, 7, 3, 7, -11, 8.5, -41, { tex: 'shingle' });
   }
-  const blades = tagBlock(new THREE.Group(), blockOf(-11, -36.6));   // a group: the game stops moving lone tagged meshes
-  blades.position.set(-11, 6, -36.6);
+  const blades = tagBlock(new THREE.Group(), blockOf(-11, -37.6));   // a group: the game stops moving lone tagged meshes
+  blades.position.set(-11, 6, -37.6);
   if (hasProps('blades')) prop(blades, 'blades', 0, 0, 0);
   else for (let k = 0; k < 4; k++) {
     const arm = new THREE.Group();
@@ -271,13 +273,13 @@ export function buildMap(scene) {
     blades.add(arm);
   }
   g.add(blades);
-  block(-11, -40, 6, 6);
+  block(-11, -41, 6, 6);
   const hay = (x, z, turn, wide, high) => {   // turn: 1.57 shows a wound end to the road, 0 the side
     if (hasProps('hay')) for (const piece of ['hay', 'hay_trim']) { const m = prop(g, piece, x, 0, z); m.scale.set(wide / 1.7, high / 1.4, wide / 1.7); m.rotation.y = turn; }
     else part(g, 'cyl', 0xd8b848, wide, high, wide, x, high / 2, z);
     block(x, z);
   };
-  for (const [x, z, turn] of [[9, -30, 1.4], [11, -30, 0.15], [9, -32, 0.25], [13, -46, 1.2], [-9, -26, 1.9], [14, -38, 0.3]]) hay(x, z, turn, 1.7, 1.4);
+  for (const [x, z, turn] of [[9, -31, 1.4], [11, -31, 0.15], [9, -33, 0.25], [13, -47, 1.2], [-9, -27, 1.9], [13, -39, 0.3]]) hay(x, z, turn, 1.7, 1.4);
   // graveyard: three kinds of headstone, facing the road, each leaning its own way
   const headstone = (x, z) => {
     if (!hasProps('grave0')) {
@@ -308,7 +310,7 @@ export function buildMap(scene) {
     block(x, z);
   }
   // giant grove mushrooms
-  for (const [x, z, h, c2] of [[-11, 30, 4, 0xc0503c], [11, 42, 6, 0x8a5ac0], [-9, 50, 3, 0xe09030], [13, 26, 3, 0x3a90a8]]) {
+  for (const [x, z, h, c2] of [[-11, 29, 4, 0xc0503c], [11, 41, 6, 0x8a5ac0], [-9, 49, 3, 0xe09030], [13, 25, 3, 0x3a90a8]]) {
     if (hasProps('cap')) { mushroom(g, x, z, h, c2); block(x, z); continue; }
     part(g, 'cyl', 0xf0e4c8, 1.5, h, 1.5, x, h / 2, z);
     part(g, 'dome', c2, 6, 4, 6, x, h, z);
@@ -317,17 +319,17 @@ export function buildMap(scene) {
 
   // pumpkin patch
   for (let x = 26; x <= 58; x += 8) for (let z = -58; z <= -26; z += 8) {
-    const big = (x + z) % 3 === 0;
+    const big = (x + z) % 3 === 0, px = big ? blockMid(x) : x, pz = big ? blockMid(z) : z;   // the big ones block a cell
     if (hasProps('pumpkin')) {
       const kind = big ? 'pumpkin' : 'pumpkin_small', asleep = big && x % 16 === 10;   // some of the big ones have a face, turned to the gates
-      pieces([kind, `${kind}_trim`, ...asleep ? ['pumpkin_face_trim'] : []], x, z, asleep ? -0.8 + (z % 3) * 0.2 : x * 2 + z);
+      pieces([kind, `${kind}_trim`, ...asleep ? ['pumpkin_face_trim'] : []], px, pz, asleep ? -0.8 + (z % 3) * 0.2 : x * 2 + z);
     } else {
-      part(g, 'round', 0xe8802a, big ? 2 : 1.2, big ? 1.5 : 0.9, big ? 2 : 1.2, x, big ? 0.7 : 0.42, z);
-      part(g, 'cyl', 0x5a8a30, 0.2, 0.5, 0.2, x, big ? 1.55 : 0.95, z);
+      part(g, 'round', 0xe8802a, big ? 2 : 1.2, big ? 1.5 : 0.9, big ? 2 : 1.2, px, big ? 0.7 : 0.42, pz);
+      part(g, 'cyl', 0x5a8a30, 0.2, 0.5, 0.2, px, big ? 1.55 : 0.95, pz);
     }
     if (big) block(x, z);
   }
-  for (const [x, z] of [[34, -36], [52, -52]]) {
+  for (const [x, z] of [[33, -37], [51, -53]]) {
     if (hasProps('scarecrow')) pieces(['scarecrow', 'scarecrow_trim'], x, z, -0.7);
     else {
       box(0x6a4a2a, 0.25, 2.6, 0.25, x, 1.3, z);
@@ -343,8 +345,8 @@ export function buildMap(scene) {
     pieces(['pond_trim'], -42, 42);
     runWater(prop(g, 'pond_water', -42, 0, 42), 0.1);
   } else part(g, 'cyl', 0x9ad4f0, 20, 0.06, 20, -42, 0.04, 42, { tex: 'water' });
-  for (const [x, z] of [[-26, 26], [-58, 30], [-30, 58], [-56, 56]]) {
-    if (hasProps('snowman')) pieces(['snowman', 'snowman_trim'], x, z, Math.atan2(-42 - x, 42 - z), x === -58 || x === -30 ? 0x4f9fd8 : 0xe0504a);   // watching the pond
+  for (const [x, z] of [[-27, 25], [-59, 29], [-31, 57], [-57, 55]]) {
+    if (hasProps('snowman')) pieces(['snowman', 'snowman_trim'], x, z, Math.atan2(-42 - x, 42 - z), x === -59 || x === -31 ? 0x4f9fd8 : 0xe0504a);   // watching the pond
     else {
       part(g, 'round', 0xf4f8ff, 2, 1.8, 2, x, 0.8, z);
       part(g, 'round', 0xf4f8ff, 1.3, 1.3, 1.3, x, 2.1, z);
@@ -355,8 +357,8 @@ export function buildMap(scene) {
     block(x, z);
   }
   // extra scenery for the longer arms of the map
-  for (const [x, z, turn] of [[-13, -66, 1.1], [12, -62, 0.35]]) hay(x, z, turn, 2.4, 2);
-  for (const [x, z, h, c2] of [[-12, 66, 5, 0x3a90a8], [12, 60, 4, 0xc0503c]]) {
+  for (const [x, z, turn] of [[-13, -67, 1.1], [11, -63, 0.35]]) hay(x, z, turn, 2.4, 2);
+  for (const [x, z, h, c2] of [[-13, 65, 5, 0x3a90a8], [11, 59, 4, 0xc0503c]]) {
     if (hasProps('cap')) { mushroom(g, x, z, h, c2); block(x, z); continue; }
     part(g, 'cyl', 0xf0e4c8, 1.5, h, 1.5, x, h / 2, z);
     part(g, 'dome', c2, 6, 4, 6, x, h, z);
@@ -374,7 +376,7 @@ export function buildMap(scene) {
 
   // round spots where nothing small may grow: [x, z, radius]
   const bare = [[0, 0, 3.2], [-42, 42, 10.8], [0, -106, 3.2], [146, -118, 1], ...SPAWNS.map(s => [...s, 1.7]), ...[...STATIONS, ...HOLLOW_STATIONS, ...CHEST_SPOTS].map(s => [s.x, s.z, 1])];
-  for (let x = 44; x <= 88; x += 14) for (const z of [-124, -94]) bare.push([x, z, 3.4]);   // orchard pools
+  for (let x = 44; x <= 88; x += 14) for (const z of [-124, -94]) bare.push([blockMid(x), blockMid(z), 3.4]);   // orchard pools
   const townAnimate = decorate(scene, g, { grid, colors, blades, bare });
   const animate = (t, dt, focus) => { townAnimate(t, dt, focus); creekAnimate(t, dt, focus); wheatAnimate(t, dt, focus); };
   g.remove(blades);

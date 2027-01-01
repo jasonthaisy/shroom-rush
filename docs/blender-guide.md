@@ -314,7 +314,7 @@ tools/bench/run.sh "$W" new sight 'views=6000&seed=5' && python3 tools/bench/sig
 | The mansion crashes when a town file is missing | a builder asks for one piece and uses pieces of another file | `hasProps()` for every file you use. Test with `missing.sh` |
 | Things pop in at doors, or are missing through a gap | the table of what is in sight is old | see "Walls, floors or ceilings of the mansion" |
 | Co-op players see different things | order or number of seeded random calls, gates or spawns changed | keep all of them in both looks; add new ones only at the end |
-| Collision is off by one unit | a footprint 2 wide at an even coordinate shifts by 1 | match the art to where the collision is; do not move the collision |
+| Collision is off by one unit | a footprint 2 wide at an even coordinate shifts by 1 | match the art to where the collision is (`blockMid()` in `src/map.js`); do not move the collision. The `hitboxes` page finds them |
 
 ### Tests
 
@@ -339,6 +339,7 @@ tools/bench/run.sh "$W" new sight 'views=6000&seed=5' && python3 tools/bench/sig
 | Monster | `faces`, `kinds`, `check`, `stomp` | size within 5%, no more meshes, shadow meshes or triangles than before, all faces work, a crowd of 100 is no dearer |
 | Mansion boss | also `bosses` | the same numbers as `old`; Mirage and her clone without one differing pixel |
 | Prop | `pieces`, `tour` with pictures | cost per view; `cam=name,x,y,z,lookx,looky,lookz` adds your own pictures |
+| Where a solid prop stands | `hitboxes`, also with `map=mansion` | `off` lists no prop a whole unit beside its cells (neighbours that touch may be listed by mistake); `hitboxes.png` shows it from above |
 | Anything flat, hollow or on a wall | `backs` | `backs.png` shows no large red spot: red is where a player can see a missing back |
 | Moving things of the mansion | `moves` | the same numbers as `old`, except `gear` (random start angle) |
 | Gun / hero / item, effect | `guns` / `heroes` / `items` | no errors; pictures |

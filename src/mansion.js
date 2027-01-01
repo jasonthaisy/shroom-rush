@@ -545,7 +545,7 @@ export function buildMansion(scene) {
   const prop = (x, z, w, d, h) => cells(x - w / 2, x + w / 2, z - d / 2, z + d / 2, (i, j, k) => { if (grid[k] === FLOOR) { grid[k] = PROP; top[k] = H[k] + h; } });
   const glow = color => ({ emissive: color });
   // foyer: twisted candy pillars, a clock, balloons and lollipop lamps
-  const pillars = [[-10, 20], [10, 20], [-10, 32], [10, 32]], hedges = [[-45, -45], [-13, -45], [-45, -13], [-13, -13]], bushes = [[-37, -47], [-21, -47], [-37, -11], [-21, -11]], globes = [[8, -52], [50, -8]], cy = UPPER;
+  const pillars = [[-11, 19], [9, 19], [-11, 31], [9, 31]], hedges = [[-45, -46], [-13, -46], [-45, -14], [-13, -14]], bushes = [[-37, -47], [-21, -47], [-37, -11], [-21, -11]], globes = [[7, -53], [49, -9]], cy = UPPER;
   if (!sculpted) {
     for (const [x, z] of pillars) {
       for (let s = 0; s < 6; s++) part(g, 'cyl', s % 2 ? 0xffffff : 0xff7aa8, 1.9 - s * 0.04, 1.2, 1.9 - s * 0.04, x + Math.sin(s * 0.9 + x) * 0.14, 0.6 + s * 1.15, z + Math.cos(s * 0.9) * 0.14);

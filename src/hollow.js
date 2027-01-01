@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import { part } from './models.js';
 import { hasProps, prop, leafPaint, mushroom } from './props.js';
 import { bake, runWater } from './scenery.js';
+import { blockMid } from './map.js';
 
 export const HOLLOW_AREAS = {
   hollow: [-30, 30, -132, -82, 0x55557a],
@@ -50,7 +51,7 @@ export function buildHollow(scene, house, block) {
   const glow = (color) => ({ emissive: color });
   // each corner of the Hollow is joined on its own, so a view that misses it need not draw it
   const corners = [], corner = () => { const g = new THREE.Group(); scene.add(g); corners.push(g); return g; };
-  for (const [x, z] of [[-18, -96], [18, -96], [-18, -118], [18, -118]]) { house(corner(), x, z, 0x3a3a78); block(x, z, 6, 6); }
+  for (const [x, z] of [[-19, -97], [17, -97], [-19, -119], [17, -119]]) { house(corner(), x, z, 0x3a3a78); block(x, z, 6, 6); }
   let g = corner();
   const middle = g, north = corner();   // north: the last two lamps and the anvils
   // moon well
@@ -71,26 +72,28 @@ export function buildHollow(scene, house, block) {
   // caverns: tall glowing crystals
   g = corner();
   let k = 0;
-  for (let x = -88; x <= -42; x += 15) for (const z of [-124, -94]) {
+  for (let x = -88; x <= -42; x += 15) for (const z of [-125, -95]) {
+    const px = blockMid(x);
     const c = [0x70f0e0, 0xd080ff, 0x80ff90][k++ % 3];
-    if (hasProps('crystals')) pieces(g, ['crystals'], x, 0, z, k * 2.1, c, [1.35, 1.55, 1.35]);
+    if (hasProps('crystals')) pieces(g, ['crystals'], px, 0, z, k * 2.1, c, [1.35, 1.55, 1.35]);
     else {
-      part(g, 'ball', 0x40384c, 3, 2, 3, x, 0.6, z);
-      for (const s of [-1, 0, 1]) part(g, 'cone', c, 0.7, 4 - Math.abs(s), 0.7, x + s * 0.8, 2.4, z, glow(0x335566)).rotation.z = -s * 0.3;
+      part(g, 'ball', 0x40384c, 3, 2, 3, px, 0.6, z);
+      for (const s of [-1, 0, 1]) part(g, 'cone', c, 0.7, 4 - Math.abs(s), 0.7, px + s * 0.8, 2.4, z, glow(0x335566)).rotation.z = -s * 0.3;
     }
-    if (hasProps('glowcaps_trim')) pieces(g, ['glowcaps_trim'], x, 0, z, k * 1.3, [0x80ff90, 0x70f0e0, 0xd080ff][k % 3]);
+    if (hasProps('glowcaps_trim')) pieces(g, ['glowcaps_trim'], px, 0, z, k * 1.3, [0x80ff90, 0x70f0e0, 0xd080ff][k % 3]);
     block(x, z, 2, 2);
   }
   // orchard: fruit trees standing in pools
   g = corner();
-  for (let x = 44; x <= 88; x += 14) for (const z of [-124, -94]) {
+  for (let ox = 44; ox <= 88; ox += 14) for (const oz of [-124, -94]) {
+    const x = blockMid(ox), z = blockMid(oz), turn = ox + oz;
     if (hasProps('fruit_tree')) {
-      pieces(g, [...both('fruit_tree'), 'pool_trim'], x, 0, z, x + z);
+      pieces(g, [...both('fruit_tree'), 'pool_trim'], x, 0, z, turn);
       const water = prop(g, 'pool_water', x, 0, z);
-      water.rotation.y = x + z;
+      water.rotation.y = turn;
       runWater(water, 0.16);
       if (hasProps('pad_trim')) for (const [a, r, size] of [[0.6, 2.1, 0.9], [3.6, 2.15, 1.1]]) {
-        const px = x + Math.sin(a + x) * r, pz = z + Math.cos(a + x) * r;
+        const px = x + Math.sin(a + ox) * r, pz = z + Math.cos(a + ox) * r;
         pieces(g, ['pad_trim'], px, 0.09, pz, a * 3, undefined, [size, 1, size]);
         if (size > 1) pieces(g, ['lily_trim'], px + 0.05, 0.17, pz);
       }
@@ -103,7 +106,7 @@ export function buildHollow(scene, house, block) {
     block(x, z, 2, 2);
   }
   // forge: furnaces and anvils
-  for (const x of [-34, 34]) {
+  for (const x of [-35, 33]) {
     g = corner();
     if (hasProps('furnace')) pieces(g, both('furnace'), x, 0, -152);
     else {
@@ -114,13 +117,13 @@ export function buildHollow(scene, house, block) {
     block(x, -152, 6, 4);
   }
   g = north;
-  for (const x of [-8, 8]) {
-    if (hasProps('anvil')) pieces(g, both('anvil'), x, 0, -148, x > 0 ? 0.25 : -0.3);
+  for (const x of [-9, 7]) {
+    if (hasProps('anvil')) pieces(g, both('anvil'), x, 0, -149, x > 0 ? 0.25 : -0.3);
     else {
-      part(g, 'box', 0x2c2e33, 0.8, 0.8, 0.8, x, 0.4, -148);
-      part(g, 'box', 0x4c5258, 2, 0.5, 1, x, 1.05, -148);
+      part(g, 'box', 0x2c2e33, 0.8, 0.8, 0.8, x, 0.4, -149);
+      part(g, 'box', 0x4c5258, 2, 0.5, 1, x, 1.05, -149);
     }
-    block(x, -148);
+    block(x, -149);
   }
   buildMineshaft([corner(), corner(), corner()], block);
   buildMarket(corner(), block);

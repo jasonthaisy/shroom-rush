@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import { part, mat } from './models.js';
 import { hasProps, prop, mushroom, softDots, leafPaint } from './props.js';
 import { bake, runWater } from './scenery.js';
+import { blockMid } from './map.js';
 import { tagBlock, groupByBlock } from './optimize.js';
 
 // an L-shaped lane, 12 wide, in three overlapping rectangles
@@ -67,7 +68,8 @@ export function buildCreek(scene, g, block) {
   }
 
   // giant toadstools: the tall ones block a cell
-  for (const [x, z, h, c] of BIG) {
+  for (const [bx, bz, h, c] of BIG) {
+    const x = blockMid(bx), z = blockMid(bz);   // BIG itself stays: the small toadstools are strewn round it
     if (hasProps('cap')) { mushroom(g, x, z, h, c); block(x, z); continue; }
     part(g, 'cyl', 0xf0e4c8, 1.5, h, 1.5, x, h / 2, z);
     part(g, 'dome', c, 6, 4, 6, x, h, z);

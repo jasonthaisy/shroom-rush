@@ -268,15 +268,15 @@ export function clockParts(g, r, hands, x = 0, y = 0, z = 0) {
 export function furnish(groups, { CX, CZ, UPPER, flowers }) {
   const [foyer, , court, library] = groups;
   const both = (g, name, x, y, z, turn = 0) => { for (const piece of [name, name + '_trim']) prop(g, piece, x, y, z).rotation.y = turn; };
-  for (const [x, z] of [[-10, 20], [10, 20], [-10, 32], [10, 32]]) prop(foyer, 'candypillar', x, 0, z).rotation.y = x + z;
+  for (const [x, z] of [[-11, 19], [9, 19], [-11, 31], [9, 31]]) prop(foyer, 'candypillar', x, 0, z).rotation.y = x + z;
   clockParts(foyer, 2.1, [Math.PI / 2, 0], 0, 6.5, 0);
   prop(foyer, 'clock_ghost_trim', 0, 6.5, 0);
   for (const [x, z] of [[-25, 47], [25, 47], [-12, 3], [12, 3]]) both(foyer, 'balloons', x, 0, z);
   for (const z of [10, 26, 42]) for (const s of [-1, 1]) prop(foyer, 'lollilamp', s * 7.5, 0, z, s > 0 ? 0xff7aa8 : 0x7ad0ff);
-  for (const [n, [x, z]] of [[-45, -45], [-13, -45], [-45, -13], [-13, -13]].entries()) both(court, 'hedge', x, UPPER, z, n % 2 * Math.PI);
+  for (const [n, [x, z]] of [[-45, -46], [-13, -46], [-45, -14], [-13, -14]].entries()) both(court, 'hedge', x, UPPER, z, n % 2 * Math.PI);
   for (const [n, [x, z]] of [[-37, -47], [-21, -47], [-37, -11], [-21, -11]].entries()) both(court, 'topiary', x, UPPER, z, n * 1.3);
   for (const [n, [x, z, color]] of flowers.entries()) { for (const piece of ['flower_trim', 'flower_back_trim']) { const m = prop(court, piece, x, UPPER, z, color); m.rotation.y = n * 2.4; m.scale.setScalar(1.7 + n % 3 * 0.25); } }
   for (const [x, z] of [[-53, -53], [-5, -53], [-53, -7], [-5, -7]]) prop(court, 'gardenlamp', x, UPPER, z);
-  for (const [n, [x, z]] of [[8, -52], [50, -8]].entries()) prop(library, 'globe', x, UPPER, z).rotation.y = n * 2.5;
+  for (const [n, [x, z]] of [[7, -53], [49, -9]].entries()) prop(library, 'globe', x, UPPER, z).rotation.y = n * 2.5;
   for (const [x, z] of [[24, -44], [46, -44], [24, -24], [46, -24], [16, -8], [40, -8]]) prop(library, 'readinglamp', x, UPPER, z);
 }
