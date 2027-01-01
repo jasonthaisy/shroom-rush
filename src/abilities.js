@@ -220,7 +220,6 @@ export function createAbility(game, id) {
     game.scene.add(prop);
     aim();
     sfx.tick();
-    game.ui.message('Click to let it rain, Q to cancel', 2);
     return true;
   };
   // the click while aiming
