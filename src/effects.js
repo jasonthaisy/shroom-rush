@@ -77,12 +77,17 @@ export function rocketMesh(color) {
 }
 
 // ---------- drops ----------
-// power-ups are round toys, items are gift boxes in a white ring, so they read differently
+// power-ups are round toys; an item is the thing itself, and the rare feather sparkles
 export function dropShape(parent, type, color, item) {
   if (hasProps('drop_' + type)) prop(parent, 'drop_' + type, 0, 0, 0);
   else if (item) {
-    part(parent, 'box', color, 0.7, 0.7, 0.7, 0, 0, 0, { emissive: 0x444444 });
-    part(parent, 'ring', 0xffffff, 1.3, 1.3, 1.3, 0, 0, 0, { emissive: 0x888888 }).rotation.x = Math.PI / 2;
+    const g = type === 'sticky' ? stickyBomb().mesh : type === 'squeak' ? squeakyToy() : type === 'shield' ? shieldItem() : new THREE.Group();
+    if (!g.children.length) {   // the feather, and any item without a shape of its own
+      part(g, 'round', color, 0.36, 0.8, 0.12, 0, 0.1, 0, { emissive: 0x665520 }).rotation.z = -0.2;
+      part(g, 'box', 0xffc62e, 0.06, 0.4, 0.06, -0.09, -0.38, 0).rotation.z = -0.2;
+    } else if (type === 'squeak') { g.scale.setScalar(1.2); g.position.y = -0.22; }
+    else g.scale.setScalar(type === 'sticky' ? 1.6 : 1.3);
+    parent.add(g);
   } else part(parent, 'ball', color, 0.8, 0.8, 0.8, 0, 0, 0, { emissive: 0x444444 });
 }
 
