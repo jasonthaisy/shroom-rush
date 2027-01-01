@@ -376,7 +376,7 @@ export function buildMap(scene) {
   const wheatAnimate = buildWheatfield(scene, g, block);
 
   // round spots where nothing small may grow: [x, z, radius]
-  const bare = [[0, 0, 3.2], [-42, 42, 10.8], [0, -106, 3.2], ...SPAWNS.map(s => [...s, 1.7]), ...[...STATIONS, ...HOLLOW_STATIONS, ...CHEST_SPOTS].map(s => [s.x, s.z, 1])];
+  const bare = [[0, 0, 3.2], [-42, 42, 10.8], [0, -106, 3.2], [146, -118, 1], ...SPAWNS.map(s => [...s, 1.7]), ...[...STATIONS, ...HOLLOW_STATIONS, ...CHEST_SPOTS].map(s => [s.x, s.z, 1])];
   for (let x = 44; x <= 88; x += 14) for (const z of [-124, -94]) bare.push([x, z, 3.4]);   // orchard pools
   const townAnimate = decorate(scene, g, { grid, colors, blades, bare });
   const animate = (t, dt, focus) => { townAnimate(t, dt, focus); creekAnimate(t, dt, focus); wheatAnimate(t, dt, focus); };

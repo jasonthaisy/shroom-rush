@@ -920,9 +920,8 @@ export function buildMansion(scene) {
   ];
   const stations = [
     { type: 'gun', gun: 'ironbark', cost: 1500, x: -14, z: -8, h: UPPER },
-    { type: 'perk', perk: 'hearty', name: 'Hearty Stew (more health)', cost: 2500, x: -44, z: -8, h: UPPER },
     { type: 'gun', gun: 'thunder', cost: 1200, ...pos(room(2, 5)), h: CELLAR },
-    { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, ...pos(room(5, 3)), h: CELLAR },
+    { type: 'perk', perk: 'hearty', name: 'Hearty Stew (more health)', cost: 2500, ...pos(room(5, 3)), h: CELLAR },
     { type: 'chest', cost: 1200, ...chestSpots[0], spots: chestSpots },
     { type: 'gun', gun: 'bramble', cost: 1000, x: 34, z: -43, h: UPPER },
     { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, x: 10, z: -23, h: UPPER },

@@ -33,7 +33,6 @@ export const HOLLOW_STATIONS = [
   { type: 'gun', gun: 'comet', cost: 5000, x: 18, z: -144 },
   { type: 'gun', gun: 'ironbark', cost: 1500, x: -147, z: -105 },
   { type: 'perk', perk: 'quick', name: 'Nimble Tea (faster reload)', cost: 2000, x: -125, z: -89 },
-  { type: 'perk', perk: 'hearty', name: 'Hearty Stew (more health)', cost: 2500, x: 146, z: -118 },
   { type: 'perk', perk: 'swift', name: 'Breeze Berry (faster run)', cost: 2000, x: 110, z: -118 },
 ];
 
