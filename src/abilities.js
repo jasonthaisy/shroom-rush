@@ -4,14 +4,13 @@ import { blastDome, rainRing, buddyTurret } from './effects.js';
 import { heroInfo } from './classes.js';
 import { props, heldShield, makeDecoy } from './characters.js';
 import { sfx } from './audio.js';
-import { raySphere } from './weapons.js';
 
 const RAIN_REACH = 22;
 
 export function createAbility(game, id) {
   const info = heroInfo(id).ability;
   const a = { ...info, wait: 0, active: false, aiming: false, shield: false, charge: false, lure: null, turret: null };
-  let time = 0, tick = 0, prop = null, decoy = null, shield = null, center = null, onMonster = null, touched = new Set();
+  let time = 0, tick = 0, prop = null, decoy = null, shield = null, center = null, touched = new Set();
   const drops = [];
 
   // abilities grow with the waves so they stay useful
@@ -53,29 +52,19 @@ export function createAbility(game, id) {
     return spot;
   };
 
-  // Where the arrow rain falls: on the first monster under the crosshair, else where the crosshair meets the floor or a wall.
+  // Where the arrow rain falls: where the crosshair meets the floor or a wall. Monsters do not pull it: aiming well is up to the player.
   // It starts level with the player, like a shot. A look over the walls stops at them too, and at low ceilings, so it never falls behind one.
   const rainSpot = () => {
     const { player: p, map, camera } = game, d = p.lookDir();
     const o = camera.position.clone().addScaledVector(d, camera.position.distanceTo(p.pos.clone().setY(p.pos.y + 1.6)));
     const spot = p.pos.clone().setY(0), home = floor(p.pos);
-    let end = 0;
-    for (; end < 60; end += 0.2) {
-      const x = o.x + d.x * end, z = o.z + d.z * end, y = Math.min(o.y + d.y * end, Math.max(home, floor(spot)) + 2.5);
+    for (let t = 0; t < 60; t += 0.2) {
+      const x = o.x + d.x * t, z = o.z + d.z * t, y = Math.min(o.y + d.y * t, Math.max(home, floor(spot)) + 2.5);
       if (Math.hypot(x - p.pos.x, z - p.pos.z) > RAIN_REACH) break;
       if (map.stopsShot(x, y, z) || y >= map.ceilingAt(x, z)) break;
       if (!map.solidAt(x, z)) spot.set(x, 0, z);
     }
-    let best = null, near = end;
-    for (const m of game.monsters.list) {
-      if (m.hidden) continue;
-      const t = Math.min(raySphere(o, d, m.headPos(), m.headR), raySphere(o, d, m.bodyPos(), m.bodyR));
-      if (t < near) { best = m; near = t; }
-    }
-    // it stays on a monster for a moment, so the circle does not flicker at its edge
-    if (best) onMonster = { m: best, t: 0.15 };
-    else if (onMonster && (onMonster.t <= 0 || onMonster.m.hidden || !game.monsters.list.includes(onMonster.m))) onMonster = null;
-    return onMonster ? onMonster.m.pos.clone().setY(0) : spot;
+    return spot;
   };
   const aim = () => {
     center = rainSpot();
@@ -84,7 +73,6 @@ export function createAbility(game, id) {
 
   function end() {
     a.aiming = false;
-    onMonster = null;
     a.active = a.shield = a.charge = false;
     a.lure = a.turret = null;
     game.player.dash = null;
@@ -242,7 +230,7 @@ export function createAbility(game, id) {
 
   a.update = dt => {
     a.wait = Math.max(0, a.wait - dt);
-    if (a.aiming) { if (onMonster) onMonster.t -= dt; aim(); }
+    if (a.aiming) aim();
     if (!a.active) return;
     time -= dt;
     tick -= dt;

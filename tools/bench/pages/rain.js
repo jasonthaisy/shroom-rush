@@ -1,8 +1,8 @@
 // Arrowleaf's Arrow Rain: Q shows the circle, a click lets it rain there, Q again puts it away. run.sh <workdir> new rain
-// Every entry of `checks` must be true. `off` = how far the circle is from the monster or floor spot aimed at. `outside` = circles in places she cannot walk to, gates shut;
+// Every entry of `checks` must be true. `off` = how far the circle is from the floor spot aimed at; `pulled` = how far a monster under the crosshair moves it (must be 0). `outside` = circles in places she cannot walk to, gates shut;
 // `seen` = such places in plain sight, over the low stair rails: a shot can fly to or over them too, so they are fine.
 // rain-*.png: aiming at the floor, at a monster, raining, upstairs in the mansion.
-const out={errors:[],checks:{},off:{},outside:{}},C=out.checks;for(const k of['error','warn'])console[k]=(...a)=>out.errors.push(a.map(x=>x?.stack||String(x)).join(' ').slice(0,300));
+const out={errors:[],checks:{},off:{},pulled:{},outside:{}},C=out.checks;for(const k of['error','warn'])console[k]=(...a)=>out.errors.push(a.map(x=>x?.stack||String(x)).join(' ').slice(0,300));
 addEventListener('error',e=>out.errors.push('page '+e.message));
 try{while(!window.game||!window.booted)await new Promise(r=>setTimeout(r,50));
  const g=window.game,cv=g.renderer.domElement;g.renderer.setAnimationLoop(null);Object.defineProperty(document,'pointerLockElement',{configurable:true,get:()=>cv});
@@ -18,14 +18,14 @@ try{while(!window.game||!window.booted)await new Promise(r=>setTimeout(r,50));
  const lane=(h,long)=>{const M=g.map;for(let x=-90;x<90;x+=2)for(let z=-90;z<90;z+=2){let ok=true;for(let d=-4;d<=long&&ok;d++)for(let e=-3;e<=3&&ok;e++)ok=!M.solidAt(x+e,z-d)&&Math.abs(M.heightAt(x+e,z-d)-h)<.01;if(ok)return{x,z};}};
  start('town');const P=out.lane=lane(0,18);
  // the circle against what the crosshair is on
- for(const D of[6,9,12,15]){for(const[n,h]of[['floor',0],['body',0],['head',0]]){stand(P.x,P.z,Math.PI,-.2);g.monsters.clear();const z=P.z-D;const m=n==='floor'?null:spawn(P.x,z);const y=!m?0:n==='body'?m.bodyPos().y:m.headPos().y;look(P.x,y,z);q();step();const r=ring();out.off[n+D]=r?+Math.hypot(r.x-P.x,r.z-z).toFixed(2):null;}}
- C.close=Object.values(out.off).every(v=>v!==null&&v<.6);
+ for(const D of[6,9,12,15]){for(const[n,h]of[['floor',0],['body',0],['head',0]]){stand(P.x,P.z,Math.PI,-.2);g.monsters.clear();const z=P.z-D;const m=n==='floor'?null:spawn(P.x,z);const y=!m?0:n==='body'?m.bodyPos().y:m.headPos().y;look(P.x,y,z);q();step();const r={...ring()};if(!m){out.off[n+D]=+Math.hypot(r.x-P.x,r.z-z).toFixed(2);continue;}g.monsters.clear();step();const e=ring();out.pulled[n+D]=+Math.hypot(r.x-e.x,r.z-e.z).toFixed(2);}}
+ C.close=Object.values(out.off).every(v=>v<.6);C.noPull=Object.values(out.pulled).every(v=>v===0);
  // keys: on, off, click, no shot, cooldown
  g.monsters.clear();stand(P.x,P.z,Math.PI,-.2);step();const gun=g.guns[g.slot],clip=gun.clip;
  q();step();C.shows=!!ring()&&g.ability.aiming&&!g.ability.active&&g.ability.wait===0;await shot('floor');
  q();step();C.putAway=!ring()&&!g.ability.aiming&&g.ability.wait===0;
  mouse('mousedown');step();mouse('mouseup');C.gunFires=gun.clip===clip-1;step(30);
- const m=spawn(P.x,P.z-9);look(P.x,m.bodyPos().y,m.pos.z);q();step();await shot('monster');const at={...ring()},hp=m.hp,had=gun.clip;
+ const m=spawn(P.x,P.z-9);look(P.x,0,m.pos.z);q();step();await shot('monster');const at={...ring()},hp=m.hp,had=gun.clip;
  mouse('mousedown');step(3);C.rains=g.ability.active&&!g.ability.aiming&&g.ability.wait>19&&!ring();C.hits=m.hp<hp;step(20);await shot('raining');C.noShot=gun.clip===had;mouse('mouseup');
  step(200);C.over=!g.ability.active;const left=g.ability.wait;q();C.waits=!g.ability.aiming&&left>0;
  // holding fire while pressing Q, pause, nap
