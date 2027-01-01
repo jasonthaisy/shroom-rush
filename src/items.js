@@ -4,6 +4,7 @@ import { blastDome, stickyBomb, squeakyToy } from './effects.js';
 import { heroInfo } from './classes.js';
 import { sfx } from './audio.js';
 
+const SHIELD = 100;   // what a Shield takes before your health does
 export const ITEMS = {
   sticky: { name: 'Sticky Spore Bomb', icon: '💣', color: 0x9ad040, weight: 42 },
   squeak: { name: 'Squeaky Toy', icon: '🧸', color: 0xffa0c8, weight: 15 },
@@ -87,8 +88,8 @@ export function createItems(game) {
       game.ui.message(`You woke ${heroInfo(m.hero).name}!`, 2);
       sfx.buy();
     } else if (kind === 'shield') {
-      if (p.shield >= p.maxHp) { game.ui.message('Your shield is already full', 1.5); return; }   // kept for later
-      p.shield = p.maxHp;   // as much again as your health; a second one only fills it up
+      if (p.shield >= SHIELD) { game.ui.message('Your shield is already full', 1.5); return; }   // kept for later
+      p.shield = SHIELD;   // the same for every hero; a second one only fills it up
       shieldFx(p.pos.clone());
       game.coop?.itemFx({ t: 'itemfx', kind: 'shield', x: p.pos.x, y: p.pos.y, z: p.pos.z });
       sfx.shieldOn();

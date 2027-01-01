@@ -1,12 +1,12 @@
 // The five playable classes. Everyone uses the same guns; perks and Q abilities set them apart.
 export const HEROES = [
-  { id: 'guard', name: 'Thornguard', role: 'Tank', model: 'character-knight', perk: 'More health, a bit slower', hp: 140, speed: 0.9,
+  { id: 'guard', name: 'Thornguard', role: 'Tank', model: 'character-knight', perk: 'More health, a bit slower', hp: 125, speed: 0.9,
     ability: { name: 'Bulwark Charge', text: 'Steer it to shove monsters away', cooldown: 16 } },
   { id: 'ranger', name: 'Arrowleaf', role: 'Sharpshooter', model: 'character-male-f', perk: 'Extra damage from far away', far: 1.35,
     ability: { name: 'Arrow Rain', text: 'Shower arrows where you aim', cooldown: 20 } },
   { id: 'mage', name: 'Starcaller', role: 'Crowd control', model: 'character-alien', perk: 'Special recharges fastest',
     ability: { name: 'Frost Nova', text: 'Freeze everything nearby', cooldown: 10 } },
-  { id: 'rogue', name: 'Quickfinger', role: 'Speedster', model: 'character-female-f', perk: 'Faster, less health', hp: 70, size: 0.87, speed: 1.08,
+  { id: 'rogue', name: 'Quickfinger', role: 'Speedster', model: 'character-female-f', perk: 'Faster, less health', hp: 75, size: 0.87, speed: 1.08,
     ability: { name: 'Shadow Dash', text: 'Decoy lures and marks: 1.1x damage', cooldown: 18 } },
   { id: 'tinker', name: 'Tinker', role: 'Support', model: 'character-robot', perk: 'Wakes teammates faster, at full health', wake: { time: 1.5, share: 1 },
     ability: { name: 'Buddy Turret', text: 'A helper that shoots for you', cooldown: 28 } },

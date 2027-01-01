@@ -437,7 +437,7 @@ function nearby() {
       act: () => {
         if (!pay(s.cost)) return;
         player.perks[s.perk] = true;
-        if (s.perk === 'hearty') { player.maxHp += 70; player.hp = player.maxHp; }
+        if (s.perk === 'hearty') { player.maxHp += 50; player.hp = player.maxHp; }
       },
     };
   }

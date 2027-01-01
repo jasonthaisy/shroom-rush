@@ -21,6 +21,7 @@ export const PERKS = {
 const HUD_GUNS = ['acorn', 'bramble', 'ironbark', 'thunder', 'longreach', 'bubble', 'honey', 'spark', 'drill', 'comet', 'popper', 'pinwheel', 'tripop', 'seltzer'];
 const HUD_ICONS = ['guard', 'ranger', 'mage', 'rogue', 'tinker', 'coin'];
 const BLOCK = 25;   // health in one block of the bar
+const FILL = 0.6;   // seconds the blue takes to fill up after putting a shield on
 const BAR = { perPoint: 2.84, widest: 560, blocks: 40 };   // widths in HUD units, see --u in style.css; with more blocks than that each stands for more
 
 // the list of keys, on the pause screen and behind Controls
@@ -28,7 +29,7 @@ const CONTROLS = [['W A S D', 'Move'], ['Shift', 'Sprint'], ['Space', 'Jump'], [
   ['E', 'Buy, repair, wake'], ['1 2 / wheel', 'Swap gun'], ['M', 'Mute'], ['Esc', 'Pause']];
 
 export function createUI() {
-  let panel = null, msgTime = 0, hitTime = 0, shownItem = null, shownPerks = null, shownBar = 0, shownGuns = '', blocks = [], purse = {}, lastShield = 0;
+  let panel = null, msgTime = 0, hitTime = 0, shownItem = null, shownPerks = null, shownBar = '', shownGuns = '', blocks = [], purse = {}, blue = {};
   const tiles = { c: document.createElement('canvas') };
   const mini = $('minimap').getContext('2d');
   const text = (id, v) => { const el = $(id); if (el.textContent !== String(v)) el.textContent = v; };
@@ -43,17 +44,21 @@ export function createUI() {
   const cell = (el, list, id) => { el.style.setProperty('--cell', `${list.indexOf(id) / (list.length - 1) * 100}%`); };
   cell($('coin').firstChild, HUD_ICONS, 'coin');
 
-  // One slanted block per 25 health. The shield (player.shield, at most as much as the health) lies over them in blue from the left;
+  // One slanted block per 25 health. The shield (player.shield) lies over them in blue from the left;
   // as it is used up, the health under it comes out again. It lets a little through: brighter over health, darker where health is missing.
-  function healthBar(p) {
+  // A shield longer than the health gets blocks of its own at the end, until it is down to the length of the health.
+  function healthBar(dt, p) {
     const shield = Math.max(0, p.shield || 0), box = $('hpbar');
-    if (p.maxHp !== shownBar) {
-      shownBar = p.maxHp;
+    const long = shield > p.maxHp ? Math.ceil(shield / BLOCK) * BLOCK : p.maxHp;
+    if (`${p.maxHp} ${long}` !== shownBar) {
+      shownBar = `${p.maxHp} ${long}`;
       box.textContent = '';
       blocks = [];
-      const block = Math.max(BLOCK, p.maxHp / BAR.blocks), per = Math.min(BAR.perPoint, BAR.widest / p.maxHp);
-      for (let from = 0; from < p.maxHp; from += block) {
-        const el = document.createElement('div'), fill = document.createElement('i'), over = document.createElement('i'), size = Math.min(block, p.maxHp - from);
+      const block = Math.max(BLOCK, long / BAR.blocks), per = Math.min(BAR.perPoint, BAR.widest / long);
+      for (let from = 0, size; from < long; from += size) {
+        const el = document.createElement('div'), fill = document.createElement('i'), over = document.createElement('i'), spare = from >= p.maxHp;
+        size = Math.min(block, (spare ? long : p.maxHp) - from);
+        el.className = spare ? 'spare' : '';
         over.className = 'shield';
         el.style.width = `calc(var(--u) * ${(size * per).toFixed(2)})`;
         el.append(fill, over);
@@ -61,13 +66,19 @@ export function createUI() {
         blocks.push({ fill, over, from, size });
       }
     }
+    // putting one on fills the blue up quickly; a hit shows at once (the shield itself counts in full from the start)
+    if (blue.player !== p) blue = { player: p, had: shield, shown: shield, from: shield, to: shield, time: FILL };   // a new run
+    const struck = shield < blue.had;
+    if (shield > blue.had) Object.assign(blue, { from: blue.shown, to: shield, time: 0 });
+    blue.had = shield;
+    blue.time = Math.min(FILL, blue.time + dt);
+    blue.shown = Math.min(shield, blue.from + (blue.to - blue.from) * (1 - (1 - blue.time / FILL) ** 3));
     const share = (v, b) => `${(Math.max(0, Math.min(1, (v - b.from) / b.size)) * 100).toFixed(1)}%`;
-    for (const b of blocks) { style(b.fill, 'width', share(p.hp, b)); style(b.over, 'width', share(shield, b)); }
-    if (shield < lastShield) { box.classList.remove('struck'); void box.offsetWidth; box.classList.add('struck'); }   // the shield took a hit
-    lastShield = shield;
+    for (const b of blocks) { style(b.fill, 'width', share(p.hp, b)); style(b.over, 'width', share(blue.shown, b)); }
+    if (struck) { box.classList.remove('struck'); void box.offsetWidth; box.classList.add('struck'); }   // the shield took a hit
     text('hptext', Math.ceil(p.hp));
     text('hpmax', `/ ${p.maxHp}`);
-    text('shieldtext', shield ? `+${Math.ceil(shield)}` : '');
+    text('shieldtext', shield ? `+${Math.ceil(blue.shown)}` : '');
   }
 
   // the coins, and for a moment what was just earned
@@ -245,7 +256,7 @@ export function createUI() {
       const p = g.player, gun = g.guns[g.slot];
       text('wave', Math.max(1, g.waves.wave));
       text('left', g.waves.active ? `${g.waves.left()} left` : `Next in ${Math.ceil(g.waves.rest)}`);
-      healthBar(p);
+      healthBar(dt, p);
       coins(dt, g);
       guns(g);
       ability(g);

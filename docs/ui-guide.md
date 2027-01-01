@@ -30,7 +30,7 @@ The game is the picture, and the UI is light lettering on top of it. Modern and 
 8. **Things keep their place.** Players know where to look. Change the look first, and move something only for a reason.
 9. **Smaller than you think.** The first version of the lower half was too big and was cut by a fifth, prompts included.
 10. **Show things only when they matter.** The sprint line only while sprint is not full, shield (blue, over the health it protects) only if you have one, `+45` for two seconds after earning it.
-11. **Motion is short and means something.** A pop for a new item (0.6 s), a white flash when the shield is hit (0.25 s). Nothing moves for decoration.
+11. **Motion is short and means something.** A pop for a new item (0.6 s), a white flash when the shield is hit (0.25 s), the blue filling up and its number counting when you put a shield on (0.6 s). Nothing moves for decoration.
 
 ## Building blocks
 

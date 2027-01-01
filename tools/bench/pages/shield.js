@@ -15,23 +15,33 @@ try{await until(()=>window.game&&window.booted,'host');
  const shot=async name=>{const c=document.createElement('canvas');c.width=960*all.length;c.height=540;const x=c.getContext('2d');all.forEach((q,i)=>{for(let k=0;k<3;k++)q.render(.016);x.drawImage(q.renderer.domElement,i*960,0,960,540);});await fetch('/shield_'+name+'.png',{method:'POST',body:c.toDataURL()});};
  const start=(hero,map='town')=>{g.mapId=map;g.ui.hero=hero;g.newGame();g.setState('playing');calm(g);return g.player;};
  const kinds=x=>x.drops.map(d=>d.type).join();
- // the rules, with each hero's own health
- for(const[hero,hp]of[['guard',140],['ranger',100],['rogue',70]]){const p=start(hero);g.items.give('shield');g.items.use();
-  ck[hero+' full']=p.shield===hp&&g.items.held===null;
-  g.hurt(30);ck[hero+' soaks']=p.shield===hp-30&&p.hp===hp;
-  g.hurt(hp-30+12.5);ck[hero+' rest goes to health']=p.shield===0&&p.hp===hp-12.5;
+ // the rules, the same 100 for every hero
+ for(const[hero,hp]of[['guard',125],['ranger',100],['rogue',75]]){const p=start(hero);g.items.give('shield');g.items.use();
+  ck[hero+' full']=p.shield===100&&p.maxHp===hp&&g.items.held===null;
+  g.hurt(30);ck[hero+' soaks']=p.shield===70&&p.hp===hp;
+  g.hurt(70+12.5);ck[hero+' rest goes to health']=p.shield===0&&p.hp===hp-12.5;
   await run(8);ck[hero+' never grows back']=p.shield===0&&p.hp===hp;}
  let p=start('ranger');g.items.give('shield');g.items.use();g.items.give('shield');g.items.use();ck.keptWhenFull=g.items.held==='shield'&&p.shield===100;
  g.hurt(40);g.items.use();ck.fillsUpOnly=p.shield===100&&!g.items.held;
- p.maxHp+=70;p.hp=p.maxHp;g.items.give('shield');g.items.use();ck.hearty=p.shield===170;
- p.hp=50;g.hurt(10);await run(3);ck.hitDelaysHealing=p.hp===50&&p.shield===160;await run(3);ck.healthHeals=p.hp>50&&p.shield===160;
- g.ability.shield=true;g.hurt(50);g.ability.shield=false;ck.bulwarkFirst=p.shield===160;
+ {const s=g.map.stations.find(s=>s.perk==='hearty');p.pos.set(s.x,g.map.heightAt(s.x,s.z),s.z+1.5);p.hp=20;g.nearby().act();ck.stew=p.maxHp===150&&p.hp===150;}
+ g.hurt(30);g.items.give('shield');g.items.use();ck.hearty=p.shield===100;
+ p.hp=50;g.hurt(10);await run(3);ck.hitDelaysHealing=p.hp===50&&p.shield===90;await run(3);ck.healthHeals=p.hp>50&&p.shield===90;
+ g.ability.shield=true;g.hurt(50);g.ability.shield=false;ck.bulwarkFirst=p.shield===90;
  ck.newGame=start('ranger').shield===0;ck.noBlanket=!ITEMS.picnic&&Math.abs(ITEMS.shield.weight-ITEMS.sticky.weight)<1e-9;
  // the bar in the HUD: the shield lies over the health, and "+N"
- const bar=(x,doc)=>{x.ui.update(.016,x);const sum=q=>Math.round([...doc.querySelectorAll('#hpbar '+q)].reduce((n,b)=>n+parseFloat(b.style.width),0));return[doc.getElementById('hpbar').children.length,doc.getElementById('shieldtext').textContent,sum('i:not(.shield)'),sum('.shield')].join(' ');};   // blocks, text, health and shield in % of a block
+ const bar=(x,doc,dt=1)=>{x.ui.update(dt,x);const sum=q=>Math.round([...doc.querySelectorAll('#hpbar '+q)].reduce((n,b)=>n+parseFloat(b.style.width),0));return[doc.getElementById('hpbar').children.length,doc.getElementById('shieldtext').textContent,sum('i:not(.shield)'),sum('.shield')].join(' ');};   // blocks, text, health and shield in % of a block
  const wide=()=>document.getElementById('hpbar').getBoundingClientRect().width;
  p=start('ranger');ck.barNone=bar(g,document)==='4  400 0';const before=wide();g.items.give('shield');g.items.use();ck.barFull=bar(g,document)==='4 +100 400 400';ck.barSameLength=wide()===before;g.hurt(30);ck.barHit=bar(g,document)==='4 +70 400 280'&&document.getElementById('hpbar').classList.contains('struck');g.hurt(90);ck.barBroken=bar(g,document)==='4  320 0';
- p=start('guard');p.maxHp+=70;p.hp=p.maxHp;g.items.give('shield');g.items.use();ck.barBiggest=bar(g,document)==='9 +210 900 900';
+ p=start('guard');p.maxHp+=50;p.hp=p.maxHp;g.items.give('shield');g.items.use();ck.barBiggest=bar(g,document)==='7 +100 700 400';
+ // the blue fills up, and a hit meanwhile shows at once
+ const num=()=>+document.getElementById('shieldtext').textContent,spare=()=>document.querySelectorAll('#hpbar .spare').length;
+ p=start('ranger');bar(g,document);g.items.give('shield');g.items.use();const seen=[];for(let k=0;k<12;k++){bar(g,document,.05);seen.push(num());if(k===2)await shot('6filling');}out.fill=seen;
+ ck.fills=p.shield===100&&seen[0]>0&&seen[0]<50&&seen[10]<=100&&seen[11]===100&&seen.every((v,i)=>!i||v>=seen[i-1]);
+ g.hurt(60);bar(g,document,.016);ck.hitAtOnce=num()===40;g.items.give('shield');g.items.use();bar(g,document,.05);ck.topUpFromRest=num()>40&&num()<80;
+ g.hurt(70);bar(g,document,.016);ck.hitWhileFilling=num()===30&&document.getElementById('hpbar').classList.contains('struck');ck.endsAtRest=bar(g,document)==='4 +30 400 120';
+ // longer than Quickfinger's health: one more block, only while it is needed
+ p=start('rogue');ck.rogueNone=bar(g,document)==='3  300 0';g.items.give('shield');g.items.use();ck.rogueFull=bar(g,document)==='4 +100 300 400'&&spare()===1;await shot('7spare');
+ g.hurt(10);ck.rogueHit=bar(g,document)==='4 +90 300 360';g.hurt(15);ck.rogueSpareGone=bar(g,document)==='3 +75 300 300'&&spare()===0;ck.newRunNoBlue=(start('ranger'),bar(g,document)==='4  400 0');
  // odds
  for(const map of['town','mansion'])for(const[what,owned]of Object.entries({none:['acorn'],two:['bramble','thunder'],shield:['acorn','shield']})){start('ranger',map);const s=C(g),i=g.map.stations.indexOf(s),n=30000,c={};
   for(let k=0;k<n;k++){s.box=null;g.chests.open(i,{id:'host',hero:'ranger',owned,side:1});c[s.box.gun]=(c[s.box.gun]||0)+1;}s.box=null;
@@ -65,9 +75,9 @@ try{await until(()=>window.game&&window.booted,'host');
  ck.guestDrop=kinds(g)==='squeak'&&Math.hypot(g.drops[0].mesh.position.x-a.player.pos.x,g.drops[0].mesh.position.z-a.player.pos.z)<1;ck.hostKnows=mate().item==='shield';
  // putting it on shows on the others' screens, and makes room to pick the toy up again
  const looks=[g,b].map(x=>{let n=0;const old=x.items.remote;x.items.remote=d=>{if(d.kind==='shield')n++;old(d);};return()=>n;});
- a.items.use();ck.guestShield=a.player.shield===140;ck.seenByAll=await settle(()=>looks.map(f=>f()).join()==='1,1');ck.guestPicksUp=await settle(()=>a.items.held==='squeak'&&!g.drops.length);
+ a.items.use();ck.guestShield=a.player.shield===100;ck.seenByAll=await settle(()=>looks.map(f=>f()).join()==='1,1');ck.guestPicksUp=await settle(()=>a.items.held==='squeak'&&!g.drops.length);
  // the host hurts the guest: the shield is the guest's own
- const own=g.player.shield;g.coop.hurt(mate(),50);ck.guestSoaks=await settle(()=>a.player.shield===90)&&a.player.hp===140&&g.player.shield===own;ck.guestBar=bar(a,A.document)==='6 +90 600 360';ck.hostBarOwn=bar(g,document).endsWith(' 0');out.values={looks:looks.map(f=>f()),held:a.items.held,drops:kinds(g),shield:[a.player.shield,a.player.hp,g.player.shield]};
+ const own=g.player.shield;g.coop.hurt(mate(),50);ck.guestSoaks=await settle(()=>a.player.shield===50)&&a.player.hp===125&&g.player.shield===own;ck.guestBar=bar(a,A.document)==='5 +50 500 200';ck.hostBarOwn=bar(g,document).endsWith(' 0');out.values={looks:looks.map(f=>f()),held:a.items.held,drops:kinds(g),shield:[a.player.shield,a.player.hp,g.player.shield]};
  // the guest swaps with an item on the floor, and the host sees it
  go(a,-9);await run(.4);g.drop({x:a.player.pos.x+1,y:a.player.pos.y,z:a.player.pos.z},'feather');ck.guestFloorPrompt=await settle(()=>a.nearby()?.text==='[E] Swap Squeaky Toy for Wake-up Feather');
  a.nearby().act();a.nearby()?.act();ck.guestFloorSwap=await settle(()=>a.items.held==='feather'&&kinds(g)==='squeak');await run(.5);ck.guestFloorStays=a.items.held==='feather'&&kinds(g)==='squeak'&&mate().item==='feather'&&[...a.coop.floor()].map(d=>d.type).join()==='squeak';

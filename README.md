@@ -12,17 +12,17 @@ Sprinting lasts 5 seconds and refills in 4.5, after a 1 second pause. If you run
 Use the **Sound** button on the main menu or pause screen to set overall, music and effects volume. M mutes. **Controls** on the main menu lists the keys; the pause screen shows them too.
 
 ## Classes (Q ability)
-- Thornguard (140 health, a bit slower): Bulwark Charge. Steer it with the mouse to shove and stun monsters. It only does damage when you play solo.
+- Thornguard (125 health, a bit slower): Bulwark Charge. Steer it with the mouse to shove and stun monsters. It only does damage when you play solo.
 - Arrowleaf (100 health, 35% more damage beyond 12 units): Arrow Rain
 - Starcaller (100 health): Frost Nova. Freezes everything nearby, with little damage, every 10 seconds.
-- Quickfinger (70 health, faster): Shadow Dash. Blinks ahead and leaves a decoy that lures monsters. After 3 seconds it bursts: no damage, but everything near it is stunned for half a second and marked for 3.5 seconds. Everyone's shots do 10% more damage to marked monsters.
+- Quickfinger (75 health, faster): Shadow Dash. Blinks ahead and leaves a decoy that lures monsters. After 3 seconds it bursts: no damage, but everything near it is stunned for half a second and marked for 3.5 seconds. Everyone's shots do 10% more damage to marked monsters.
 - Tinker (100 health, wakes teammates in 1.5 seconds instead of 2.5, and at full health instead of half): Buddy Turret
 
 Clear wave 10 to reveal a new land north of the Old Mill.
 
 ## Mystery Chest
 Pay 1200 and the chest flips through its guns and the Shield for 4 seconds, then stops on one. Press E again to take it within 10 seconds, before it sinks back. There are no refunds.
-The Shield is an item (F puts it on): it takes damage before your health does, up to as much as your full health, and never grows back. It comes up as often as a normal gun, and monsters drop it too.
+The Shield is an item (F puts it on): it takes damage before your health does, up to 100 for every hero, and never grows back. A second one only fills it up again. It comes up as often as a normal gun, and monsters drop it too.
 You carry one item at a time. With your hands full, stand next to another one and press E to swap: yours goes to the floor, where it stays for 25 seconds.
 There is one chest per map. Now and then (10% of rolls in Shroom Town, 6% in the mansion) it stops on the evil mushroom doll: you get nothing, and the chest vanishes to another spot. Finding it again is up to you. It never goes to a part of the map that is still sealed, but it may be behind a gate you have not bought.
 In co-op with **Enable griefing** on, anyone can steal it. With griefing off, only the buyer can take it.
