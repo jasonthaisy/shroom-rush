@@ -23,6 +23,7 @@ The game is the picture, and the UI is light lettering on top of it. Modern and 
    | ice blue `#8fdcff` | shield, ability charging, power-ups |
    | gold `#ffcf4a` | coins, an ability that is running |
    | red `#ff6a50` | locked or wrong |
+   | green `#7fdc6a`, orange `#ffab3d` | how hard a map is: Easy, Intermediate (main menu only) |
 
    In co-op every hero has a colour of their own (`src/mates.js`): blue Thornguard, green Arrowleaf, purple Starcaller, orange Quickfinger, pink Tinker. It is on the name over the head and on the arrow on the map, and nowhere else.
    Perks keep the colours of their shops, as small slanted marks.
@@ -51,6 +52,7 @@ All in `style.css`, from "The HUD" on; the markup is `#hud` in `index.html`, the
 - **The world stays visible.** The menus lie over the live game, darkened only where there are letters.
 - **Main menu: your hero on stage.** `src/stage.js` puts the chosen hero in the middle of the map, large, and the camera before them. In a room you are always in the middle on your own screen, a little in front; the others fill in left, right, far left, far right as they join. A map says where with `stage`.
 - **Everything else is around the hero**: title top left, maps, sound and controls top right, the hero's details on the right (right-aligned), the room and the buttons bottom left, the five small portraits at the bottom.
+- **How hard a map is** stands under its name as a small badge: upright Barlow Medium on a slanted, tinted plate with an outline, all in the colour of the level (`.easy`, `.mid`).
 - **Names** float over the heroes, in a room only. Your own has a pencil and can be changed by a click. The portraits show initials, or the first two letters of a single word (`src/names.js`).
 - **Two players with one hero** stand there as twins, with red names, a red portrait and a red line that says who has to switch. Start is grey until then.
 - **Buttons** are letters on a slanted see-through shape. One per screen (Play, Resume, Done, Play again) is solid and light. Selected is a bright outline, or a line under a map's name.
