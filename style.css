@@ -1,5 +1,5 @@
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{width:100%;height:100%;overflow:hidden;background:#1b1a12;font-family:'Trebuchet MS',Verdana,sans-serif;color:#ffe9a8;user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#14181f;font-family:Barlow,Arial,sans-serif;color:#eef1f6;user-select:none}
 #view{width:100vw;height:100vh;display:block;image-rendering:pixelated}
 .hidden{display:none!important}
 #cross{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border:2px solid #fff;border-radius:50%;opacity:.85}
@@ -25,76 +25,93 @@ html,body{width:100%;height:100%;overflow:hidden;background:#1b1a12;font-family:
 #prankbadge{position:absolute;left:50%;bottom:30%;transform:translateX(-50%);width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;background:conic-gradient(#ffd83d var(--p,360deg),#0008 0)}
 #prankbadge::before{content:'';position:absolute;inset:6px;border-radius:50%;background:#1d2a18}
 #prankbadge span{position:relative}
-#moderow{display:flex;gap:28px;justify-content:center;align-items:center;flex-wrap:wrap}
-#griefrow,#scrubrow{display:flex;gap:8px;align-items:center;font-size:18px;cursor:pointer}
-#griefrow input,#scrubrow input{width:20px;height:20px;accent-color:#ffd83d}
-#scrubnote{font-size:13px;color:#bdb49c;line-height:1.2;margin-top:-10px}
 #hurt{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 40px #a33;opacity:0}
-.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#14130ccc;text-align:center;padding:20px;overflow:auto}
-h1{font-size:64px;letter-spacing:6px;color:#ffd83d;text-shadow:4px 4px 0 #5b2a12}
-h2{font-size:42px;text-shadow:3px 3px 0 #000}
-button{font:bold 18px Verdana;padding:10px 34px;background:#6b5d43;color:#ffe9a8;border:4px solid #a8966f;border-radius:4px;cursor:pointer}
-button:hover{background:#84734f}
-#heroes{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.hero{width:150px;padding:8px;font-size:11px;line-height:1.5}.hero b{display:block;font-size:16px}
-.hero.sel{border-color:#ffd83d;background:#8a7540}
-.hero img{display:block;width:130px;height:150px;margin:0 auto 4px;background:radial-gradient(#d8c48e,#6b5a3a 75%);border:3px solid #2b261d;border-radius:4px}
-.keys{font-size:12px;color:#bdb49c;max-width:760px}
 #view{filter:saturate(1.12) contrast(1.04)}
 #hud::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;box-shadow:inset 0 0 140px #0007}
-.hero{position:relative}
-/* who has this hero: You, and teammates' initials below */
-.who{position:absolute;top:11px;right:14px;z-index:1;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
-.who span,#players u{padding:2px 8px;font:bold 12px/1.5 Verdana;text-decoration:none;background:#2b261d;color:#ffe9a8;border-radius:3px}.who .you{background:#ffd83d;color:#3a2410}
-.hero.clash,.hero.clash.sel{border-color:#ff5a48;background:#6e3328}.hero.clash .who span:not(.you),#players .clash u{background:#c22d20;color:#fff}
-#menu{justify-content:safe center;padding-top:46px}   /* in a low window the room code stays in reach */
-/* everybody in the room, on the lobby screen */
-#players{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}#players:empty{display:none}
-#players div{display:flex;gap:8px;align-items:center;padding:6px 12px;background:#2b261d;border:3px solid #6b5d43;border-radius:4px;font-size:13px;color:#8fe4ff}
-#players b{font-size:15px;color:#ffe9a8}#players .me{border-color:#ffd83d;background:#6b5a2c}
-#players u{background:#14130c;font-size:11px;padding:2px 7px}#players i,#players em{font:bold 11px Verdana;padding:2px 7px;border-radius:3px;background:#ffd83d;color:#3a2410}#players em{background:#8fd8ff;color:#0e2a3a}
-#play{display:flex;align-items:center;justify-content:center;gap:22px}
-#players .clash{border-color:#ff5a48;background:#5a2a20}
-#clash{padding:5px 14px;border:3px solid transparent;border-radius:4px;font-size:15px;line-height:1.4;white-space:pre-line;color:#ffe9a8}#clash.bad{color:#fff;background:#a3261c;border-color:#ff5a48}
-#start:disabled{background:#4a4438;border-color:#6f6654;color:#a59c86;cursor:not-allowed}
-#waiting{font-size:16px;color:#8ff0ff}
-.hero em{display:block;margin-top:6px;font-style:normal;color:#8fe4ff;font-size:12px}
-.hero{width:160px}.hero u{display:block;text-decoration:none;color:#ffd83d;margin-bottom:4px}
-#dev{z-index:5;background:#14130cf2}#dev input,#dev select{font:bold 16px Verdana;padding:4px 8px;width:170px;margin-left:10px}
-#coop{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center}
-#code{font:bold 20px Verdana;width:120px;text-align:center;text-transform:uppercase;padding:8px;margin-right:6px;border:4px solid #a8966f;border-radius:4px}
-/* connection messages sit right above the title without moving anything else */
-#titlebox{position:relative}
-#netnote{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin:0 0 2px;font-size:18px;color:#8ff0ff;white-space:nowrap;pointer-events:none}
-h1{font-size:52px}
-#sound{z-index:4;background:#14130cf2}
-#loadfail{z-index:6;background:#14130c}
-#sound label{display:flex;align-items:center;gap:12px;font-size:18px;width:min(460px,90vw)}
-#sound label input{flex:1;accent-color:#ffd83d;margin-left:auto;max-width:230px}
-#sound output{width:4ch;text-align:right}
 
-#maps{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.map{min-width:250px;padding:10px 30px}
-.map b{font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;white-space:nowrap}.map span{font-size:12px;font-weight:normal;color:#d8d0b8}
-.map i{font-style:normal;font-size:9px;letter-spacing:.5px;line-height:13px;background:#ff7aa8;color:#3a1020;border-radius:7px;padding:0 6px}
-.map i.easy{background:#8fd8ff;color:#0e2a3a}.map i.mid{background:#7ad870;color:#123a10}
-.map.sel{border-color:#ffd83d;background:#8a7540}
-
-#actions{display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap}
-#start{background:#8a7540;border-color:#ffd83d;color:#fff3c4;padding:12px 40px;font-size:20px}
-#start:enabled:hover{background:#a58b4c}
-.or{font-size:13px;color:#bdb49c;padding-left:22px;border-left:2px solid #6b5d43;line-height:34px}
-#joinrow{display:inline-flex;align-items:center}
-#code{height:46px;margin-right:6px}
-#actions button{height:46px;padding-top:0;padding-bottom:0}
+/* The menus: lettering and slanted see-through shapes over the live game, like the HUD below (docs/ui-guide.md).
+   --u is one pixel on a 1920 x 1080 window; --s is the same a fifth smaller, for buttons, hero details and the room code. */
+:root{--ink:#eef1f6d0;--soft:#eef1f6a0;--ice:#8fdcffd8;--gold:#ffcf4ad8;--red:#ff6a50}
+@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(vendor/barlow-500.woff2) format('woff2')}
+.screen{--u:clamp(.5px,min(100vw / 1920,100vh / 1080),2px);--s:calc(var(--u)*.8);--ink:#eef1f6f0;--soft:#eef1f6b0;position:fixed;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:safe center;gap:calc(var(--u)*20);padding:calc(var(--u)*48) calc(var(--u)*96);overflow:auto;
+  background:linear-gradient(90deg,#10141cd8,#10141c90 45%,#10141c40);font:italic 700 calc(var(--u)*26)/1 'Barlow Condensed','Avenir Next Condensed','Arial Narrow',sans-serif;letter-spacing:.015em;color:var(--ink);text-shadow:0 1px 2px #0f1219a0,0 0 calc(var(--u)*10) #0f121990}
+.screen p{font:500 max(11px,calc(var(--u)*19))/1.4 Barlow,'Avenir Next',Arial,sans-serif;letter-spacing:0}
+.screen small{font-size:.7em;color:var(--soft)}
+.panel #menu,.panel #pause{visibility:hidden}   /* while sound or controls are open */
+h2{font-size:calc(var(--u)*104);line-height:.9;margin-bottom:calc(var(--u)*20)}
+.row{display:flex;align-items:center;gap:calc(var(--u)*16)}
+button,input,select{font:inherit;color:inherit;letter-spacing:inherit;text-shadow:inherit;background:none;border:0;outline:0}
+button{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;height:max(28px,calc(var(--s)*64));padding:0 calc(var(--s)*34);font-size:max(14px,calc(var(--s)*32));white-space:nowrap;cursor:pointer}
+button::before,.field::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-9deg);background:#1a1f2a90;box-shadow:inset 0 0 0 max(1px,calc(var(--u)*1.6)) #eef1f680}
+button:hover::before{background:#eef1f640;box-shadow:inset 0 0 0 max(1px,calc(var(--u)*2.4)) #eef1f6}
+button:focus-visible::before,.field:focus-within::before{box-shadow:inset 0 0 0 max(2px,calc(var(--u)*3)) #fff,0 0 0 max(2px,calc(var(--u)*3)) #10141c}
+button.main{height:max(36px,calc(var(--s)*92));padding:0 calc(var(--s)*56);font-size:max(20px,calc(var(--s)*54));color:#1a1f2a;text-shadow:none}
+button.main::before{background:#eef1f6e6;box-shadow:0 2px calc(var(--u)*16) #0f121980}button.main:hover::before{background:#fff}
+button:disabled{color:var(--soft);cursor:not-allowed}button:disabled::before,button.main:disabled::before{background:#1a1f2a90;box-shadow:none}
+.field{position:relative;isolation:isolate;display:inline-flex}.field::before{background:#0f1219b0}
+.field input{user-select:text}input::placeholder{color:#eef1f670}
+/* the list of keys, on the right, clear of the map and the gun */
+.keylist{position:absolute;left:calc(var(--u)*1330);top:calc(var(--u)*270);display:grid;grid-template-columns:auto auto;align-items:baseline;gap:calc(var(--u)*6) calc(var(--u)*22);font:500 max(11px,calc(var(--u)*20))/1.3 Barlow,'Avenir Next',Arial,sans-serif;letter-spacing:0;color:#eef1f6d0}
+.keylist b{font:italic 700 max(12px,calc(var(--u)*24))/1.2 'Barlow Condensed','Avenir Next Condensed','Arial Narrow',sans-serif;color:var(--ink);text-align:right}
+/* the main menu: your hero in the middle of the picture (stage.js), everything else around */
+#menu{display:block;padding:0;overflow:hidden;background:linear-gradient(90deg,#10141cb0,#10141c00 36%,#10141c00 60%,#10141cd0),linear-gradient(0deg,#10141cb0,#10141c00 34%)}
+#menu>*{position:absolute}
+h1{left:calc(var(--u)*80);top:calc(var(--u)*64);font-size:calc(var(--u)*176);line-height:.8;text-transform:uppercase;letter-spacing:-.005em;color:#f6f8fc}
+h1 span{display:block}h1 span+span{margin-left:.32em}h1 svg{width:.72em;height:.72em;margin:0 .03em -.03em;transform:skewX(-6deg)}
+#options{right:calc(var(--u)*80);top:calc(var(--u)*64);display:flex;flex-direction:column;align-items:flex-end;gap:calc(var(--u)*24)}
+#maps{display:flex;gap:calc(var(--u)*34)}
+.map{display:block;height:auto;padding:0 0 calc(var(--u)*8);text-align:right;color:var(--soft);border-bottom:max(2px,calc(var(--u)*4)) solid #0000}.map::before{display:none}
+.map small{display:block;margin-top:.15em}.map:hover,.map:focus-visible{color:var(--ink)}.map:focus-visible{border-color:var(--soft)}.map.sel{color:var(--ink);border-color:#eef1f6}
+#heroinfo{right:calc(var(--u)*80);top:calc(var(--u)*380);display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+#heroname{font-size:calc(var(--s)*92);line-height:.9}#herorole{font-size:calc(var(--s)*34);color:var(--soft);margin:calc(var(--s)*8) 0 calc(var(--s)*22)}
+#heroinfo div{display:flex;align-items:center;gap:calc(var(--s)*20);margin-bottom:calc(var(--s)*16)}#heroinfo p{font-size:max(11px,calc(var(--s)*21))}
+#heroinfo p b{display:block;font:italic 700 calc(var(--s)*34)/1.1 'Barlow Condensed','Avenir Next Condensed','Arial Narrow',sans-serif}#heroinfo p i{color:var(--soft)}
+.tile{position:relative;display:none;width:calc(var(--s)*84);height:calc(var(--s)*84);flex:none}.icons-ok .tile{display:block}
+.tile::before{content:"";position:absolute;inset:0;transform:skewX(-9deg);background:#1a1f2a80;box-shadow:inset 0 0 0 max(1px,calc(var(--s)*3)) #eef1f6e0}.tile .art{position:absolute;inset:14%}
+#actions{left:calc(var(--u)*80);bottom:calc(var(--u)*56);display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--u)*16)}
+#netnote{max-width:calc(var(--u)*480)}#netnote:empty{display:none}#netnote.bad,#clash{color:var(--red)}
+#room{color:var(--soft);font-size:max(12px,calc(var(--s)*26))}#roomcode{display:block;font-size:calc(var(--s)*100);line-height:.9;letter-spacing:.06em;margin-top:calc(var(--s)*8);color:var(--ink);user-select:all}
+#waiting{font-size:max(14px,calc(var(--s)*34));padding:calc(var(--s)*14) 0}
+#code{width:calc(var(--s)*150 + 20px);height:max(28px,calc(var(--s)*64));font-size:max(14px,calc(var(--s)*32));text-align:center;text-transform:uppercase;letter-spacing:.12em}
+/* the heroes to choose from; above them, who has to switch */
+#pick{left:0;right:0;bottom:calc(var(--u)*56);display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*22);pointer-events:none}
+#clash{font:italic 700 max(14px,calc(var(--u)*30))/1.2 'Barlow Condensed','Avenir Next Condensed','Arial Narrow',sans-serif;text-align:center;white-space:pre-line}
+#heroes{display:flex;gap:calc(var(--u)*12)}#heroes button{pointer-events:auto}
+.hero{width:calc(var(--u)*124);height:calc(var(--u)*140);padding:0;opacity:.8}.hero::before{display:none}
+.pane{position:absolute;inset:0;transform:skewX(-9deg);overflow:hidden;background:linear-gradient(#1a1f2a60,#1a1f2ab0)}.pane img{position:absolute;left:50%;top:0;width:120%;transform:translateX(-50%) skewX(9deg)}
+.pane::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 max(1px,calc(var(--u)*2)) #eef1f670}
+.hero:hover,.hero:focus-visible,.hero.sel,.hero.clash{opacity:1}.hero:hover .pane::after,.hero:focus-visible .pane::after{box-shadow:inset 0 0 0 max(2px,calc(var(--u)*3)) #eef1f6}
+.hero.sel .pane{background:linear-gradient(#eef1f650,#eef1f620)}.hero.sel .pane::after{box-shadow:inset 0 0 0 max(2px,calc(var(--u)*5)) #f6f8fc}.hero.clash .pane::after{box-shadow:inset 0 0 0 max(2px,calc(var(--u)*4)) var(--red)}
+.who{position:absolute;top:calc(var(--u)*10);right:calc(var(--u)*6);display:flex;flex-direction:column;align-items:flex-end;gap:calc(var(--u)*6);font-size:max(10px,calc(var(--u)*22));text-transform:uppercase}
+.who span{position:relative;isolation:isolate;padding:.14em .45em}.who span::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-9deg);background:#1a1f2ad0}.who .you{color:#1a1f2a;text-shadow:none}.who .you::before{background:#eef1f6}
+/* a name over everybody in the room; yours can be changed */
+#players{inset:0;pointer-events:none}
+#players div{position:absolute;left:0;top:0;text-align:center;white-space:nowrap;font-size:max(12px,calc(var(--u)*27))}#players small{display:block;height:1em;margin-top:.1em}
+#players .inner{padding-bottom:calc(var(--u)*30)}#players .me{z-index:1;font-size:max(14px,calc(var(--u)*34))}#players .clash .name{color:var(--red)}
+#players button{pointer-events:auto;height:auto;padding:.1em .3em;font-size:inherit}#players button::before{display:none}#players button:hover{color:#fff;text-decoration:underline;text-underline-offset:.15em}#players button:focus-visible{outline:2px solid #fff}
+#players button::after{content:"";width:.5em;height:.5em;margin-left:.35em;background:currentColor;opacity:.7;clip-path:polygon(0 100%,6% 68%,70% 0,100% 30%,34% 94%)}
+#myname{pointer-events:auto;width:calc(8em + 16px);height:1.5em;text-align:center}
+#extras{right:calc(var(--u)*80);bottom:calc(var(--u)*56);display:flex;align-items:center;gap:calc(var(--u)*28);font-size:max(12px,calc(var(--u)*24));color:var(--soft)}
+#extras label{display:flex;align-items:center;gap:.45em;cursor:pointer}#extras label:hover{color:var(--ink)}
+#extras input{appearance:none;width:.85em;height:.85em;transform:skewX(-9deg);background:#1a1f2a80;box-shadow:inset 0 0 0 max(1px,calc(var(--u)*2)) #eef1f6b0;cursor:pointer}#extras input:checked{background:#eef1f6}#extras input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* volume looks like the health bar, one block for every 5% */
+#sound{z-index:4}#controls{z-index:4}
+#sound label{display:grid;grid-template-columns:calc(var(--u)*150) calc(var(--u)*430) 4ch;align-items:center;gap:calc(var(--u)*24);font-size:max(16px,calc(var(--u)*34))}#sound output{text-align:right}
+#sound input{appearance:none;width:100%;height:max(16px,calc(var(--u)*26));cursor:pointer;transform:skewX(-19deg);background:linear-gradient(90deg,#f4f6fa var(--v,50%),#1a1f2a90 0);-webkit-mask:repeating-linear-gradient(90deg,#000 0 4.1%,#0000 0 5%);mask:repeating-linear-gradient(90deg,#000 0 4.1%,#0000 0 5%)}
+#sound input::-webkit-slider-thumb{appearance:none;width:1px;height:100%}#sound input::-moz-range-thumb{width:1px;height:100%;border:0;opacity:0}#sound label:focus-within:has(:focus-visible){color:#fff;text-decoration:underline;text-underline-offset:.2em}
+#sound .main{margin-top:calc(var(--u)*20)}
+#result{display:flex;gap:calc(var(--u)*80);margin-bottom:calc(var(--u)*24);font-size:max(13px,calc(var(--u)*28));color:var(--soft)}#result b{display:block;font-size:calc(var(--u)*110);line-height:.95;color:var(--ink)}
+#dev,#loadfail{background:#10141cf4}#dev{z-index:5;gap:10px}#loadfail{z-index:6}
+#dev label{display:flex;align-items:center;gap:12px;font-size:18px}#dev input,#dev select{width:180px;padding:4px 8px;background:#1a1f2a;box-shadow:inset 0 0 0 1px #eef1f680}#dev input[type=checkbox]{width:18px;height:18px}
 
 /* The HUD: see-through letters and slanted shapes straight on the picture, no panels.
    --u is one pixel on a 1920 x 1080 window and shrinks or grows with the window; the lower half is a fifth smaller.
    All letters are a little see-through. */
 @font-face{font-family:'Barlow Condensed';font-style:italic;font-weight:700;font-display:swap;src:url(vendor/barlow-condensed-700-italic.woff2) format('woff2')}
-#hud{--full:clamp(.78px,min(100vw / 1920,100vh / 1080),2px);--u:var(--full);--ink:#eef1f6d0;--soft:#eef1f6a0;--ice:#8fdcffd8;--gold:#ffcf4ad8;
+#hud{--full:clamp(.78px,min(100vw / 1920,100vh / 1080),2px);--u:var(--full);
   font:italic 700 calc(var(--u)*22)/1 'Barlow Condensed','Avenir Next Condensed','Arial Narrow',sans-serif;color:var(--ink);letter-spacing:.015em;text-shadow:0 1px 2px #0f121980,0 0 calc(var(--u)*9) #0f121960}
 #leftstack,#rightstack,#sprintbar,#prompt{--u:calc(var(--full)*.8);font-size:calc(var(--u)*22)}
+#hud.dim{opacity:.75}#hud.dim #cross{display:none}   /* behind the pause and game over screens */
 #hud b{font-weight:700}
 #wavebox{position:absolute;left:calc(var(--u)*48);top:calc(var(--u)*42);font-size:calc(var(--u)*32);text-transform:uppercase;color:var(--soft)}
 #wave{font-size:calc(var(--u)*48);color:var(--ink);margin-left:calc(var(--u)*5)}

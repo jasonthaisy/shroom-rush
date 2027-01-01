@@ -57,43 +57,47 @@
 </div>
 
 <div id="menu" class="screen">
-  <div id="titlebox"><p id="netnote"></p><h1>SHROOM RUSH</h1></div>
+  <h1 aria-label="Shroom Rush"><span>Shr<svg viewBox="3 4 58 55"><g stroke="#4a1a14" stroke-width="2.5" stroke-linejoin="round"><path d="M22 35 20 51q0 6 6 6h12q6 0 6-6l-2-16z" fill="#fff6e2"/><path d="M5 34C5 16 17 6 32 6s27 10 27 28q0 7-8 7H13q-8 0-8-7z" fill="#e5383b"/></g><g fill="#fff6e2"><circle cx="32" cy="20" r="6.5"/><circle cx="16" cy="29" r="4.5"/><circle cx="48" cy="29" r="4.5"/></g></svg>om</span><span>Rush</span></h1>
   <div id="players"></div>
-  <p id="clash" class="hidden"></p>
-  <p id="blurb">Mossbell Village is full of very bouncy visitors. Pick a class and send them home.</p>
-  <div id="heroes"></div>
-  <div id="maps">
-    <button class="map sel" data-map="town"><b>Shroom Town <i class="easy">EASY</i></b></button>
-    <button class="map" data-map="mansion"><b>Funhouse Mansion <i class="mid">INTERMEDIATE</i></b></button>
+  <div id="options">
+    <div id="maps">
+      <button class="map sel" data-map="town">Shroom Town<small>Easy</small></button>
+      <button class="map" data-map="mansion">Funhouse Mansion<small>Intermediate</small></button>
+    </div>
+    <div class="row"><button class="soundbtn">Sound</button><button id="keysbtn">Controls</button></div>
+  </div>
+  <div id="heroinfo">
+    <b id="heroname"></b><span id="herorole"></span>
+    <div><p><b><span id="heroability"></span> <i>Q</i></b><span id="herodoes"></span></p><span class="tile"><i class="art" id="heroicon"></i></span></div>
+    <p id="heroperk"></p>
   </div>
   <div id="actions">
-    <div id="play">
-      <button id="start">Play solo</button>
-      <span id="waiting" class="hidden">Waiting for the host to start…</span>
-      <span class="or" id="or">or play with friends</span>
-    </div>
-    <div id="coop">
-      <button id="host">Host co-op</button>
-      <span id="joinrow"><input id="code" maxlength="5" placeholder="CODE" autocomplete="off"><button id="join">Join</button></span>
-      <button id="leave" class="hidden">Leave room</button>
-    </div>
+    <p id="netnote"></p>
+    <div id="room" class="hidden"><span id="roomcount"></span><b id="roomcode"></b></div>
+    <button id="start" class="main">Play solo</button>
+    <span id="waiting" class="hidden">Waiting for the host to start…</span>
+    <button id="host">Host co-op</button>
+    <span id="joinrow" class="row"><span class="field"><input id="code" maxlength="5" placeholder="CODE" aria-label="Room code" autocomplete="off"></span><button id="join">Join</button></span>
+    <button id="leave" class="hidden">Leave room</button>
   </div>
-  <div id="moderow"><label id="griefrow" class="hidden"><input type="checkbox" id="grief"> Enable griefing</label><label id="scrubrow"><input type="checkbox" id="scrub"> Enable scrub mode</label></div>
-  <p id="scrubnote">All monsters are 2 hits only.</p>
-  <button class="soundbtn">Sound</button>
-  <p class="keys">WASD move · Mouse aim · Click fire · Right-click zoom · R reload · Q special · F use item · Shift sprint · Space jump · E buy / repair · 1 2 / wheel swap · M mute · Esc pause</p>
-  <p id="best"></p>
+  <div id="pick"><p id="clash" class="hidden"></p><div id="heroes"></div></div>
+  <div id="extras">
+    <label id="griefrow" class="hidden"><input type="checkbox" id="grief">Griefing</label>
+    <label id="scrubrow" title="All monsters are 2 hits only."><input type="checkbox" id="scrub">Scrub mode</label>
+    <span id="best"></span>
+  </div>
 </div>
-<div id="pause" class="screen hidden"><h2>Paused</h2><button id="resume">Resume</button><button class="soundbtn">Sound</button><button id="quit">Main menu</button></div>
+<div id="pause" class="screen hidden"><h2>Paused</h2><button id="resume" class="main">Resume</button><button class="soundbtn">Sound</button><button id="quit">Main menu</button><div class="keylist"></div></div>
 <div id="sound" class="screen hidden">
   <h2>Sound</h2>
   <label>Overall <input type="range" min="0" max="100" data-volume="all"><output></output></label>
   <label>Music <input type="range" min="0" max="100" data-volume="music"><output></output></label>
-  <label>Sound effects <input type="range" min="0" max="100" data-volume="sfx"><output></output></label>
-  <p class="keys">M mutes everything</p>
-  <button id="sounddone">Done</button>
+  <label>Effects <input type="range" min="0" max="100" data-volume="sfx"><output></output></label>
+  <button id="sounddone" class="main">Done</button>
+  <p>M mutes everything</p>
 </div>
-<div id="over" class="screen hidden"><h2>You got sleepy…</h2><p id="result"></p><button id="again">Play again</button><button id="tomenu">Main menu</button></div>
+<div id="controls" class="screen hidden"><h2>Controls</h2><button id="keysdone" class="main">Done</button><div class="keylist"></div></div>
+<div id="over" class="screen hidden"><h2>You got sleepy…</h2><div id="result"></div><div class="row"><button id="again" class="main">Play again</button><button id="tomenu">Main menu</button></div></div>
 
 
 <div id="dev" class="screen hidden">

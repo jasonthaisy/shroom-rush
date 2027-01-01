@@ -957,7 +957,7 @@ export function buildMansion(scene) {
     areas: MANSION_AREAS, areaNames: MANSION_NAMES, firstArea: 'foyer',
     areaAt: (x, z) => Object.keys(MANSION_AREAS).find(k => { const [x0, x1, z0, z1] = MANSION_AREAS[k]; return x >= x0 && x <= x1 && z >= z0 && z <= z1; }),
     start: { x: 0, z: 36, yaw: Math.PI },
-    preview: { at: new THREE.Vector3(0, 2, 22), radius: 38, height: 22 },
+    stage: { x: 0, z: 33 },   // where the heroes stand on the main menu
     look: { fog: 0xe9d2f2, near: 36, far: 100, sky: false, hemi: 1.9, sun: 1.5, dusk: false, hemiSky: 0xfff0f8, hemiGround: 0x9a78b0 },
     // the courtyard is open to a daytime sky like the town's; everywhere else is indoors
     areaLooks: { bunker: { fog: 0x7a5a3c, near: 16, far: 58, sky: false, hemi: 1.15, sun: 0.7, dusk: false, hemiSky: 0xffd49a, hemiGround: 0x4a3020 }, bigtop: { fog: 0xe8b890, near: 34, far: 100, sky: false, hemi: 1.8, sun: 1.3, dusk: false, hemiSky: 0xffe0b8, hemiGround: 0x8a4a3a }, shaft: { fog: 0xcfb48a, near: 30, far: 90, sky: false, hemi: 1.6, sun: 1.2, dusk: false, hemiSky: 0xffe2b0, hemiGround: 0x6a4a30 }, courtyard: { fog: 0xc3d6cf, near: 32, far: 85, sky: true, hemi: 1.75, sun: 2.3, dusk: false, hemiSky: 0xcfe0ff, hemiGround: 0x6a5232 } },

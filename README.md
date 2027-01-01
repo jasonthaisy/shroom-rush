@@ -9,7 +9,7 @@ WASD move · Mouse aim · Click fire · Right-click zoom · R reload · Q specia
 Sprinting lasts 5 seconds and refills in 4.5, after a 1 second pause. If you run out, you can't sprint for 2.5 seconds, and you have to press Shift again.
 
 ## Sound
-Use the **Sound** button on the main menu or pause screen to set overall, music and effects volume. M mutes.
+Use the **Sound** button on the main menu or pause screen to set overall, music and effects volume. M mutes. **Controls** on the main menu lists the keys; the pause screen shows them too.
 
 ## Classes (Q ability)
 - Thornguard (140 health, a bit slower): Bulwark Charge. Steer it with the mouse to shove and stun monsters. It only does damage when you play solo.
@@ -34,7 +34,7 @@ Pick a map on the main menu. The map picker (and the Funhouse Mansion) only show
 
 ## Co-op
 Choose **Host co-op** to get a 5-letter code, and share it with friends so they can join. Hold E to wake a sleepy teammate.
-Everyone in a room gets a random name, shown in the lobby. Everyone needs a different hero: in the lobby you can pick any, so you can swap, but the host can only start once no two players have the same. If you join a run and your hero is taken, you get a free one.
+Everyone in a room gets a random name, shown over their hero in the lobby. Click yours to change it (16 characters; your browser remembers it, and an empty name brings a random one back). Everyone needs a different hero: in the lobby you can pick any, so you can swap, but the host can only start once no two players have the same. If you join a run and your hero is taken, you get a free one.
 Waves grow with the team: more monsters, arriving faster, and tougher bosses. The team size is counted when each wave starts. Monsters arrive near everyone, not just the host, and chase whoever is the shortest walk away.
 Players connect directly to each other (introduced by the free PeerJS service), so only play with people you know. Some school or office networks block this.
 
@@ -51,6 +51,6 @@ Press Shift + ` to start at any wave, class, economy and coin amount. Add `?debu
 ## Credits
 - Monsters, heroes, guns, scenery, effects and the pictures in the HUD: made for this game in Blender (scripts in `tools/blender`); ground and wall patterns are painted in code
 - Hero skeletons and animations, and the simple hero models shown if a file is missing: "Mini Characters" by [Kenney](https://www.kenney.nl), CC0
-- Font of the HUD: [Barlow Condensed](https://github.com/jpt/barlow), SIL Open Font License (see `vendor/barlow-LICENSE.txt`)
+- Fonts: [Barlow and Barlow Condensed](https://github.com/jpt/barlow), SIL Open Font License (see `vendor/barlow-LICENSE.txt`)
 - [Three.js](https://threejs.org), MIT
 - [PeerJS](https://peerjs.com), MIT (see `vendor/peerjs-LICENSE.txt`)

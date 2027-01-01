@@ -5,6 +5,7 @@ import { portraits } from './characters.js';
 import { PRANKS } from './pranks.js';
 import { ITEMS } from './items.js';
 import { SPRINT } from './player.js';
+import { initials, NAME_LENGTH } from './names.js';
 
 const $ = id => document.getElementById(id);
 
@@ -22,10 +23,12 @@ const HUD_ICONS = ['guard', 'ranger', 'mage', 'rogue', 'tinker', 'coin'];
 const BLOCK = 25;   // health in one block of the bar
 const BAR = { perPoint: 2.84, widest: 560, blocks: 40 };   // widths in HUD units, see --u in style.css; with more blocks than that each stands for more
 
-const initials = name => name.split(' ').map(w => w[0]).join('');   // Fuzzy Mushroom: FM
+// the list of keys, on the pause screen and behind Controls
+const CONTROLS = [['W A S D', 'Move'], ['Shift', 'Sprint'], ['Space', 'Jump'], ['Mouse', 'Aim'], ['Click', 'Fire'], ['Right-click', 'Zoom'], ['R', 'Reload'], ['Q', 'Special'], ['F', 'Use item'],
+  ['E', 'Buy, repair, wake'], ['1 2 / wheel', 'Swap gun'], ['M', 'Mute'], ['Esc', 'Pause']];
 
 export function createUI() {
-  let msgTime = 0, hitTime = 0, shownItem = null, shownPerks = null, shownBar = 0, shownGuns = '', blocks = [], purse = {}, lastShield = 0;
+  let panel = null, msgTime = 0, hitTime = 0, shownItem = null, shownPerks = null, shownBar = 0, shownGuns = '', blocks = [], purse = {}, lastShield = 0;
   const tiles = { c: document.createElement('canvas') };
   const mini = $('minimap').getContext('2d');
   const text = (id, v) => { const el = $(id); if (el.textContent !== String(v)) el.textContent = v; };
@@ -34,7 +37,7 @@ export function createUI() {
   // without the pictures the HUD shows names instead
   for (const name of ['guns', 'icons']) {
     const img = new Image();
-    img.onload = () => $('hud').classList.add(name + '-ok');
+    img.onload = () => { for (const id of ['hud', 'menu']) $(id).classList.add(name + '-ok'); };
     img.src = `assets/hud/${name}.png`;
   }
   const cell = (el, list, id) => { el.style.setProperty('--cell', `${list.indexOf(id) / (list.length - 1) * 100}%`); };
@@ -103,6 +106,30 @@ export function createUI() {
     style($('abfill'), 'height', `${(ab.active ? 100 : 100 - ab.wait / ab.cooldown * 100).toFixed(1)}%`);
   }
 
+  // my name turns into a text field: Enter or a click elsewhere keeps it, Escape does not
+  function typeName(el) {
+    if (el.querySelector('input')) return;
+    const word = el.querySelector('.name'), field = document.createElement('span'), input = document.createElement('input');
+    field.className = 'field';
+    Object.assign(input, { id: 'myname', value: word.textContent, maxLength: NAME_LENGTH, autocomplete: 'off', spellcheck: false });
+    input.setAttribute('aria-label', 'Your name');
+    let done = false;
+    const close = keep => {
+      if (done) return;
+      done = true;
+      field.remove();
+      word.classList.remove('hidden');
+      if (keep && input.value.trim() !== word.textContent) ui.rename(input.value);
+    };
+    input.onkeydown = e => { if (e.code === 'Enter' || e.code === 'NumpadEnter') close(true); if (e.code === 'Escape') close(false); };
+    input.onblur = () => close(true);
+    word.classList.add('hidden');
+    field.append(input);
+    el.prepend(field);
+    input.select();
+    input.focus();
+  }
+
   const ui = {
     hero: 'guard',
     show(state) {
@@ -110,6 +137,7 @@ export function createUI() {
       $('pause').classList.toggle('hidden', state !== 'paused');
       $('over').classList.toggle('hidden', state !== 'over');
       $('hud').classList.toggle('hidden', state === 'menu');
+      $('hud').classList.toggle('dim', state !== 'playing');
       if (state === 'menu') { $('splat').classList.remove('go'); $('splat').textContent = ''; }
     },
     message(t, time = 2.5) { $('msg').textContent = t; msgTime = time; },
@@ -130,54 +158,85 @@ export function createUI() {
     },
     hit(cap) { hitTime = 0.12; $('hitmark').style.color = cap ? '#ffd83d' : '#fff'; },
     result(wave, poofs, best) {
-      $('result').textContent = `You reached wave ${wave} and sent ${poofs} monsters home. Best wave: ${best}.`;
+      $('result').textContent = '';
+      for (const [n, words] of [[wave, 'Wave'], [poofs, 'Sent home'], [best, 'Best wave']]) {
+        const box = document.createElement('div'), b = document.createElement('b');
+        b.textContent = n.toLocaleString('en-US');
+        box.append(b, words);
+        $('result').append(box);
+      }
+    },
+    // sound or controls, in place of the screen they were opened from; no argument: which one is open
+    panel(id) {
+      if (id === undefined) return panel;
+      panel = id;
+      for (const p of ['sound', 'controls']) $(p).classList.toggle('hidden', p !== id);
+      document.body.classList.toggle('panel', !!id);
     },
     heroes() {
+      for (const list of document.querySelectorAll('.keylist')) for (const [key, what] of CONTROLS) {
+        const b = document.createElement('b'), span = document.createElement('span');
+        b.textContent = key; span.textContent = what;
+        list.append(b, span);
+      }
       const box = $('heroes');
       const pictures = portraits();
       for (const h of HEROES) {
         const b = document.createElement('button');
         b.className = 'hero';
         b.dataset.hero = h.id;
-        b.innerHTML = `<span class="who"></span><img src="${pictures[h.id]}" alt=""><b>${h.name}</b><u>${h.role}</u>${h.perk}<em>Q: ${h.ability.name}</em>${h.ability.text}`;
+        b.title = h.name;
+        b.innerHTML = `<span class="pane"><img src="${pictures[h.id]}" alt="${h.name}"></span><span class="who"></span>`;
         b.onclick = () => ui.pick(h.id);
         box.appendChild(b);
       }
-      ui.cards(() => [], false, []);
       const best = localStorage.getItem('sporefall.best');
-      text('best', best ? `Best wave: ${best}` : '');
+      text('best', best ? `Best wave ${best}` : '');
     },
-    // mark the chosen card, and badge everyone who has a hero: You, then teammates' initials (others(hero) gives their names); clashes: heroes that several players have
+    // mark the chosen hero and say what they do, and badge everyone who has a hero: You, then teammates' initials (others(hero) gives their names); clashes: heroes that several players have
     cards(others, inRoom, clashes) {
       for (const b of $('heroes').children) {
         const hero = b.dataset.hero, mine = hero === ui.hero, who = b.querySelector('.who');
         b.classList.toggle('sel', mine);
         b.classList.toggle('clash', clashes.some(c => c.hero === hero));
+        b.setAttribute('aria-pressed', mine);
         who.textContent = '';
         const badge = (words, title) => { const el = who.appendChild(document.createElement('span')); el.textContent = words; el.title = title; return el; };
         if (mine && inRoom) badge('You', '').className = 'you';
         for (const name of others(hero)) badge(initials(name), name);
       }
-      // the line is always there in a room, so the cards don't jump when a clash comes or goes
+      const h = HEROES.find(x => x.id === ui.hero);
+      text('heroname', h.name); text('herorole', h.role); text('heroability', h.ability.name); text('herodoes', h.ability.text); text('heroperk', h.perk);
+      cell($('heroicon'), HUD_ICONS, h.id);
       const line = $('clash'), and = names => `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-      line.classList.toggle('hidden', !inRoom);
-      line.classList.toggle('bad', clashes.length > 0);
-      line.textContent = clashes.map(c => `${and(c.names)} ${c.names.length > 2 ? 'all' : 'both'} picked ${HEROES.find(h => h.id === c.hero).name}. ${['One of you needs', 'Two of you need', 'Three of you need', 'Four of you need'][c.names.length - 2]} to switch.`).join('\n') || 'Pick any hero. Everyone needs a different one.';
+      line.classList.toggle('hidden', !clashes.length);
+      line.textContent = clashes.map(c => `${and(c.names)} ${c.names.length > 2 ? 'all' : 'both'} picked ${HEROES.find(h => h.id === c.hero).name}. ${['One of you needs', 'Two of you need', 'Three of you need', 'Four of you need'][c.names.length - 2]} to switch.`).join('\n');
     },
-    // everybody in the room; textContent, since names come over the network
+    // A name over everybody in the room; textContent, since names come over the network. The labels stay when others come
+    // and go, so that what I am typing is not lost. ui.place puts them where the heroes stand.
     players(seats, me, clashes) {
       const box = $('players');
-      box.textContent = '';
+      for (const el of [...box.children]) if (!seats[el.dataset.id] || (el.dataset.id === me) !== el.classList.contains('me')) el.remove();
       for (const [id, { name, hero }] of Object.entries(seats)) {
-        const row = document.createElement('div');
-        const add = (tag, words) => { const el = document.createElement(tag); el.textContent = words; row.appendChild(el); };
-        if (id === me) { row.className = 'me'; add('i', 'YOU'); } else add('u', initials(name));   // the same badges as on the cards
-        row.classList.toggle('clash', clashes.some(c => c.hero === hero));
-        add('b', name);
-        add('span', HEROES.find(h => h.id === hero)?.name || '');
-        if (id === 'host') add('em', 'HOST');
-        box.appendChild(row);
+        let el = [...box.children].find(x => x.dataset.id === id);
+        if (!el) {
+          el = box.appendChild(document.createElement('div'));
+          el.dataset.id = id;
+          const word = document.createElement(id === me ? 'button' : 'span');
+          word.className = 'name';
+          if (id === me) { el.className = 'me'; word.title = 'Change your name'; word.onclick = () => typeName(el); }
+          el.append(word, document.createElement('small'));
+        }
+        el.querySelector('.name').textContent = name;
+        el.querySelector('small').textContent = [id === me && 'you', id === 'host' && 'host'].filter(Boolean).join(' · ');
+        el.classList.toggle('clash', clashes.some(c => c.hero === hero));
       }
+    },
+    place(id, x, y, n) {
+      const el = [...$('players').children].find(e => e.dataset.id === id);
+      if (!el) return;
+      el.classList.toggle('inner', n === 1 || n === 2);
+      el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
     },
     update(dt, g) {
       msgTime -= dt; hitTime -= dt;

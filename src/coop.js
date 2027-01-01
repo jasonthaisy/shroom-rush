@@ -11,11 +11,9 @@ import { hasProps } from './props.js';
 import { TYPES } from './monsters.js';
 import { sfx } from './audio.js';
 import { GUNS, launchVolley } from './weapons.js';
+import { freeName, savedName, saveName, cleanName } from './names.js';
 
 export const MAX_PLAYERS = 5;
-// lobby names, one word from each; at least MAX_PLAYERS of both
-const MOODS = ['Happy', 'Sleepy', 'Bouncy', 'Angry', 'Giggly', 'Fuzzy', 'Brave', 'Dizzy', 'Hungry', 'Sneaky', 'Jolly', 'Wobbly', 'Shy', 'Speedy', 'Silly', 'Cosy'];
-const CRITTERS = ['Mushroom', 'Caterpillar', 'Acorn', 'Snail', 'Hedgehog', 'Beetle', 'Ladybug', 'Toad', 'Squirrel', 'Bumblebee', 'Pumpkin', 'Firefly', 'Radish', 'Bunny', 'Pinecone', 'Otter'];
 const RATE = 1 / 15;
 const round = v => Math.round(v * 100) / 100;
 const heading = v => { const n = v.length() || 1; return [round(v.x / n), round(v.y / n), round(v.z / n)]; };
@@ -92,12 +90,7 @@ export function createCoop(game, hooks) {
   // In the lobby two players may hold one hero, so that they can swap, but no run starts like that.
   c.others = hero => Object.entries(c.seats).filter(([id, s]) => s.hero === hero && id !== c.myId()).map(([, s]) => s.name);   // the teammates who have it
   c.clashes = () => HEROES.map(h => ({ hero: h.id, names: Object.values(c.seats).filter(s => s.hero === h.id).map(s => s.name) })).filter(x => x.names.length > 1);
-  function freshName() {
-    const all = [myName, ...[...c.mates.values()].map(m => m.name)].filter(Boolean).map(n => n.split(' ')), short = new Set(all.map(([a, b]) => a[0] + b[0]));
-    const used = new Set(all.flat());   // no word twice in a room, and no initials either: the cards show those
-    const free = MOODS.flatMap(a => CRITTERS.map(b => [a, b])).filter(([a, b]) => !used.has(a) && !used.has(b) && !short.has(a[0] + b[0]));
-    return free[Math.random() * free.length | 0].join(' ');
-  }
+  const namesWithout = id => [id !== 'host' && myName, ...[...c.mates].filter(([other]) => other !== id).map(([, m]) => m.name)].filter(Boolean);
   function shareSeats() {
     c.seats = { host: { name: myName, hero: game.ui.hero } };
     for (const [id, m] of c.mates) if (m.pick) c.seats[id] = { name: m.name, hero: m.pick };
@@ -108,7 +101,7 @@ export function createCoop(game, hooks) {
     const held = Object.entries(c.seats).filter(([other]) => other !== id).map(([, s]) => s.hero);
     const got = HEROES.find(h => h.id === wish && (c.lobby || !held.includes(wish)));   // joining a run: only a free one
     if (got || !m.pick) m.pick = (got || HEROES.find(h => !held.includes(h.id))).id;
-    m.name ||= freshName();
+    m.name ||= freeName(m.wish, namesWithout(id));
     shareSeats();
   }
   // a click on a card: the host changes at once, a guest asks the host
@@ -116,6 +109,13 @@ export function createCoop(game, hooks) {
     if (c.guest()) { if (c.lobby) link.send({ t: 'pick', hero }); return; }
     game.ui.hero = hero;
     if (c.host()) shareSeats(); else hooks.lobbyChanged();
+  };
+  // a new name for me; an empty one brings a random name back. The host changes at once, a guest asks the host
+  c.rename = raw => {
+    const name = cleanName(raw);
+    saveName(name);
+    if (c.guest()) link.send({ t: 'name', name });
+    else if (c.host()) { myName = freeName(name, namesWithout('host')); shareSeats(); }
   };
   function seatsCame(d) {
     c.seats = d.seats;
@@ -131,6 +131,8 @@ export function createCoop(game, hooks) {
   function clearDrops() {
     for (const { mesh } of drops.values()) game.scene.remove(mesh);
     drops.clear();
+    for (const g of ghosts) game.scene.remove(g);
+    ghosts = [];
   }
 
   c.leave = () => {
@@ -167,8 +169,9 @@ export function createCoop(game, hooks) {
       message(id, d) {
         const m = c.mates.get(id);
         if (!m) return;
-        if (d.t === 'hello' && !m.pick) { grant(id, m, d.s.hero); if (!c.lobby) link.send(id, welcome()); }   // their hero first: the start builds their game
+        if (d.t === 'hello' && !m.pick) { m.wish = d.name; grant(id, m, d.s.hero); if (!c.lobby) link.send(id, welcome()); }   // their hero first: the start builds their game
         if (d.t === 'pick' && m.pick && c.lobby) grant(id, m, d.hero);   // never during a run
+        if (d.t === 'name' && m.pick && c.lobby) { m.name = freeName(d.name, namesWithout(id)); shareSeats(); }
         if ((d.t === 'me' || d.t === 'hello') && m.pick) apply(m, { ...d.s, hero: m.pick });
         if (game.state === 'menu') return;
         const mon = d.id && game.monsters.list.find(x => x.id === d.id);
@@ -202,7 +205,7 @@ export function createCoop(game, hooks) {
     });
     c.role = 'host';
     c.lobby = true;
-    myName = freshName();
+    myName = freeName(savedName(), []);
     shareSeats();
   };
   const welcome = () => ({ t: 'start', map: game.mapId, economy: game.economy.id, grief: c.grief, scrub: !!game.monsters.rules.scrub, gates: game.map.gates.map(g => g.open), sealed: game.map.gates.some(g => g.sealed) });
@@ -242,7 +245,7 @@ export function createCoop(game, hooks) {
     });
     c.role = 'guest';
     c.lobby = true;
-    link.send({ t: 'hello', s: { hero: asked = game.ui.hero, x: 0, y: 0, z: 7, yaw: 0, pitch: 0, down: false, gun: 'acorn', lure: null } });
+    link.send({ t: 'hello', name: savedName(), s: { hero: asked = game.ui.hero, x: 0, y: 0, z: 7, yaw: 0, pitch: 0, down: false, gun: 'acorn', lure: null } });
   };
 
   function receive(d) {
@@ -296,7 +299,7 @@ export function createCoop(game, hooks) {
     if (d.t === 'taken') game.chests.taken(d);
     if (d.t === 'chestno') game.chests.refund(d.i);
     if (d.t === 'itemfx') hooks.itemFx(d);
-    if (d.t === 'menu') { c.lobby = true; hooks.toMenu(); }
+    if (d.t === 'menu') { c.lobby = true; clearDrops(); hooks.toMenu(); }
   }
 
   function drawHazards({ shots, pools, rings, walls, drops: list }) {

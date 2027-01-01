@@ -21,6 +21,7 @@ import { ECONOMIES, economy, chosenEconomy, defeatCoins, splitCoins } from './ec
 import { createChests } from './chest.js';
 import { dropShape } from './effects.js';
 import { createUI, PERKS } from './ui.js';
+import { createStage } from './stage.js';
 import { part, makeGun, makeMonster, label, freeLabels } from './models.js';
 import { FUNHOUSE_MODELS } from './funhouse-models.js';
 import { initAudio, suspendAudio, toggleMute, sfx, volumes, setVolume, setTrack } from './audio.js';
@@ -93,6 +94,7 @@ export const game = { state: 'menu', mapId: 'town', economy: chosenEconomy(), ca
 game.items = createItems(game);
 game.chests = createChests(game, { pay, give, takeItem });
 let world = null;
+const stage = createStage(game, () => world, ui.place);   // the heroes on the main menu
 
 function buildStations(map) {
   for (const s of map.stations) {
@@ -211,7 +213,8 @@ function loadMap(id) {
 function setState(state) {
   game.state = state;
   ui.show(state);
-  document.getElementById('sound').classList.add('hidden');
+  ui.panel(null);
+  stage.show(state === 'menu');
   for (const k in keys) keys[k] = false;
   mouse.fire = mouse.aim = mouse.clicked = false;
   game.wind = 0;
@@ -686,13 +689,13 @@ function gameOver(wave) {
   setState('over');
 }
 let clock = 0;
+const menuFocus = new THREE.Vector3();
 function render(dt = 0) {
   clock += dt;
   const base = game.map.look || TOWN_LOOK;
-  const look = game.state === 'menu' ? base : game.map.areaLooks?.[game.area] || base;
+  const look = game.map.areaLooks?.[game.area] || base;
   easeLook(look, dt);
-  if (game.map.ceilings) game.map.ceilings.visible = game.state !== 'menu';   // the menu shows the whole funhouse
-  const focus = game.state === 'menu' ? (game.map.preview?.at || new THREE.Vector3()) : game.player.pos;
+  const spot = game.state === 'menu' && stage.at(), focus = spot ? menuFocus.set(spot.x, game.map.heightAt(spot.x, spot.z), spot.z) : game.player.pos;
   sun.target.position.copy(focus);
   sun.position.set(focus.x + 24, 36, focus.z + 14);
   sky.position.copy(camera.position);
@@ -762,8 +765,9 @@ document.getElementById('devstart').onclick = startAt;
 document.getElementById('devclose').onclick = () => dev.classList.add('hidden');
 
 addEventListener('keydown', e => {
-  if (e.code === 'Backquote' && e.shiftKey) { openDev(); return; }
-  if (e.code === 'KeyM' && e.target.id !== 'code') ui.message(toggleMute() ? 'Sound off' : 'Sound on', 1);
+  const typing = e.target.id === 'code' || e.target.id === 'myname';
+  if (e.code === 'Backquote' && e.shiftKey && !typing) { openDev(); return; }
+  if (e.code === 'KeyM' && !typing) ui.message(toggleMute() ? 'Sound off' : 'Sound on', 1);
   if (game.state !== 'playing') return;
   if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
@@ -813,7 +817,14 @@ addEventListener('mousemove', e => {
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && game.state === 'playing') setState('paused'); });
 addEventListener('blur', () => { if (game.state === 'playing' && !coop.on()) setState('paused'); });
 
-const note = text => { $('netnote').textContent = text; };
+const note = (text, bad) => { $('netnote').textContent = text; $('netnote').classList.toggle('bad', !!bad); };
+// back from a game: a fresh village behind the menu, without what was left of the game
+function toMenu() {
+  const played = game.state !== 'menu';
+  setState('menu');
+  if (played) newGame();
+  lobby();
+}
 function lobby() {
   const inRoom = coop.on();
   const clashes = coop.clashes();
@@ -821,20 +832,19 @@ function lobby() {
   ui.players(coop.seats, coop.myId(), clashes);
   $('start').disabled = coop.host() && clashes.length > 0;
   $('waiting').textContent = clashes.length ? 'The host can start once the heroes differ…' : 'Waiting for the host to start…';
-  $('blurb').classList.toggle('hidden', inRoom);
   $('waiting').classList.toggle('hidden', !coop.guest());
   $('joinrow').classList.toggle('hidden', inRoom);
   $('host').classList.toggle('hidden', inRoom);
   $('leave').classList.toggle('hidden', !inRoom);
   $('griefrow').classList.toggle('hidden', !coop.host());
   $('scrubrow').classList.toggle('hidden', coop.guest());   // guests follow the host's setting
-  $('scrubnote').classList.toggle('hidden', coop.guest());
-  $('or').textContent = inRoom ? 'or play with yourself ;)' : 'or play with friends';
   $('start').classList.toggle('hidden', coop.guest());
   $('maps').classList.toggle('hidden', coop.guest());   // the host picks the map
   $('start').textContent = coop.host() ? (coop.lobby ? 'Start co-op' : 'Restart co-op') : 'Play solo';
-  if (coop.host()) note(`Room code: ${coop.code} · ${coop.mates.size + 1} of ${MAX_PLAYERS} players`);
-  else if (coop.guest()) note(`Room code: ${coop.code}${coop.why && ` · ${coop.why}`}`);
+  $('room').classList.toggle('hidden', !inRoom);
+  $('roomcode').textContent = coop.code;
+  $('roomcount').textContent = `Room code · ${Math.max(1, Object.keys(coop.seats).length)} of ${MAX_PLAYERS} players`;
+  if (inRoom) note(coop.why);
 }
 // no co-op run starts while two players have the same hero; the lobby shows who
 function mayStart() {
@@ -865,9 +875,9 @@ const coop = createCoop(game, {
   itemFx: d => game.items.remote(d),
   swap(mate, kind) { const d = ITEMS[kind] && floorItem(mate.want, null, kind); if (d) swapItem(d, mate); },
   tossed: (at, kind) => { if (ITEMS[kind]) drop(at, kind); },
-  toMenu() { setState('menu'); lobby(); },
+  toMenu,
   over: wave => gameOver(wave),
-  closed(reason) { coop.leave(); setState('menu'); lobby(); note(reason); },
+  closed(reason) { coop.leave(); toMenu(); note(reason, true); },
   guestStart(d) {
     game.economy = economy(d.economy || 'classic');   // the host's
     loadMap(d.map || 'town');
@@ -881,6 +891,7 @@ const coop = createCoop(game, {
 });
 game.coop = coop;
 ui.pick = coop.pick;
+ui.rename = coop.rename;
 // share my bullet trails with teammates (trails that arrive from them pass remote = true)
 const drawTracer = fx.tracer;
 fx.tracer = (a, b, color, remote) => { drawTracer(a, b, color); if (!remote) coop.shot(a, b, color); };
@@ -889,33 +900,34 @@ fx.spray = (a, b, remote) => { drawSpray(a, b); if (!remote) coop.shot(a, b, -1)
 async function connect(action) {
   note('Connecting…');
   try { await action(); lobby(); }
-  catch (e) { console.error(e); coop.leave(); lobby(); note(e.message || 'Could not connect.'); }
+  catch (e) { console.error(e); coop.leave(); lobby(); note(e.message || 'Could not connect.', true); }
 }
 $('host').onclick = () => connect(() => coop.create());
-$('join').onclick = () => { if ($('code').value.trim().length === 5) connect(() => coop.join($('code').value)); else note('Room codes have 5 letters.'); };
+$('join').onclick = () => { if ($('code').value.trim().length === 5) connect(() => coop.join($('code').value)); else note('Room codes have 5 letters.', true); };
 $('leave').onclick = () => { coop.leave(); lobby(); note(''); };
 $('start').onclick = startRun;
 for (const b of document.querySelectorAll('.map')) b.onclick = () => { if (!coop.guest() && b.dataset.map !== game.mapId) loadMap(b.dataset.map); };
 $('again').onclick = startRun;
-// sound settings, reachable from the menu and the pause screen
-function closeSound() {
-  if ($('sound').classList.contains('hidden')) return;
-  $('sound').classList.add('hidden');
+// sound settings and the list of keys, reachable from the menu, and sound from the pause screen
+function closePanel() {
+  if (!ui.panel()) return;
+  ui.panel(null);
   if (game.state === 'paused' || game.state === 'menu') suspendAudio();
 }
 for (const b of document.querySelectorAll('.soundbtn')) b.onclick = () => {
   initAudio();   // so the music can be heard while adjusting
-  $('sound').classList.remove('hidden');
+  ui.panel('sound');
 };
+$('keysbtn').onclick = () => ui.panel('controls');
 for (const slider of document.querySelectorAll('[data-volume]')) {
-  const kind = slider.dataset.volume, show = () => { slider.nextElementSibling.textContent = `${slider.value}%`; };
+  const kind = slider.dataset.volume, show = () => { slider.nextElementSibling.textContent = `${slider.value}%`; slider.style.setProperty('--v', `${slider.value}%`); };
   slider.value = Math.round(volumes[kind] * 100);
   show();
   slider.oninput = () => { setVolume(kind, slider.value / 100); show(); };
   if (kind !== 'music') slider.onchange = () => sfx.coin();
 }
-$('sounddone').onclick = closeSound;
-addEventListener('keydown', e => { if (e.code === 'Escape') closeSound(); });
+$('sounddone').onclick = $('keysdone').onclick = closePanel;
+addEventListener('keydown', e => { if (e.code === 'Escape') closePanel(); });
 // a hidden host tab must keep the world moving; worker timers are not slowed like page timers
 const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)'], { type: 'text/javascript' })));
 ticker.onmessage = () => { if (document.hidden && coop.host()) step(0.05); };
@@ -924,14 +936,15 @@ document.getElementById('resume').onclick = play;
 for (const id of ['quit', 'tomenu']) document.getElementById(id).onclick = () => {
   if (coop.guest()) coop.leave();
   if (coop.host()) { coop.lobby = true; coop.event({ t: 'menu' }); }
-  setState('menu');
-  lobby();
+  toMenu();
 };
 
 await Promise.all([loadCharacters(), loadSculpted(), loadProps()]);
 ui.heroes();
 newGame();
 ui.show('menu');
+stage.show(true);
+lobby();
 
 let frames = 0, since = performance.now(), slow = 0;
 function countFrames(now) {
@@ -958,12 +971,8 @@ renderer.setAnimationLoop(now => {
     ui.message('Something hiccuped. Press Esc and tell the developer!', 4);
   }
   if (game.state === 'menu') {
-    const t = now / 9000, v = game.map.preview;
-    if (v) { camera.position.set(v.at.x + Math.sin(t) * v.radius, v.height, v.at.z + Math.cos(t) * v.radius); camera.lookAt(v.at); }
-    else {
-      camera.position.set(Math.sin(t) * 24, 14, Math.cos(t) * 24);
-      camera.lookAt(0, 1, 0);
-    }
+    const seated = coop.on() && coop.seats[coop.myId()];
+    stage.update(dt, seated ? coop.seats : { me: { hero: ui.hero } }, seated ? coop.myId() : 'me');
   }
   render(dt);
 });
