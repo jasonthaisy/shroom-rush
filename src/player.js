@@ -145,7 +145,7 @@ export function createPlayer(scene, camera, heroId) {
     hero.root.position.copy(p.pos);
     hero.root.rotation.y = p.yaw;
     anim.update(dt, {
-      speed: p.moving, charge: !!p.dash, forward: p.dash ? 1 : len ? f / len : 0, side: len ? r / len : 0, sprint: p.sprint, aiming, reload,
+      speed: p.moving, charge: !!p.dash, bulwark: p.bulwark, forward: p.dash ? 1 : len ? f / len : 0, side: len ? r / len : 0, sprint: p.sprint, aiming, reload,
       pitch: p.pitch, air: p.pos.y - gy, vy: p.vy, hurt: p.sinceHurt < 0.3, brave: p.brave > 0, gun: p.gunMesh,
     });
 

@@ -105,11 +105,13 @@ export function animateMonster(m, dt, look) {
 }
 
 // Goodbye: a >w< face held towards the player, then a spinning poof.
-export function farewell(fx, m, at, time = 0.9) {
-  const rig = m.model, start = rig.root.rotation.y;
+// glide: shot while it was sliding, so it slides on
+export function farewell(fx, m, at, time = 0.9, glide) {
+  const rig = m.model, start = rig.root.rotation.y, from = m.pos.clone();
   squeeze(rig);
   rig.root.scale.setScalar(rig.scale);
-  fx.play(rig.root, time, it => {
+  fx.play(rig.root, time, (it, dt) => {
+    glide?.(dt);
     const t = 1 - it.life / it.max;
     const hop = Math.sin(Math.min(1, t / 0.7) * Math.PI);
     rig.body.position.y = hop * 0.55;
@@ -120,6 +122,6 @@ export function farewell(fx, m, at, time = 0.9) {
     const end = Math.max(0, (t - 0.72) / 0.28);
     rig.root.rotation.y = start + end * end * 8;
     rig.root.scale.setScalar(rig.scale * Math.max(0.05, 1 - end));
-  }, () => fx.poof(at.clone().add(V(0, 0.5, 0)), m.color, !!m.boss));
+  }, () => fx.poof(at.clone().add(m.pos).sub(from).add(V(0, 0.5, 0)), m.color, !!m.boss));
 }
 

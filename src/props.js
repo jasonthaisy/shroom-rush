@@ -18,7 +18,7 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { finish, addGlow } from './sculpted.js';
 import { BLOCK, blockOf, tagBlock } from './optimize.js';
 
-const FILES = ['town', 'square', 'areas', 'fields', 'hollow', 'nature', 'hazards', 'shots', 'bossfx', 'items', 'guns', 'mansion_a', 'mansion_b'];
+const FILES = ['town', 'square', 'areas', 'fields', 'hollow', 'nature', 'hazards', 'shots', 'bossfx', 'items', 'guns', 'bulwark', 'mansion_a', 'mansion_b'];
 const sources = new Map();   // piece -> the shape as it came from Blender
 const shapes = new Map();    // piece + colour -> the shape as the game draws it, shared by every copy
 

@@ -153,6 +153,11 @@ export function rainRing(preview) {
   return g;
 }
 
+// where the Bulwark Charge goes: 1 unit of the lane, and the arrows that run along it. bulwark.js lays them out
+const ICE = 0x8fdcff;
+export const laneTile = () => glass('lane_tile', new THREE.BoxGeometry(4.4, 0.04, 1).translate(0, 0, 0.5), ICE, hasProps('lane_tile') ? 1 : 0.35);
+export const laneArrow = () => glass('lane_arrow', new THREE.BoxGeometry(2, 0.04, 0.35), ICE, hasProps('lane_arrow') ? 1 : 0.8);
+
 // the buddy turret; userData.head turns towards its target
 export function buddyTurret() {
   const g = new THREE.Group(), head = new THREE.Group();

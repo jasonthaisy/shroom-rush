@@ -6,6 +6,7 @@ import { animateMonster, farewell } from './animate.js';
 import { discard, fizzBand } from './effects.js';
 import { frost, markLook, thawLook } from './frost.js';
 import { SPORES, BOMB, PATCH, CONFETTI_BOMB, SLIME, poolMesh, warnRing } from './hazards.js';
+import { slide, dizzyLook, dizzyStars } from './bulwark.js';
 import { addGrumpTypes, grumpyTrick, snowWallMesh } from './grumpy.js';
 import { CONFETTI, FUNHOUSE_KINDS, funhouseTrick, funhouseScale, funhouseHurt, crackOpen, funhouseWorld, hideArena, lookMesh, calmPlane } from './funhouse.js';
 
@@ -530,12 +531,27 @@ export function createMonsters(scene, map, fx) {
     }
   }
 
+  // keep the crowd from stacking up
+  function keepApart(list) {
+    for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) {
+      const p = list[a], q = list[b];
+      if (p.airborne || q.airborne || p.hidden || q.hidden || p.out || q.out || p.fly !== q.fly) continue;
+      const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, min = p.r + q.r, d2 = dx * dx + dz * dz;
+      if (d2 >= min * min) continue;
+      const d = Math.sqrt(d2) || 0.01, push = (min - d) / 2;
+      const ox = (dx || 0.01) / d * push, oz = dz / d * push;
+      // a boss stands firm when Thornguard pushes someone against it
+      const a1 = p.boss && q.slide ? 0 : q.boss && p.slide ? 2 : 1, b1 = 2 - a1;
+      p.pos.x -= ox * a1; p.pos.z -= oz * a1; q.pos.x += ox * b1; q.pos.z += oz * b1;
+    }
+  }
+
   // players: [{ pos, yaw, flow, lure, down }]. A lure is a spot chased instead of its owner.
   function update(dt, players, hit) {
     const awake = players.filter(p => !p.down);
     tools.awake = awake;   // for attacks that hit everyone in range
     tools.hit = hit;
-    const targets = awake.length ? awake : players;
+    const targets = awake.length ? awake : players, landed = [];
     for (const m of list) {
       // walkers judge distance by the way they'd have to walk, flyers by the straight line.
       // Path steps only go sideways or forwards, so 0.7 (about 1 / sqrt 2) makes them match a straight line over open ground.
@@ -657,18 +673,12 @@ export function createMonsters(scene, map, fx) {
       fizzLook(m, dt);
       tunnelLook(m);
       if (m.stun) s.body.rotation.z = Math.sin(m.age * 16) * 0.22;
+      if (m.slide) { const land = slide(map, m, dt); if (land) landed.push(land); }
+      else if (!m.stun) m.dizzy = false;
+      dizzyLook(m, dt, fx);
     }
-
-    // keep the crowd from stacking up
-    for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) {
-      const p = list[a], q = list[b];
-      if (p.airborne || q.airborne || p.hidden || q.hidden || p.out || q.out || p.fly !== q.fly) continue;
-      const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, min = p.r + q.r, d2 = dx * dx + dz * dz;
-      if (d2 >= min * min) continue;
-      const d = Math.sqrt(d2) || 0.01, push = (min - d) / 2;
-      const ox = (dx || 0.01) / d * push, oz = dz / d * push;
-      p.pos.x -= ox; p.pos.z -= oz; q.pos.x += ox; q.pos.z += oz;
-    }
+    keepApart(list);
+    for (const land of landed) land();   // after the loop, since it may send monsters home
     for (const m of list) if (m.kind === 'flutterbook' && !m.out) map.collide(m.pos, m.r);   // flies at hover height but not through walls
     for (const m of list) if (!m.fly && !m.airborne && !m.tun && !m.out) {
       map.collide(m.pos, Math.min(m.r, 0.9));
@@ -685,6 +695,7 @@ export function createMonsters(scene, map, fx) {
     updateBands(dt);
     frost(list, dt, fx);
     markLook(list, dt, fx);
+    dizzyStars(scene, list);
   }
 
   // Jellybuns hop for real: a steady beat, or random heights and pace when grumpy
@@ -701,6 +712,13 @@ export function createMonsters(scene, map, fx) {
       return;
     }
     m.hopY = hp.h * Math.sin(Math.PI * hp.t / hp.dur);
+  }
+
+  // sent home by a shot while it was sliding: the goodbye slides on too
+  function goOn(m) {
+    if (!m.slide) return;
+    m.slide.held = false;
+    return dt => { if (m.slide) slide(map, m, dt); };
   }
 
   // a Mirror Clone (or any fake) breaks into glass: no poof, no farewell, no split
@@ -740,7 +758,7 @@ export function createMonsters(scene, map, fx) {
       zone(spot, CONFETTI_BOMB, 2, 1.6, { bomb: m.dmg * 3, burst: CONFETTI });
       fx.burst(at, CONFETTI, 24, 8, 0.2);
     }
-    farewell(fx, m, at, child ? 0.4 : 0.9);
+    farewell(fx, m, at, child ? 0.4 : 0.9, goOn(m));
     const sides = SPLIT_COUNT[m.kind] === 1 ? [0] : [-1, 1];
     const kids = [];
     if (child) for (const side of sides) {
@@ -763,7 +781,7 @@ export function createMonsters(scene, map, fx) {
     hideArena(m);
     surface(m);
     if (!crackOpen(fx, m, m.bodyPos())) sfx.poof();
-    farewell(fx, m, m.bodyPos(), 0.6);
+    farewell(fx, m, m.bodyPos(), 0.6, goOn(m));
   }
 
   function follow(dt, look) {
@@ -772,16 +790,23 @@ export function createMonsters(scene, map, fx) {
       m.age += dt;
       m.cool -= dt;
       m.squash = Math.max(0, m.squash - dt * 6);
-      if (m.pos.distanceToSquared(m.want) > 36) m.pos.copy(m.want);   // a swap, a lunge or a tunnel trip: snap instead of gliding across the room
+      if (m.slide) {   // pushed by my own charge: ahead of what the host knows
+        slide(map, m, dt, true);
+        if (!m.fly) map.collide(m.pos, Math.min(m.r, 0.9));
+        m.pos.y += ((m.fly ? m.want.y : map.heightAt(m.pos.x, m.pos.z)) - m.pos.y) * Math.min(1, dt * 12);
+      } else if (m.pos.distanceToSquared(m.want) > 36) m.pos.copy(m.want);   // a swap, a lunge or a tunnel trip: snap instead of gliding across the room
       else m.pos.lerp(m.want, Math.min(1, dt * 12));
       if (m.kind === 'jelly') m.hopY = Math.max(0, m.pos.y - map.heightAt(m.pos.x, m.pos.z));
       animateMonster(m, dt, outLook(m, look));
       fizzLook(m, dt);
+      dizzyLook(m, dt, fx);
       tunnelLook(m);
       outSize(m);
     }
+    keepApart(list.filter(m => m.slide));
     frost(list, dt, fx);
     markLook(list, dt, fx);
+    dizzyStars(scene, list);
   }
 
   function clear() {

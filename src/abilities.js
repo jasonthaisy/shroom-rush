@@ -2,16 +2,17 @@ import * as THREE from '../vendor/three.module.js';
 import { part, label, freeLabels } from './models.js';
 import { blastDome, rainRing, buddyTurret } from './effects.js';
 import { heroInfo } from './classes.js';
-import { props, heldShield, makeDecoy } from './characters.js';
+import { props, makeDecoy } from './characters.js';
+import { BULWARK, chargeLane, plough, wideShield } from './bulwark.js';
 import { sfx } from './audio.js';
 
 const RAIN_REACH = 22;
 
 export function createAbility(game, id) {
   const info = heroInfo(id).ability;
-  const a = { ...info, wait: 0, active: false, aiming: false, shield: false, charge: false, lure: null, turret: null };
-  let time = 0, tick = 0, prop = null, decoy = null, shield = null, center = null, touched = new Set();
-  const drops = [];
+  const a = { ...info, wait: 0, active: false, aiming: false, shield: false, lure: null, turret: null };
+  let time = 0, tick = 0, prop = null, decoy = null, center = null, last = null, touched = new Set();
+  const drops = [], wide = id === 'guard' && wideShield(game.player.hero.root), lane = wide && chargeLane(game.scene);
 
   // abilities grow with the waves so they stay useful
   const power = () => 1 + 0.14 * Math.max(0, game.waves.wave - 1);
@@ -72,25 +73,24 @@ export function createAbility(game, id) {
   };
 
   function end() {
+    if (lane) lane.hide();
     a.aiming = false;
-    a.active = a.shield = a.charge = false;
+    a.active = a.shield = false;
     a.lure = a.turret = null;
     game.player.dash = null;
-    shield?.removeFromParent();
     if (prop) { game.scene.remove(prop); freeLabels(prop); }
     for (const d of drops) game.scene.remove(d);
     drops.length = 0;
-    prop = shield = decoy = null;
+    prop = decoy = null;
   }
 
   const cast = {
     guard() {
       const p = game.player;
-      time = 1.1;
-      a.shield = a.charge = true;
-      p.dash = { x: Math.sin(p.yaw), z: Math.cos(p.yaw), speed: 17 };
-      shield = heldShield();
-      p.hero.model.armL.add(shield);
+      time = BULWARK.time;
+      a.shield = true;
+      last = p.pos.clone();
+      p.dash = { x: Math.sin(p.yaw), z: Math.cos(p.yaw), speed: BULWARK.speed };
     },
     ranger() {
       time = 3;   // `center` is where the circle was when you clicked
@@ -136,22 +136,25 @@ export function createAbility(game, id) {
   };
 
   const run = {
-    guard() {
-      const p = game.player;
-      const x = Math.sin(p.yaw), z = Math.cos(p.yaw), dust = [0xd8c8a0, 0xffffff];
+    guard(dt) {
+      const p = game.player, x = Math.sin(p.yaw), z = Math.cos(p.yaw), dust = [0xd8c8a0, 0xffffff];
       if (p.dash) { p.dash.x = x; p.dash.z = z; }   // it goes where you look
-      // everyone near is shoved along, once per charge. It only hurts when you play alone
-      for (const m of within(p.pos, 4)) if (!touched.has(m)) {
-        touched.add(m);
-        if (!game.coop?.on()) game.hitMonster(m, 220 * 0.45 * power());
-        if (!game.monsters.list.includes(m)) continue;
-        game.pushMonster(m, x * 6, z * 6, 1.5, true);
+      for (const m of plough(game, touched, last, dt)) {
+        game.fx.burst(m.bodyPos(), [0xffe070, 0xffffff], 6, 5, 0.16);
+        // It only hurts when you play alone, and only once the monster stands still, one after the other:
+        // nobody is sent home in the middle of a slide
+        if (game.coop?.on()) continue;
+        const hurt = 220 * 0.45 * power();
+        m.slide.rest = 0.08 + 0.04 * Math.min(5, touched.size);
+        m.slide.land = () => game.hitMonster(m, hurt);
       }
-      game.fx.burst(p.pos.clone().setY(floor(p.pos) + 0.2), dust, 2, 2, 0.15);
-      const side = new THREE.Vector3(p.pos.x, 0, p.pos.z);   // dust on both sides shows how wide it reaches
-      side.x += z * (tick < 0 ? 3.4 : -3.4); side.z -= x * (tick < 0 ? 3.4 : -3.4);
-      if (tick < 0) tick = 0.04;
-      game.fx.burst(side.setY(floor(side) + 0.2), dust, 1, 1.5, 0.15);
+      last.copy(p.pos);
+      if (tick > 0) return;
+      tick = 0.03;
+      for (const e of [-2.1, 2.1]) {   // dust at both ends of the shield
+        const q = new THREE.Vector3(p.pos.x + x * 0.7 + z * e, 0, p.pos.z + z * 0.7 - x * e);
+        game.fx.burst(q.setY(floor(q) + 0.15), dust, 1, 2, 0.2);
+      }
     },
     ranger(dt) {
       if (tick <= 0) {
@@ -197,16 +200,18 @@ export function createAbility(game, id) {
     },
   };
 
-  // Q: most abilities start at once, the arrow rain is aimed first. Q again puts it away at no cost
+  // Q: most abilities start at once; the arrow rain is aimed first, and Thornguard gets the wide shield out. Q again puts it away at no cost
   a.use = () => {
     if (a.aiming) { end(); return false; }
     if (a.wait > 0 || a.active || game.state !== 'playing') return false;
-    if (id !== 'ranger') return start();
+    if (id !== 'ranger' && id !== 'guard') return start();
     if (game.player.down) return false;
     a.aiming = true;
-    prop = rainRing(true);
-    game.scene.add(prop);
-    aim();
+    if (id === 'ranger') {
+      prop = rainRing(true);
+      game.scene.add(prop);
+      aim();
+    }
     sfx.tick();
     return true;
   };
@@ -230,8 +235,16 @@ export function createAbility(game, id) {
 
   a.update = dt => {
     a.wait = Math.max(0, a.wait - dt);
-    if (a.aiming) aim();
-    if (!a.active) return;
+    if (a.aiming && id === 'ranger') aim();
+    if (a.active) running(dt);
+    if (wide) {
+      const p = game.player;
+      p.bulwark = a.active ? 2 : a.aiming ? 1 : 0;   // also sent to teammates
+      wide.update(dt, p.bulwark, game.map, p.pos, p.yaw);
+      if (p.bulwark === 1) lane.update(dt, game.map, p);
+    }
+  };
+  function running(dt) {
     time -= dt;
     tick -= dt;
     run[id](dt);
@@ -244,7 +257,8 @@ export function createAbility(game, id) {
       end();
       game.flowTimer = 0;
     }
-  };
+  }
+  a.handsFull = () => id === 'guard' && (a.aiming || a.active);   // no shooting with the wide shield out
   a.clear = end;
   return a;
 }

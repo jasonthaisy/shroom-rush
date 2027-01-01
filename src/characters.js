@@ -108,6 +108,7 @@ export function makeHero(id, copy) {
   model.scene.scale.setScalar(SCALE * size);
   body.add(model.scene);
   model.hand.clear();
+  model.hand.visible = true;
   model.hand.scale.setScalar(1.3 / SCALE / size);
   model.armL.getObjectByName('held')?.removeFromParent();
   const mood = { value: NEUTRAL };
@@ -209,7 +210,8 @@ export function createHeroAnimator(hero) {
         r = [1.3, -0.55, 0];
         l = s.reload < 0.45 ? [-1.2, -1.1, 0] : [-2.0, -0.45 + (s.reload > 0.7 && s.reload < 0.82 ? 0.3 : 0), 0];
       }
-      if (s.charge) { r = [0.6, -0.5, 0]; l = [-1.57, 0, 0]; }
+      model.hand.visible = !s.bulwark;   // both hands on the wide shield, the gun is away
+      if (s.bulwark) { const low = s.bulwark === 2 ? 0.1 : -0.02; r = [1.45, -low, 0]; l = [-1.45, -low, 0]; }
       if (cheering > 0) { const wave = Math.sin(t * 16) * 0.25; r = [0, 0, -1.25 - wave]; l = [0, 0, 1.25 + wave]; }
 
       const k = first ? 1 : Math.min(1, dt * 18);

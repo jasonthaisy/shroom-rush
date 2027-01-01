@@ -477,7 +477,8 @@ function step(dt) {
   game.repairWait = Math.max(0, (game.repairWait || 0) - dt);
   for (const k in game.power) game.power[k] = Math.max(0, game.power[k] - dt);
 
-  const gun = game.guns[game.slot];
+  const gun = game.guns[game.slot], full = game.ability.handsFull();
+  if (full) mouse.clicked = false;
   game.cooldown = Math.max(-dt, game.cooldown - dt);
   if (game.reloading > 0) {
     game.reloading -= dt;
@@ -513,7 +514,7 @@ function step(dt) {
   if (gun.windup) {
     // wind-up guns: hold to wind, release to fire, or it fires itself at full wind (then let go before winding again)
     if (!mouse.fire) game.windLock = false;
-    const ready = active && game.reloading <= 0 && !player.sprint;
+    const ready = active && game.reloading <= 0 && !player.sprint && !full;
     if (!ready) game.wind = 0;   // sprinting, reloading or going down lets the spring go
     else if (mouse.fire && !game.windLock && game.cooldown <= 0) {
       if (gun.clip > 0) {
@@ -530,7 +531,7 @@ function step(dt) {
   const key = player.gunMesh?.userData.key;
   if (key) key.rotation.z += dt * (game.wind > 0 ? 6 + 10 * game.wind / (gun.windup || 1) : 0);
   const trigger = gun.auto ? mouse.fire : mouse.clicked;
-  if (!gun.windup && trigger && active && game.cooldown <= 0 && game.reloading <= 0 && !player.sprint) {
+  if (!gun.windup && trigger && active && !full && game.cooldown <= 0 && game.reloading <= 0 && !player.sprint) {
     mouse.clicked = false;
     if (gun.clip > 0) {
       shoot(0);
@@ -588,20 +589,16 @@ function step(dt) {
 
 // shootable monster shots (homing planes and the like): the host applies it, a guest asks the host to
 // shove a monster along the ground (a wind-up shot); bosses and flyers stand firm. A guest only sends it: the host moves the monster.
-// charge: Thornguard's, which also moves flyers; a guest sends that one at once, since no damage goes with it
-game.pushMonster = (m, dx, dz, stun = 0, charge) => {
-  if (m.boss || m.airborne || (m.fly && !charge)) return;
+// Thornguard's charge is something else: see bulwark.js
+game.pushMonster = (m, dx, dz, stun = 0) => {
+  if (m.boss || m.airborne || m.fly) return;
   if (stun) m.stun = Math.max(m.stun || 0, stun);
-  if (charge && coop.guest()) { coop.affect(m, { push: [dx, dz], stun }); return; }
   if (coop.guest()) { const q = m.netPush || (m.netPush = [0, 0]); q[0] += dx; q[1] += dz; return; }
   if (m.out || m.tun || m.entry?.boards > 0) return;   // still on its way through a hole: it stays there
-  const n = Math.ceil(Math.hypot(dx, dz) / 0.5), over = m.fly && m.kind !== 'flutterbook';   // small steps so a shove can't skip through a wall; most flyers are above them
+  const n = Math.ceil(Math.hypot(dx, dz) / 0.5);   // small steps so a shove can't skip through a wall
   for (let i = 0; i < n; i++) {
-    const { x, z } = m.pos;
     m.pos.x += dx / n; m.pos.z += dz / n;
-    if (over) continue;
     game.map.collide(m.pos, Math.min(m.r, 0.9));
-    if (charge && game.map.solidAt(m.pos.x, m.pos.z)) { m.pos.x = x; m.pos.z = z; break; }   // a gap too tight for it: stop in front
   }
 };
 // stop a monster for a while; ice: it is frozen (m.ice, sent to everyone, is for the look). The longer stun wins.

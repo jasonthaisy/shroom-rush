@@ -9,6 +9,7 @@ import { lookMesh } from './funhouse.js';
 import { poolMaterial, poolMesh, warnRing } from './hazards.js';
 import { hasProps } from './props.js';
 import { TYPES } from './monsters.js';
+import { wideShield, shoved, shoveCame, canShove } from './bulwark.js';
 import { sfx } from './audio.js';
 import { GUNS, launchVolley } from './weapons.js';
 import { freeName, savedName, saveName, cleanName } from './names.js';
@@ -48,7 +49,7 @@ export function createCoop(game, hooks) {
     hero.root.add(tag);
     hero.hand.add(makeGun(m.gun));
     game.scene.add(hero.root);
-    m.model = { hero, anim: createHeroAnimator(hero), shown: m.gun, world: game.map, tag };
+    m.model = { hero, anim: createHeroAnimator(hero), shown: m.gun, world: game.map, tag, wide: wideShield(hero.root) };
   }
   function undress(m) {
     if (!m.model) return;
@@ -71,20 +72,22 @@ export function createCoop(game, hooks) {
       tag.material.color.set(m.down ? 0xffd040 : 0xffffff);
       hero.root.rotation.y = m.yaw;
       game.looks.show(hero.root, m.down ? null : m.fx, dt);
+      const bulwark = m.down ? 0 : m.bulwark || 0;
+      m.model.wide.update(dt, bulwark, game.map, m.pos, m.yaw);
       if (m.down) anim.sleep(dt);
-      else anim.update(dt, { speed: moved > 0.05 ? 6 : 0, forward: 1, side: 0, pitch: m.pitch, air: m.pos.y - game.map.heightAt(m.pos.x, m.pos.z), vy: m.want.y - m.pos.y, reload: 0, brave: m.brave });
+      else anim.update(dt, { speed: moved > 0.05 ? 6 : 0, forward: 1, side: 0, pitch: m.pitch, air: m.pos.y - game.map.heightAt(m.pos.x, m.pos.z), vy: m.want.y - m.pos.y, reload: 0, brave: m.brave, bulwark, charge: bulwark === 2 });
     }
   }
 
   // ---------- shared helpers ----------
   const me = () => {
     const p = game.player;
-    return { hero: p.info.id, x: round(p.pos.x), y: round(p.pos.y), z: round(p.pos.z), yaw: round(p.yaw), pitch: round(p.pitch), down: !!p.down, brave: p.sprint || p.dash || p.brave > 0 ? 1 : 0, gun: game.guns[game.slot].id, lure: (game.ability.lure || game.items?.lure) ? [(game.ability.lure || game.items.lure).x, (game.ability.lure || game.items.lure).z] : null, item: game.items?.held || null, fx: p.prank?.fx || null, fz: p.perks?.fizz ? 1 : 0 };
+    return { hero: p.info.id, x: round(p.pos.x), y: round(p.pos.y), z: round(p.pos.z), yaw: round(p.yaw), pitch: round(p.pitch), down: !!p.down, brave: p.sprint || p.dash || p.brave > 0 ? 1 : 0, bulwark: p.bulwark || 0, gun: game.guns[game.slot].id, lure: (game.ability.lure || game.items?.lure) ? [(game.ability.lure || game.items.lure).x, (game.ability.lure || game.items.lure).z] : null, item: game.items?.held || null, fx: p.prank?.fx || null, fz: p.perks?.fizz ? 1 : 0 };
   };
   function apply(m, s) {
     if (m.hero !== s.hero) { m.hero = s.hero; undress(m); }
     m.want.set(s.x, s.y, s.z);
-    Object.assign(m, { yaw: s.yaw, pitch: s.pitch, down: s.down, brave: !!s.brave, gun: s.gun, fx: s.fx || null, fizz: !!s.fz, item: s.item || null, lure: s.lure ? new THREE.Vector3(s.lure[0], 0, s.lure[1]) : null });
+    Object.assign(m, { yaw: s.yaw, pitch: s.pitch, down: s.down, brave: !!s.brave, bulwark: s.bulwark || 0, gun: s.gun, fx: s.fx || null, fizz: !!s.fz, item: s.item || null, lure: s.lure ? new THREE.Vector3(s.lure[0], 0, s.lure[1]) : null });
   }
 
   // ---------- who is who: a name, and one hero per player ----------
@@ -187,11 +190,11 @@ export function createCoop(game, hooks) {
           game.credit = null;
         }
         if (d.t === 'stun' && mon) mon.stun = Math.max(mon.stun || 0, d.stun);
-        if (d.t === 'affect' && mon && !mon.hidden) {   // a guest's ability without damage: shove, stun, freeze, mark
-          if (d.push) game.pushMonster(mon, d.push[0], d.push[1], 0, true);
+        if (d.t === 'affect' && mon && !mon.hidden) {   // a guest's ability without damage: stun, freeze, mark
           if (d.mark) game.markMonster(mon, d.stun, d.mark);
           else if (d.stun) game.stunMonster(mon, d.stun, d.ice);
         }
+        if (d.t === 'shove') shoveCame(game.monsters.list, d.list);   // a guest's Bulwark Charge
         if (d.t === 'shothit') { const s = game.monsters.shots.find(x => x.id === d.id && x.shootable); if (s) game.monsters.onShotHit(s); }
         if (d.t === 'volley') { drawVolley(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
         if (d.t === 'shot') { drawShot(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
@@ -224,13 +227,15 @@ export function createCoop(game, hooks) {
   c.event = data => link?.all(data);
   c.allDown = () => c.players().every(p => p.down);
 
+  // 0 nothing, 1 dizzy, [x, z] sliding at this speed, -1 cannot be shoved now (in a tunnel or at the boards, which a guest does not know)
+  const shoveState = m => m.slide ? [round(m.slide.x), round(m.slide.z)] : m.dizzy ? 1 : !m.boss && !canShove(m) ? -1 : 0;
   function snapshot() {
     const w = game.waves, list = game.monsters.list;
     return {
       t: 'snap',
-      mon: list.map(m => [m.id, m.type, round(m.pos.x), round(m.pos.y), round(m.pos.z), round(m.hp), m.state, m.hidden ? 1 : 0, round(m.stateT), round(m.stun || 0), m.airborne ? 1 : 0, round(m.squash), m.maxHp, m.out ? [game.map.spawns.indexOf(m.out.s), round(m.out.d), round(m.out.side)] : 0, round(m.ice || 0), round(m.mark || 0)]),
+      mon: list.map(m => [m.id, m.type, round(m.pos.x), round(m.pos.y), round(m.pos.z), round(m.hp), m.state, m.hidden ? 1 : 0, round(m.stateT), round(m.stun || 0), m.airborne ? 1 : 0, round(m.squash), m.maxHp, m.out ? [game.map.spawns.indexOf(m.out.s), round(m.out.d), round(m.out.side)] : 0, round(m.ice || 0), round(m.mark || 0), shoveState(m)]),
       wave: w.wave, active: w.active, rest: round(w.rest), left: w.left(),
-      players: [['host', me()], ...[...c.mates].map(([id, m]) => [id, { hero: m.hero, x: m.want.x, y: m.want.y, z: m.want.z, yaw: m.yaw, pitch: m.pitch, down: m.down, brave: m.brave ? 1 : 0, gun: m.gun, lure: null, item: m.item || null, fx: m.fx }])],
+      players: [['host', me()], ...[...c.mates].map(([id, m]) => [id, { hero: m.hero, x: m.want.x, y: m.want.y, z: m.want.z, yaw: m.yaw, pitch: m.pitch, down: m.down, brave: m.brave ? 1 : 0, bulwark: m.bulwark || 0, gun: m.gun, lure: null, item: m.item || null, fx: m.fx }])],
       boards: game.map.spawns.map(s => s.boards),
       chests: game.chests.snap(),
       // [x, y, z, look, id, shootable, heading]: heading (unit vector) only for shots that point somewhere (planes, pecks)
@@ -264,12 +269,14 @@ export function createCoop(game, hooks) {
     if (d.t === 'snap') {
       const seen = new Set();
       const known = new Map(mons.list.map(m => [m.id, m]));
-      for (const [id, type, x, y, z, hp, state, hidden, stateT, stun, airborne, squash, maxHp, out, ice, mark] of d.mon) {
+      for (const [id, type, x, y, z, hp, state, hidden, stateT, stun, airborne, squash, maxHp, out, ice, mark, shove] of d.mon) {
         if (!TYPES[type]) continue;
         let m = known.get(id);
         if (!m) { m = mons.spawn(type, x, z, 1, 1, null); m.id = id; m.pos.y = y; m.want = new THREE.Vector3(x, y, z); }
         m.want.set(x, y, z);
         Object.assign(m, { hp, maxHp, state, hidden: !!hidden, stateT, stun, netStun: stun, ice: ice || 0, mark: mark || 0, airborne: !!airborne, squash: Math.max(m.squash, squash) });
+        m.stuck = shove === -1;
+        if (!m.slide) { m.dizzy = shove === 1 || !!shove.length; m.drift = shove.length ? { x: shove[0], z: shove[1] } : null; }   // my own charge is ahead of the host
         const s = out && game.map.spawns[out[0]];
         m.out = s ? { s, d: out[1], side: out[2] } : null;
         seen.add(id);
@@ -397,7 +404,7 @@ export function createCoop(game, hooks) {
     if (c.host()) link.all(d); else link.send(d);
   };
   // sent at once: the next snapshot would undo a stun that is only set here
-  c.affect = (m, { push, stun, ice, mark }) => link.send({ t: 'affect', id: m.id, stun: stun || 0, ice: ice ? 1 : 0, ...(mark && { mark }), ...(push && { push: [round(push[0]), round(push[1])] }) });
+  c.affect = (m, { stun, ice, mark }) => link.send({ t: 'affect', id: m.id, stun: stun || 0, ice: ice ? 1 : 0, ...(mark && { mark }) });
   // share: how much of their health they wake with (half if not given)
   c.wakeMate = (id, share) => c.host() ? c.wake(id, share) : link.send({ t: 'wake', who: id, share });
   // the Wake-up Feather: user -> host -> sleeper, and back once they are awake; then the host tells everyone
@@ -445,6 +452,8 @@ export function createCoop(game, hooks) {
     if (c.host()) link.all(snapshot());
     else {
       for (const m of game.monsters.list) if (m.stun > (m.netStun || 0)) { link.send({ t: 'stun', id: m.id, stun: m.stun }); m.netStun = m.stun; }
+      const list = shoved(game.monsters.list);
+      if (list.length) link.send({ t: 'shove', list });
       link.send({ t: 'me', s: me() });
     }
   };
