@@ -8,7 +8,7 @@ try{const T0=performance.now();while(!window.game||!window.booted){if(performanc
  const heroes=['guard','ranger','mage','rogue','tinker'];
  for(const map of['town','mansion'])for(let h=0;h<5;h++){if(map==='mansion'&&h>1)break;g.mapId=map;g.ui.hero=heroes[h];g.newGame();g.setState('playing');g.waves.empty=true;g.waves.active=true;g.player.maxHp=g.player.hp=1e9;for(let i=0;i<8;i++)g.render(.016);
   if(!h)out[map]=grid();const p=g.player,s=n=>{for(let i=0;i<n;i++){g.step(.016);if(i%8===0)g.render(.016);}};
-  g.ability.use();s(20);g.items.give(['sticky','squeak',THIRD,'sticky','squeak'][h]);g.items.use();s(20);
+  g.ability.use();g.ability.aiming&&g.ability.fire();s(20);g.items.give(['sticky','squeak',THIRD,'sticky','squeak'][h]);g.items.use();s(20);
   if(h<2){for(const t in TYPES){if((h===1)!==t.startsWith('g-'))continue;g.monsters.clear();const m=g.monsters.spawn(t,p.pos.x,p.pos.z-6,1,1,null);if(!m)continue;m.born=1;out.did++;s(12);if(!m.boss)g.monsters.fizzHit(m,p);s(6);g.hitMonster(m,1e6);s(3);}
    for(const id in GUNS){makeGun(id);p.equip(id);g.guns=[{id,...GUNS[id],clip:GUNS[id].mag,ammo:99}];g.slot=0;g.mouse.fire=g.mouse.clicked=true;s(6);g.mouse.fire=false;}
    for(const t of['sticky','squeak',THIRD,'feather',undefined,undefined])g.drop(p.pos,t);s(8);}}

@@ -213,6 +213,7 @@ function setState(state) {
   mouse.fire = mouse.aim = mouse.clicked = false;
   game.wind = 0;
   if (state !== 'playing') {
+    if (game.ability?.aiming) game.ability.clear();
     if (document.pointerLockElement) document.exitPointerLock();
     if (state === 'paused' || state === 'menu') suspendAudio();
   }
@@ -777,7 +778,10 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.repeat) return;
   if (e.code === 'KeyR') reload();
-  if (e.code === 'KeyQ') game.ability.use();
+  if (e.code === 'KeyQ') {
+    game.ability.use();
+    if (game.ability.aiming) { mouse.fire = mouse.clicked = false; game.wind = game.burstLeft = 0; }   // the gun rests: the next click is for the ability
+  }
   if (e.code === 'KeyE') nearby()?.act();
   if (e.code === 'KeyF') game.items.use();
   if (onLocalhost && game.devRun && e.code === 'KeyI') { const k = Object.keys(ITEMS); game.items.give(k[(k.indexOf(game.items.held) + 1) % k.length]); }
@@ -795,7 +799,8 @@ addEventListener('keyup', e => keys[e.code] = false);
 addEventListener('mousedown', e => {
   if (game.state !== 'playing') return;
   if (!document.pointerLockElement) { lock(); return; }
-  if (e.button === 0) mouse.fire = mouse.clicked = true;
+  if (e.button === 0 && game.ability.aiming) game.ability.fire();   // this click does not fire the gun
+  else if (e.button === 0) mouse.fire = mouse.clicked = true;
   if (e.button === 2) mouse.aim = true;
 });
 addEventListener('mouseup', e => {

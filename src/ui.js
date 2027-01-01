@@ -112,7 +112,7 @@ export function createUI() {
     const ab = g.ability, box = $('ability'), ready = !ab.active && !(ab.wait > 0);
     if (box.dataset.hero !== g.player.info.id) { box.dataset.hero = g.player.info.id; cell($('abicon'), HUD_ICONS, g.player.info.id); text('abname', ab.name); }
     box.classList.toggle('ready', ready);
-    box.classList.toggle('active', !!ab.active);
+    box.classList.toggle('active', !!(ab.active || ab.aiming));
     text('abstate', ready || ab.active ? '' : Math.ceil(ab.wait));
     style($('abfill'), 'height', `${(ab.active ? 100 : 100 - ab.wait / ab.cooldown * 100).toFixed(1)}%`);
   }

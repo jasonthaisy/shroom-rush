@@ -142,11 +142,14 @@ export function shieldItem() {
 }
 
 // ---------- abilities ----------
+const aimPaint = new THREE.MeshBasicMaterial({ color: 0xd8ff90, transparent: true, opacity: 0.6, depthWrite: false });
 // where the arrow rain falls: a circle of 5
-export function rainRing() {
+export function rainRing(preview) {
   const g = new THREE.Group();
   if (hasProps('rain_ring')) prop(g, 'rain_ring', 0, 0, 0).castShadow = false;
   else for (let k = 0; k < 24; k++) part(g, 'box', 0xb8f060, 0.7, 0.06, 0.2, Math.cos(k / 24 * 6.283) * 5, 0, Math.sin(k / 24 * 6.283) * 5).rotation.y = -k / 24 * 6.283 + Math.PI / 2;
+  // while you still aim it is see-through
+  if (preview) g.traverse(o => { if (o.isMesh) { o.material = aimPaint; o.castShadow = false; } });
   return g;
 }
 

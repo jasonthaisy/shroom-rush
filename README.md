@@ -13,7 +13,7 @@ Use the **Sound** button on the main menu or pause screen to set overall, music 
 
 ## Classes (Q ability)
 - Thornguard (125 health, a bit slower): Bulwark Charge. Steer it with the mouse to shove and stun monsters. It only does damage when you play solo.
-- Arrowleaf (100 health, 35% more damage beyond 12 units): Arrow Rain
+- Arrowleaf (100 health, 35% more damage beyond 12 units): Arrow Rain. Q shows where it will fall, a click lets it rain there, Q again puts it away
 - Starcaller (100 health): Frost Nova. Freezes everything nearby, with little damage, every 10 seconds.
 - Quickfinger (75 health, faster): Shadow Dash. Blinks ahead and leaves a decoy that lures monsters. After 3 seconds it bursts: no damage, but everything near it is stunned for half a second and marked for 3.5 seconds. Everyone's shots do 10% more damage to marked monsters.
 - Tinker (100 health, wakes teammates in 1.5 seconds instead of 2.5, and at full health instead of half): Buddy Turret

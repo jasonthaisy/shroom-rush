@@ -30,7 +30,7 @@ try{while(!window.game||!window.booted)await new Promise(r=>setTimeout(r,50));
  const bomb=t=>{clear();g.items.give('sticky');g.player.pitch=-.3;g.items.use();tick(t,dt=>g.items.update(dt));};
  const toy=t=>{clear();g.items.give('squeak');g.player.pitch=-.35;g.items.use();tick(t,dt=>g.items.update(dt));};
  const cloth=t=>{clear();g.items.give(THIRD);g.items.use();tick(t,dt=>g.items.update(dt));};
- const ability=(t,run=true)=>{clear();g.player.pitch=-.35;g.player.update(.001,{},g.map,false);g.ability.use();tick(t,dt=>{g.ability.update(dt);g.player.update(dt,{},g.map,false);});};
+ const ability=(t,run=true)=>{clear();g.player.pitch=-.35;g.player.update(.001,{},g.map,false);g.ability.use();g.ability.aiming&&g.ability.fire();tick(t,dt=>{g.ability.update(dt);g.player.update(dt,{},g.map,false);});};
  const prank=(name,t)=>{const r=g.player.hero.root;g.looks.show(r,null,0);clear();tick(t,dt=>g.looks.show(r,name,dt));};
 
  if(todo.includes('cost')){start('town','rogue');stand(0,10,0);g.player.hero.root.visible=false;look(0,3,0,0,.8,8,60);
@@ -47,14 +47,14 @@ try{while(!window.game||!window.booted)await new Promise(r=>setTimeout(r,50));
   look(0,5,-5,0,.8,4,70);
   cost('sticky bomb',()=>bomb(.2));cost('sticky boom 0.1 s',()=>{g.items.remote({kind:'boom',x:mid.x,y:mid.y,z:mid.z});tick(.1);});cost('toy',()=>g.items.remote({kind:'toy',x:mid.x,y:0,z:mid.z,life:7}));cost(SH?'shield on':'blanket',()=>g.items.remote({kind:SH?'shield':'blanket',x:mid.x,y:0,z:mid.z,life:12}));
   const holder=g.player.hero.root;holder.visible=true;for(const n of['honey','chill','bubble','zap','slip','launch']){g.looks.show(holder,null,0);cost('prank '+n,()=>g.looks.show(holder,n,.05));}g.looks.show(holder,null,0);
-  for(const h of HEROES){start('town',h);stand(0,10,0);look(0,8,-9,0,.8,7,75);cost('ability '+h,()=>{g.ability.use();tick(.2,dt=>g.ability.update(dt));});}
+  for(const h of HEROES){start('town',h);stand(0,10,0);look(0,8,-9,0,.8,7,75);cost('ability '+h,()=>{g.ability.use();g.ability.aiming&&g.ability.fire();tick(.2,dt=>g.ability.update(dt));});}
  }
  // the real thing: every item, ability and gun through game.step, with monsters about; then memory after many effects
  if(todo.includes('use')){start('town','rogue');const m=()=>[I.memory.geometries,I.memory.textures,R.info.programs.length];
   const play=(t,down)=>{for(let n=Math.round(t/.016);n>0;n--){g.mouse.fire=!!down;if(down)g.mouse.clicked=true;g.step(.016);if(n%4===0)g.render(.016);}g.mouse.fire=false;};
   const foes=()=>{g.monsters.clear();for(let i=0;i<6;i++){const q=at((i-2.5)*1.2,0,7);g.monsters.spawn(i%2?'puffcap':'slime',q.x,q.z,1,1);}};
   const round=async n=>{for(const h of HEROES){start('town',h);g.player.maxHp=g.player.hp=1e9;stand(0,10,0);seed(5);foes();const hp=()=>Math.round(g.monsters.list.reduce((s,x)=>s+x.hp,0))+' in '+g.monsters.list.length;
-    g.waves.active=true;const b=hp();g.ability.wait=0;const ok=g.ability.use();play(h==='tinker'?10.5:4.6);if(!n)out.use['ability '+h]=[ok,b,hp(),g.ability.active];}
+    g.waves.active=true;const b=hp();g.ability.wait=0;const ok=g.ability.use();g.ability.aiming&&g.ability.fire();play(h==='tinker'?10.5:4.6);if(!n)out.use['ability '+h]=[ok,b,hp(),g.ability.active];}
    for(const k of['sticky','squeak',THIRD]){stand(0,10,0);foes();g.player.pitch=-.2;g.items.give(k);g.items.use();play(1);const during=g.items.held;play(k==='picnic'?12:7.5);if(!n)out.use['item '+k]=[during,g.monsters.list.length];}
    for(const id in GUNS){stand(0,10,0);foes();g.guns=[{id,...GUNS[id],clip:GUNS[id].mag,ammo:GUNS[id].reserve}];g.slot=0;g.reloading=g.cooldown=0;g.player.equip(id);play(.2);play(1.3,true);play(.4);if(!n)out.use['gun '+id]=[GUNS[id].mag-g.guns[0].clip,g.monsters.list.length];}
    for(const n2 in PRANKS){for(let i=0;i<30;i++)g.looks.show(g.player.hero.root,n2,.016);g.looks.show(g.player.hero.root,null,0);}

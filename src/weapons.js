@@ -28,7 +28,7 @@ GUNS.seltzer = { name: 'Seltzer Squirter', prank: 'slip', dmg: 40, rate: 0.06, m
 export const newGun = id => ({ id, ...GUNS[id], clip: GUNS[id].mag, ammo: GUNS[id].reserve });
 
 // distance along a ray to a sphere, or Infinity
-function raySphere(o, d, c, r) {
+export function raySphere(o, d, c, r) {
   const x = c.x - o.x, y = c.y - o.y, z = c.z - o.z;
   const t = x * d.x + y * d.y + z * d.z;
   const q = x * x + y * y + z * z - t * t;

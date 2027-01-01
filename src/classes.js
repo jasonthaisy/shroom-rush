@@ -3,7 +3,7 @@ export const HEROES = [
   { id: 'guard', name: 'Thornguard', role: 'Tank', model: 'character-knight', perk: 'More health, a bit slower', hp: 125, speed: 0.9,
     ability: { name: 'Bulwark Charge', text: 'Steer it to shove monsters away', cooldown: 16 } },
   { id: 'ranger', name: 'Arrowleaf', role: 'Sharpshooter', model: 'character-male-f', perk: 'Extra damage from far away', far: 1.35,
-    ability: { name: 'Arrow Rain', text: 'Shower arrows where you aim', cooldown: 20 } },
+    ability: { name: 'Arrow Rain', text: 'Aim the circle, then click to shower arrows', cooldown: 20 } },
   { id: 'mage', name: 'Starcaller', role: 'Crowd control', model: 'character-alien', perk: 'Special recharges fastest',
     ability: { name: 'Frost Nova', text: 'Freeze everything nearby', cooldown: 10 } },
   { id: 'rogue', name: 'Quickfinger', role: 'Speedster', model: 'character-female-f', perk: 'Faster, less health', hp: 75, size: 0.87, speed: 1.08,
