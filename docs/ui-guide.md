@@ -36,7 +36,7 @@ The game is the picture, and the UI is light lettering on top of it. Modern and 
 
 All in `style.css`, from "The HUD" on; the markup is `#hud` in `index.html`, the code `src/ui.js`.
 
-- **Font**: Barlow Condensed, bold italic, in `vendor/`. Whole sentences and the list of keys use Barlow Medium, upright. Those are the only two cuts in the repo. Another cut needs its own file there, from the same open licence; load nothing from other servers.
+- **Font**: Barlow Condensed, bold italic, in `vendor/`. Whole sentences and the list of keys use Barlow Medium, upright. Those are the only two cuts in the repo. Another cut needs its own file there, from the same open licence; load nothing from other servers. The capital Q is our own, because Barlow's looks like an O when small: `tools/letter_q.py` makes it, in both cuts.
 - **Sizes**: `calc(var(--u) * N)`, where N is pixels on a 1920 x 1080 window. `--u` follows the window, with a lower limit that keeps small windows readable. `--full` is the same without the cut of a fifth for the lower half. Outer margins are 48 at the sides and 42 to 48 at the top and bottom.
 - **Colours**: `--ink`, `--soft` (fainter), `--ice`, `--gold`.
 - The colours are in `:root`; `#hud` and `.screen` (menus, a little less see-through) each set their own `--u`. In the menus `--s` is `--u` cut by a fifth, for buttons, hero details and the room code.
