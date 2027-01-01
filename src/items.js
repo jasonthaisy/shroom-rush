@@ -88,7 +88,7 @@ export function createItems(game) {
       sfx.buy();
     } else if (kind === 'shield') {
       if (p.shield >= p.maxHp) { game.ui.message('Your shield is already full', 1.5); return; }   // kept for later
-      p.shield = p.maxShield = p.maxHp;   // as much again as your health; a second one only fills it up
+      p.shield = p.maxHp;   // as much again as your health; a second one only fills it up
       shieldFx(p.pos.clone());
       game.coop?.itemFx({ t: 'itemfx', kind: 'shield', x: p.pos.x, y: p.pos.y, z: p.pos.z });
       sfx.shieldOn();

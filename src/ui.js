@@ -19,13 +19,13 @@ export const PERKS = {
 // the cells of assets/hud/guns.png and icons.png, in the order of tools/blender/hud.py; a gun that is not listed shows only its name
 const HUD_GUNS = ['acorn', 'bramble', 'ironbark', 'thunder', 'longreach', 'bubble', 'honey', 'spark', 'drill', 'comet', 'popper', 'pinwheel', 'tripop', 'seltzer'];
 const HUD_ICONS = ['guard', 'ranger', 'mage', 'rogue', 'tinker', 'coin'];
-const BLOCK = 25;   // health or shield in one block of the bar
+const BLOCK = 25;   // health in one block of the bar
 const BAR = { perPoint: 2.84, widest: 560, blocks: 40 };   // widths in HUD units, see --u in style.css; with more blocks than that each stands for more
 
 const initials = name => name.split(' ').map(w => w[0]).join('');   // Fuzzy Mushroom: FM
 
 export function createUI() {
-  let msgTime = 0, hitTime = 0, shownItem = null, shownPerks = null, shownBar = '', shownGuns = '', blocks = [], purse = {}, lastShield = 0;
+  let msgTime = 0, hitTime = 0, shownItem = null, shownPerks = null, shownBar = 0, shownGuns = '', blocks = [], purse = {}, lastShield = 0;
   const tiles = { c: document.createElement('canvas') };
   const mini = $('minimap').getContext('2d');
   const text = (id, v) => { const el = $(id); if (el.textContent !== String(v)) el.textContent = v; };
@@ -40,29 +40,26 @@ export function createUI() {
   const cell = (el, list, id) => { el.style.setProperty('--cell', `${list.indexOf(id) / (list.length - 1) * 100}%`); };
   cell($('coin').firstChild, HUD_ICONS, 'coin');
 
-  // One slanted block per 25 health, then blue ones for the shield (player.shield, player.maxShield; not every game has them).
-  // A long row gets narrower blocks. Used up shield blocks go away, because a shield never grows back.
+  // One slanted block per 25 health. The shield (player.shield, at most as much as the health) lies over them in blue from the left;
+  // as it is used up, the health under it comes out again. It lets a little through: brighter over health, darker where health is missing.
   function healthBar(p) {
-    const shield = Math.max(0, p.shield || 0), most = Math.max(shield, p.maxShield || 0), total = p.maxHp + (shield ? most : 0);
-    const block = Math.max(BLOCK, total / BAR.blocks), count = Math.ceil(shield / block);
-    const key = `${p.maxHp} ${shield ? most : 0} ${count}`, box = $('hpbar');
-    if (key !== shownBar) {
-      shownBar = key;
+    const shield = Math.max(0, p.shield || 0), box = $('hpbar');
+    if (p.maxHp !== shownBar) {
+      shownBar = p.maxHp;
       box.textContent = '';
       blocks = [];
-      const per = Math.min(BAR.perPoint, BAR.widest / total);
-      const add = (from, size, blue) => {
-        const el = document.createElement('div'), fill = document.createElement('i');
-        if (blue) el.className = 'shield';
+      const block = Math.max(BLOCK, p.maxHp / BAR.blocks), per = Math.min(BAR.perPoint, BAR.widest / p.maxHp);
+      for (let from = 0; from < p.maxHp; from += block) {
+        const el = document.createElement('div'), fill = document.createElement('i'), over = document.createElement('i'), size = Math.min(block, p.maxHp - from);
+        over.className = 'shield';
         el.style.width = `calc(var(--u) * ${(size * per).toFixed(2)})`;
-        el.append(fill);
+        el.append(fill, over);
         box.append(el);
-        blocks.push({ fill, from, size, blue });
-      };
-      for (let k = 0; k < p.maxHp; k += block) add(k, Math.min(block, p.maxHp - k), false);
-      for (let k = 0; k < count; k++) add(k * block, Math.min(block, most - k * block), true);
+        blocks.push({ fill, over, from, size });
+      }
     }
-    for (const b of blocks) style(b.fill, 'width', `${(Math.max(0, Math.min(1, ((b.blue ? shield : p.hp) - b.from) / b.size)) * 100).toFixed(1)}%`);
+    const share = (v, b) => `${(Math.max(0, Math.min(1, (v - b.from) / b.size)) * 100).toFixed(1)}%`;
+    for (const b of blocks) { style(b.fill, 'width', share(p.hp, b)); style(b.over, 'width', share(shield, b)); }
     if (shield < lastShield) { box.classList.remove('struck'); void box.offsetWidth; box.classList.add('struck'); }   // the shield took a hit
     lastShield = shield;
     text('hptext', Math.ceil(p.hp));

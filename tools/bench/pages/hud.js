@@ -10,13 +10,13 @@ try{while(!window.game||!window.booted)await new Promise(r=>setTimeout(r,50));
  const is=(what,got,want)=>{if(String(got)!==String(want))out.bad.push(`${what}: ${got}, not ${want}`);},show=()=>g.ui.update(.016,g),seen=id=>$(id).getBoundingClientRect().width>0;
  const start=hero=>{g.ui.hero=hero;g.newGame();g.setState('playing');g.waves.empty=true;g.waves.active=true;show();};
  // the whole width of the filled blocks, as health and as shield
- const sum=blue=>[...$('hpbar').children].filter(d=>d.classList.contains('shield')===blue).map(d=>parseFloat(d.firstChild.style.width)).reduce((a,b)=>a+b,0);
+ const sum=blue=>[...$('hpbar').querySelectorAll(blue?'.shield':'i:not(.shield)')].map(d=>parseFloat(d.style.width)).reduce((a,b)=>a+b,0),over=()=>[...document.querySelectorAll('#hpbar .shield')].filter(d=>parseFloat(d.style.width)).length;
  is('pictures',art,missing?'false,false':'true,true');
  const inside=what=>{for(const id of['leftstack','rightstack','ability','wavebox','fpsbox','mapbox']){const r=$(id).getBoundingClientRect();if(r.left<0||r.top<0||r.right>innerWidth||r.bottom>innerHeight)out.bad.push(what+': '+id+' leaves the window');}
   if($('hpbar').getBoundingClientRect().right>$('ability').getBoundingClientRect().left)out.bad.push(what+': bar meets ability');};
  for(const h of HEROES){start(h.id);const p=g.player,n=Math.ceil(p.maxHp/25);is(h.id+' blocks',$('hpbar').children.length,n);is(h.id+' full',sum(false),n*100);is(h.id+' second gun',seen('slot2'),false);is(h.id+' icon',seen('abicon'),!missing);is(h.id+' ability name',seen('abname'),missing);
-  p.hp=p.maxHp=210;p.maxShield=210;p.shield=210;show();is(h.id+' most blocks',$('hpbar').children.length,18);inside(h.id+' most');
-  p.shield=30.2;show();is(h.id+' shield',$('shieldtext').textContent,'+31');is(h.id+' shield blocks',document.querySelectorAll('#hpbar .shield').length,2);p.shield=0;show();is(h.id+' no shield',$('shieldtext').textContent+document.querySelectorAll('#hpbar .shield').length,'0');}
+  p.hp=p.maxHp=210;p.shield=210;show();is(h.id+' most blocks',$('hpbar').children.length,9);inside(h.id+' most');
+  p.shield=30.2;show();is(h.id+' shield',$('shieldtext').textContent,'+31');is(h.id+' shield over two blocks',over(),2);p.shield=0;show();is(h.id+' no shield',$('shieldtext').textContent+over(),'0');}
  start('mage');g.player.hp=62.5;show();is('half a block',sum(false),250);is('health',$('hptext').textContent,63);
  {const p=g.player,was=p.maxHp;p.hp=p.maxHp=1e9;show();if($('hpbar').children.length>41)out.bad.push('too many blocks');p.hp=p.maxHp=was;show();}
  is('no gain at the start',$('gain').style.opacity,'0');g.coins+=45;show();g.coins+=5;show();is('gain',$('gain').textContent,'+50');g.coins-=300;show();is('coins',$('coins').textContent,(g.coins).toLocaleString('en-US'));

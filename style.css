@@ -107,9 +107,9 @@ h1{font-size:52px}
 #health{display:flex;align-items:baseline;gap:calc(var(--u)*10);white-space:nowrap}
 #hptext{font-size:calc(var(--u)*70);line-height:.86}#hpmax{font-size:calc(var(--u)*28);color:var(--soft)}#shieldtext{font-size:calc(var(--u)*32);color:var(--ice);margin-left:calc(var(--u)*14)}
 #hpbar{display:flex;height:calc(var(--u)*20);margin:calc(var(--u)*6) 0 calc(var(--u)*16);transform:skewX(-19deg);transform-origin:left bottom}
-#hpbar div{border-right:calc(var(--u)*5) solid #0000;background:#1a1f2a70;background-clip:padding-box;filter:drop-shadow(0 1px 2px #0f121990)}
-#hpbar i{display:block;height:100%;background:#f4f6fa}#hpbar .shield i{background:#8fdcff}
-#hpbar.struck .shield i{animation:struck .25s}
+#hpbar div{position:relative;border-right:calc(var(--u)*5) solid #0000;background:#1a1f2a70;background-clip:padding-box;filter:drop-shadow(0 1px 2px #0f121990)}
+#hpbar i{display:block;height:100%;background:#f4f6fa}#hpbar .shield{position:absolute;left:0;top:0;background:#74d0ffcc}   /* see-through: over the grey-white it is the ice blue */
+#hpbar.struck .shield{animation:struck .25s}
 @keyframes struck{0%{background:#fff}}
 #purse{display:flex;align-items:center;gap:calc(var(--u)*12);color:var(--gold)}
 #coins{font-size:calc(var(--u)*42)}#gain{font-size:calc(var(--u)*27);opacity:0}

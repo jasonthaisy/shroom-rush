@@ -17,20 +17,21 @@ try{await until(()=>window.game&&window.booted,'host');
  const kinds=x=>x.drops.map(d=>d.type).join();
  // the rules, with each hero's own health
  for(const[hero,hp]of[['guard',140],['ranger',100],['rogue',70]]){const p=start(hero);g.items.give('shield');g.items.use();
-  ck[hero+' full']=p.shield===hp&&p.maxShield===hp&&g.items.held===null;
+  ck[hero+' full']=p.shield===hp&&g.items.held===null;
   g.hurt(30);ck[hero+' soaks']=p.shield===hp-30&&p.hp===hp;
   g.hurt(hp-30+12.5);ck[hero+' rest goes to health']=p.shield===0&&p.hp===hp-12.5;
   await run(8);ck[hero+' never grows back']=p.shield===0&&p.hp===hp;}
  let p=start('ranger');g.items.give('shield');g.items.use();g.items.give('shield');g.items.use();ck.keptWhenFull=g.items.held==='shield'&&p.shield===100;
  g.hurt(40);g.items.use();ck.fillsUpOnly=p.shield===100&&!g.items.held;
- p.maxHp+=70;p.hp=p.maxHp;g.items.give('shield');g.items.use();ck.hearty=p.shield===170&&p.maxShield===170;
+ p.maxHp+=70;p.hp=p.maxHp;g.items.give('shield');g.items.use();ck.hearty=p.shield===170;
  p.hp=50;g.hurt(10);await run(3);ck.hitDelaysHealing=p.hp===50&&p.shield===160;await run(3);ck.healthHeals=p.hp>50&&p.shield===160;
  g.ability.shield=true;g.hurt(50);g.ability.shield=false;ck.bulwarkFirst=p.shield===160;
  ck.newGame=start('ranger').shield===0;ck.noBlanket=!ITEMS.picnic&&Math.abs(ITEMS.shield.weight-ITEMS.sticky.weight)<1e-9;
- // the bar in the HUD: blocks of 25, blue ones for the shield, and "+N"
- const bar=(x,doc)=>{x.ui.update(.016,x);const blue=[...doc.querySelectorAll('#hpbar .shield')];return blue.length+' '+doc.getElementById('shieldtext').textContent+' '+Math.round(blue.reduce((n,b)=>n+parseFloat(b.firstChild.style.width),0));},fits=doc=>{const hud=doc.getElementById('hpbar').getBoundingClientRect();return hud.right<innerWidth*.5&&hud.left>=0;};
- p=start('ranger');ck.barNone=bar(g,document)==='0  0';g.items.give('shield');g.items.use();ck.barFull=bar(g,document)==='4 +100 400';g.hurt(30);ck.barHit=bar(g,document)==='3 +70 280'&&document.getElementById('hpbar').classList.contains('struck');g.hurt(90);ck.barBroken=bar(g,document)==='0  0'&&document.getElementById('hptext').textContent==='80';
- p=start('guard');p.maxHp+=70;p.hp=p.maxHp;g.items.give('shield');g.items.use();ck.barBiggest=bar(g,document).split(' ')[1]==='+210'&&fits(document);
+ // the bar in the HUD: the shield lies over the health, and "+N"
+ const bar=(x,doc)=>{x.ui.update(.016,x);const sum=q=>Math.round([...doc.querySelectorAll('#hpbar '+q)].reduce((n,b)=>n+parseFloat(b.style.width),0));return[doc.getElementById('hpbar').children.length,doc.getElementById('shieldtext').textContent,sum('i:not(.shield)'),sum('.shield')].join(' ');};   // blocks, text, health and shield in % of a block
+ const wide=()=>document.getElementById('hpbar').getBoundingClientRect().width;
+ p=start('ranger');ck.barNone=bar(g,document)==='4  400 0';const before=wide();g.items.give('shield');g.items.use();ck.barFull=bar(g,document)==='4 +100 400 400';ck.barSameLength=wide()===before;g.hurt(30);ck.barHit=bar(g,document)==='4 +70 400 280'&&document.getElementById('hpbar').classList.contains('struck');g.hurt(90);ck.barBroken=bar(g,document)==='4  320 0';
+ p=start('guard');p.maxHp+=70;p.hp=p.maxHp;g.items.give('shield');g.items.use();ck.barBiggest=bar(g,document)==='9 +210 900 900';
  // odds
  for(const map of['town','mansion'])for(const[what,owned]of Object.entries({none:['acorn'],two:['bramble','thunder'],shield:['acorn','shield']})){start('ranger',map);const s=C(g),i=g.map.stations.indexOf(s),n=30000,c={};
   for(let k=0;k<n;k++){s.box=null;g.chests.open(i,{id:'host',hero:'ranger',owned,side:1});c[s.box.gun]=(c[s.box.gun]||0)+1;}s.box=null;
@@ -66,7 +67,7 @@ try{await until(()=>window.game&&window.booted,'host');
  const looks=[g,b].map(x=>{let n=0;const old=x.items.remote;x.items.remote=d=>{if(d.kind==='shield')n++;old(d);};return()=>n;});
  a.items.use();ck.guestShield=a.player.shield===140;ck.seenByAll=await settle(()=>looks.map(f=>f()).join()==='1,1');ck.guestPicksUp=await settle(()=>a.items.held==='squeak'&&!g.drops.length);
  // the host hurts the guest: the shield is the guest's own
- const own=g.player.shield;g.coop.hurt(mate(),50);ck.guestSoaks=await settle(()=>a.player.shield===90)&&a.player.hp===140&&g.player.shield===own;ck.guestBar=bar(a,A.document)==='4 +90 360';ck.hostBarOwn=bar(g,document).startsWith('0 ');out.values={looks:looks.map(f=>f()),held:a.items.held,drops:kinds(g),shield:[a.player.shield,a.player.hp,g.player.shield]};
+ const own=g.player.shield;g.coop.hurt(mate(),50);ck.guestSoaks=await settle(()=>a.player.shield===90)&&a.player.hp===140&&g.player.shield===own;ck.guestBar=bar(a,A.document)==='6 +90 600 360';ck.hostBarOwn=bar(g,document).endsWith(' 0');out.values={looks:looks.map(f=>f()),held:a.items.held,drops:kinds(g),shield:[a.player.shield,a.player.hp,g.player.shield]};
  // the guest swaps with an item on the floor, and the host sees it
  go(a,-9);await run(.4);g.drop({x:a.player.pos.x+1,y:a.player.pos.y,z:a.player.pos.z},'feather');ck.guestFloorPrompt=await settle(()=>a.nearby()?.text==='[E] Swap Squeaky Toy for Wake-up Feather');
  a.nearby().act();a.nearby()?.act();ck.guestFloorSwap=await settle(()=>a.items.held==='feather'&&kinds(g)==='squeak');await run(.5);ck.guestFloorStays=a.items.held==='feather'&&kinds(g)==='squeak'&&mate().item==='feather'&&[...a.coop.floor()].map(d=>d.type).join()==='squeak';
