@@ -24,6 +24,7 @@ The game is the picture, and the UI is light lettering on top of it. Modern and 
    | gold `#ffcf4a` | coins, an ability that is running |
    | red `#ff6a50` | locked or wrong |
 
+   In co-op every hero has a colour of their own (`src/mates.js`): blue Thornguard, green Arrowleaf, purple Starcaller, orange Quickfinger, pink Tinker. It is on the name over the head and on the arrow on the map, and nowhere else.
    Perks keep the colours of their shops, as small slanted marks.
 6. **Pictures before words, but names stay.** Guns are silhouettes of their real models, abilities are icons that show what happens (Shadow Dash: a runner leaving a faded copy behind). A plain symbol that could mean anything was turned down. The gun's name is still shown.
 7. **What belongs together stands together.** The name is under the silhouette and above the ammo; above the silhouette it would be between two guns and could mean either. The ability is beside the ammo, its key under it, the seconds over its icon.
@@ -36,12 +37,13 @@ The game is the picture, and the UI is light lettering on top of it. Modern and 
 
 All in `style.css`, from "The HUD" on; the markup is `#hud` in `index.html`, the code `src/ui.js`.
 
-- **Font**: Barlow Condensed, bold italic, in `vendor/`. Whole sentences and the list of keys use Barlow Medium, upright. Those are the only two cuts in the repo. Another cut needs its own file there, from the same open licence; load nothing from other servers. The capital Q is our own, because Barlow's looks like an O when small: `tools/letter_q.py` makes it, in both cuts.
+- **Font**: Barlow Condensed, bold italic, in `vendor/`. Whole sentences and the list of keys use Barlow Medium, upright. Names over teammates during a run use Barlow Condensed bold, upright. Those are the only three cuts in the repo. Another cut needs its own file there, from the same open licence; load nothing from other servers. The capital Q is our own, because Barlow's looks like an O when small: `tools/letter_q.py` makes it, in all cuts.
 - **Sizes**: `calc(var(--u) * N)`, where N is pixels on a 1920 x 1080 window. `--u` follows the window, with a lower limit that keeps small windows readable. `--full` is the same without the cut of a fifth for the lower half. Outer margins are 48 at the sides and 42 to 48 at the top and bottom.
 - **Colours**: `--ink`, `--soft` (fainter), `--ice`, `--gold`.
 - The colours are in `:root`; `#hud` and `.screen` (menus, a little less see-through) each set their own `--u`. In the menus `--s` is `--u` cut by a fifth, for buttons, hero details and the room code.
 - **Shadow**: every letter has a small dark one and a soft wide one. It keeps grey-white readable on sky, sand and snow. Look at new text on a light and on a dark place.
 - **Icons**: one-colour masks made by `tools/blender/hud.py` (see `docs/blender-guide.md`), coloured with `background-color`. `.art` shows an ability or the coin, `.gunart` a gun.
+- **Teammates** (`src/mates.js`): names are page text over the picture, not sprites in it; the picture is drawn small and scaled up, which makes letters fuzzy. On the map an arrow shows where a player looks; your own has a white edge. Asleep: a pulsing Zz in their colour instead of the arrow, always upright.
 - **Fallback**: without the pictures the HUD shows names (`guns-ok` and `icons-ok` on `#hud`). Anything new needs one too.
 
 ## The menus (decided)

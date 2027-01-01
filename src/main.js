@@ -22,7 +22,8 @@ import { createChests } from './chest.js';
 import { dropShape } from './effects.js';
 import { createUI, PERKS } from './ui.js';
 import { createStage } from './stage.js';
-import { part, makeGun, makeMonster, label, freeLabels } from './models.js';
+import { createNames } from './mates.js';
+import { part, makeGun, makeMonster, label } from './models.js';
 import { FUNHOUSE_MODELS } from './funhouse-models.js';
 import { initAudio, suspendAudio, toggleMute, sfx, volumes, setVolume, setTrack } from './audio.js';
 
@@ -95,6 +96,7 @@ game.items = createItems(game);
 game.chests = createChests(game, { pay, give, takeItem });
 let world = null;
 const stage = createStage(game, ui.place);   // the heroes on the main menu
+const mateNames = createNames(game);
 
 // no signs over the shops or gates: name and price are in the prompt
 function buildStations(map) {
@@ -181,7 +183,7 @@ function newGame() {
   game.waves = createWaves(game);
   Object.assign(game, { coins: game.economy.start, guns: [], slot: 0, reloading: 0, cooldown: 0, burstLeft: 0, burstWait: 0, wind: 0, windLock: false, windClick: 0, power: { double: 0, instant: 0 }, drops: [], poofs: 0, devRun: false, prompt: '', flowTimer: 0, area: game.map.firstArea || 'square' });
   game.ability?.clear();
-  coop?.mates.forEach(x => x.model = (x.model && (x.model.anim.stop(), scene.remove(x.model.hero.root), freeLabels(x.model.tag)), null));
+  coop?.mates.forEach(x => x.model = (x.model && (x.model.anim.stop(), scene.remove(x.model.hero.root)), null));
   game.ability = createAbility(game, ui.hero);
   game.guns = [newGun('acorn')];
   game.player.equip('acorn');
@@ -729,6 +731,7 @@ function render(dt = 0) {
   // a new one, the frame after each shadow redraw would show the heroes where they were a frame ago: they shake when strafing.
   renderer.info.render.frame++;
   renderer.render(scene, camera);
+  mateNames();
 }
 Object.assign(game, { step, render, newGame, setState, give, swap, reload, nearby, drop, prankMe: prank });
 

@@ -15,7 +15,8 @@ try{const until=async(f,n)=>{const T=performance.now();while(!f()){if(performanc
   const w=f.contentWindow;await until(()=>f.contentWindow.game&&f.contentWindow.booted,'guest');hook(w,'guest');w.game.renderer.setAnimationLoop(null);call(name);
   w.document.querySelector(`.hero[data-hero=${hero}]`).click();w.document.getElementById('code').value=g.coop.code;w.document.getElementById('join').click();await until(()=>w.game.coop.seats[w.game.coop.myId()],'seat');all.push(w.game);return w;};
  const run=async n=>{for(let i=0;i<n;i++){for(const x of all)x.step(.05);await wait(15);}};
- const tags=x=>[...x.coop.mates.values()].map(m=>m.model?.tag.userData.name).sort().join();
+ const page=x=>x===g?document:[...document.querySelectorAll('iframe')].find(f=>f.contentWindow.game===x).contentDocument;
+ const tags=x=>{x.render(.016);return [...page(x).querySelectorAll('#mates div')].map(e=>e.textContent).sort().join();};
  const mate=(x,hero)=>[...x.coop.mates.values()].find(m=>m.hero===hero);
  const shot=async(x,hero,file)=>{const m=mate(x,hero),p=x.player;p.pos.set(m.pos.x,m.pos.y,m.pos.z+5);p.yaw=Math.PI;p.pitch=0;x.step(.016);for(let k=0;k<3;k++)x.render(.016);await fetch(`/nametags_${file}.png`,{method:'POST',body:x.renderer.domElement.toDataURL()});};
  // the host typed a name, the first guest has a random one

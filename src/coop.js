@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import { hostRoom, joinRoom, roomCode } from './net.js';
 import { makeHero, createHeroAnimator } from './characters.js';
 import { heroInfo, HEROES } from './classes.js';
-import { makeGun, label, freeLabels, part } from './models.js';
+import { makeGun, part } from './models.js';
 import { snowWallMesh } from './grumpy.js';
 import { lookMesh } from './funhouse.js';
 import { poolMaterial, poolMesh, warnRing } from './hazards.js';
@@ -37,25 +37,17 @@ export function createCoop(game, hooks) {
     return m;
   }
   function dress(m) {
-    const name = c.nameOf(m.hero);
-    if (m.model && m.model.world === game.map && m.model.tag.userData.name === name) return;   // a name can come after the hero
+    if (m.model && m.model.world === game.map) return;
     undress(m);
     const hero = makeHero(m.hero, true);
-    const tag = label(name, '#8ff0ff');
-    tag.userData.name = name;
-    tag.scale.set(3.8, 0.72, 1);
-    tag.position.y = 2.6;
-    tag.material.depthTest = false; tag.material.depthWrite = false; tag.material.fog = false; tag.renderOrder = 10;
-    hero.root.add(tag);
     hero.hand.add(makeGun(m.gun));
     game.scene.add(hero.root);
-    m.model = { hero, anim: createHeroAnimator(hero), shown: m.gun, world: game.map, tag, wide: wideShield(hero.root) };
+    m.model = { hero, anim: createHeroAnimator(hero), shown: m.gun, world: game.map, wide: wideShield(hero.root) };
   }
   function undress(m) {
     if (!m.model) return;
     m.model.anim.stop();
     game.scene.remove(m.model.hero.root);
-    freeLabels(m.model.tag);
     m.model = null;
   }
   function animateMates(dt) {
@@ -66,10 +58,6 @@ export function createCoop(game, hooks) {
       m.pos.lerp(m.want, Math.min(1, dt * 12));
       if (m.model.shown !== m.gun) { hero.hand.clear(); hero.hand.add(makeGun(m.gun)); m.model.shown = m.gun; }
       hero.root.position.copy(m.pos);
-      const tag = m.model.tag, s = Math.max(1, game.camera.position.distanceTo(m.pos) / 14);
-      tag.scale.set(3.8 * s, 0.72 * s, 1);
-      tag.position.y = 2.6 + (s - 1) * 0.4;
-      tag.material.color.set(m.down ? 0xffd040 : 0xffffff);
       hero.root.rotation.y = m.yaw;
       game.looks.show(hero.root, m.down ? null : m.fx, dt);
       const bulwark = m.down ? 0 : m.bulwark || 0;

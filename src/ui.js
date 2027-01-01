@@ -6,6 +6,7 @@ import { PRANKS } from './pranks.js';
 import { ITEMS } from './items.js';
 import { SPRINT } from './player.js';
 import { initials, NAME_LENGTH } from './names.js';
+import { arrow, zz, mateColor } from './mates.js';
 
 const $ = id => document.getElementById(id);
 
@@ -310,7 +311,7 @@ export function createUI() {
       ui.minimap(g);
     },
     minimap(g) {
-      const { map, player, monsters } = g, W = 160, span = 70, k = W / span;
+      const { map, player, monsters } = g, W = 480, span = 70, k = W / span;
       mini.fillStyle = '#1d2a18';
       mini.fillRect(0, 0, W, W);
       mini.save();
@@ -331,26 +332,27 @@ export function createUI() {
       for (const s of map.stations) if (s.type !== 'chest' && (s.z > -80 || !map.gates[0].sealed)) dot(s.x, s.z, '#7ae0ff', 1.3);   // the chest has to be found
       for (const d of g.drops) dot(d.mesh.position.x, d.mesh.position.z, d.item ? '#' + ITEMS[d.type].color.toString(16).padStart(6, '0') : '#70ff70', d.item ? 1.7 : 1.2);
       for (const m of monsters.list) dot(m.pos.x, m.pos.z, '#ff4a3a', m.boss ? 2.6 : 1);
-      // teammates: pinned to the edge when far, gold and pulsing when asleep
-      if (g.coop?.on()) for (const t of g.coop.mates.values()) {
+      // teammates: an arrow in their colour that shows where they look, pinned to the edge when far; a pulsing Zz, always upright, when asleep
+      const coop = g.coop?.on();
+      if (coop) for (const t of g.coop.mates.values()) {
         let dx = t.pos.x - player.pos.x, dz = t.pos.z - player.pos.z;
         const d = Math.hypot(dx, dz), lim = span / 2 - 4, far = d > lim;
         if (far) { dx *= lim / d; dz *= lim / d; }
-        mini.lineWidth = 0.6;
-        mini.strokeStyle = '#0b2a33';
-        mini.fillStyle = t.down ? '#ffd040' : '#8ff0ff';
-        mini.beginPath();
-        mini.arc(player.pos.x + dx, player.pos.z + dz, (far ? 1.8 : 2.2) + (t.down ? Math.sin(performance.now() / 150) * 0.6 : 0), 0, 7);
-        mini.fill();
-        mini.stroke();
+        mini.save();
+        mini.translate(player.pos.x + dx, player.pos.z + dz);
+        mini.rotate(Math.PI - (t.down ? player.yaw : t.yaw));
+        if (t.down) zz(mini, mateColor(t.hero), (far ? 2.1 : 2.55) * (1 + Math.sin(performance.now() / 300) * 0.1));
+        else arrow(mini, mateColor(t.hero), far ? 2 : 2.5);
+        mini.restore();
       }
       mini.restore();
-      mini.fillStyle = '#fff';
-      mini.beginPath();
-      mini.moveTo(W / 2, W / 2 - 7);
-      mini.lineTo(W / 2 + 5, W / 2 + 5);
-      mini.lineTo(W / 2 - 5, W / 2 + 5);
-      mini.fill();
+      // me: always in the middle, in my colour with a white edge; alone just white
+      mini.save();
+      mini.translate(W / 2, W / 2);
+      mini.scale(k, k);
+      if (coop) arrow(mini, mateColor(player.info.id), 2.95, '#fff');
+      else arrow(mini, '#fff', 2.65);
+      mini.restore();
     },
   };
   return ui;
