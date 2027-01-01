@@ -183,9 +183,10 @@ export function createCoop(game, hooks) {
           game.credit = null;
         }
         if (d.t === 'stun' && mon) mon.stun = Math.max(mon.stun || 0, d.stun);
-        if (d.t === 'affect' && mon && !mon.hidden) {   // a guest's ability without damage: shove, stun, freeze
+        if (d.t === 'affect' && mon && !mon.hidden) {   // a guest's ability without damage: shove, stun, freeze, mark
           if (d.push) game.pushMonster(mon, d.push[0], d.push[1], 0, true);
-          if (d.stun) game.stunMonster(mon, d.stun, d.ice);
+          if (d.mark) game.markMonster(mon, d.stun, d.mark);
+          else if (d.stun) game.stunMonster(mon, d.stun, d.ice);
         }
         if (d.t === 'shothit') { const s = game.monsters.shots.find(x => x.id === d.id && x.shootable); if (s) game.monsters.onShotHit(s); }
         if (d.t === 'volley') { drawVolley(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
@@ -221,7 +222,7 @@ export function createCoop(game, hooks) {
     const w = game.waves, list = game.monsters.list;
     return {
       t: 'snap',
-      mon: list.map(m => [m.id, m.type, round(m.pos.x), round(m.pos.y), round(m.pos.z), round(m.hp), m.state, m.hidden ? 1 : 0, round(m.stateT), round(m.stun || 0), m.airborne ? 1 : 0, round(m.squash), m.maxHp, m.out ? [game.map.spawns.indexOf(m.out.s), round(m.out.d), round(m.out.side)] : 0, round(m.ice || 0)]),
+      mon: list.map(m => [m.id, m.type, round(m.pos.x), round(m.pos.y), round(m.pos.z), round(m.hp), m.state, m.hidden ? 1 : 0, round(m.stateT), round(m.stun || 0), m.airborne ? 1 : 0, round(m.squash), m.maxHp, m.out ? [game.map.spawns.indexOf(m.out.s), round(m.out.d), round(m.out.side)] : 0, round(m.ice || 0), round(m.mark || 0)]),
       wave: w.wave, active: w.active, rest: round(w.rest), left: w.left(),
       players: [['host', me()], ...[...c.mates].map(([id, m]) => [id, { hero: m.hero, x: m.want.x, y: m.want.y, z: m.want.z, yaw: m.yaw, pitch: m.pitch, down: m.down, brave: m.brave ? 1 : 0, gun: m.gun, lure: null, item: m.item || null, fx: m.fx }])],
       boards: game.map.spawns.map(s => s.boards),
@@ -257,12 +258,12 @@ export function createCoop(game, hooks) {
     if (d.t === 'snap') {
       const seen = new Set();
       const known = new Map(mons.list.map(m => [m.id, m]));
-      for (const [id, type, x, y, z, hp, state, hidden, stateT, stun, airborne, squash, maxHp, out, ice] of d.mon) {
+      for (const [id, type, x, y, z, hp, state, hidden, stateT, stun, airborne, squash, maxHp, out, ice, mark] of d.mon) {
         if (!TYPES[type]) continue;
         let m = known.get(id);
         if (!m) { m = mons.spawn(type, x, z, 1, 1, null); m.id = id; m.pos.y = y; m.want = new THREE.Vector3(x, y, z); }
         m.want.set(x, y, z);
-        Object.assign(m, { hp, maxHp, state, hidden: !!hidden, stateT, stun, netStun: stun, ice: ice || 0, airborne: !!airborne, squash: Math.max(m.squash, squash) });
+        Object.assign(m, { hp, maxHp, state, hidden: !!hidden, stateT, stun, netStun: stun, ice: ice || 0, mark: mark || 0, airborne: !!airborne, squash: Math.max(m.squash, squash) });
         const s = out && game.map.spawns[out[0]];
         m.out = s ? { s, d: out[1], side: out[2] } : null;
         seen.add(id);
@@ -388,7 +389,7 @@ export function createCoop(game, hooks) {
     if (c.host()) link.all(d); else link.send(d);
   };
   // sent at once: the next snapshot would undo a stun that is only set here
-  c.affect = (m, { push, stun, ice }) => link.send({ t: 'affect', id: m.id, stun: stun || 0, ice: ice ? 1 : 0, ...(push && { push: [round(push[0]), round(push[1])] }) });
+  c.affect = (m, { push, stun, ice, mark }) => link.send({ t: 'affect', id: m.id, stun: stun || 0, ice: ice ? 1 : 0, ...(mark && { mark }), ...(push && { push: [round(push[0]), round(push[1])] }) });
   // share: how much of their health they wake with (half if not given)
   c.wakeMate = (id, share) => c.host() ? c.wake(id, share) : link.send({ t: 'wake', who: id, share });
   c.prank = (who, fx, dir) => {

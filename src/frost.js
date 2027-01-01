@@ -49,3 +49,16 @@ export function frost(list, dt, fx) {
     fx.flake(m.pos.x + Math.cos(a) * r, m.headPos().y + m.headR + 0.35, m.pos.z + Math.sin(a) * r, m.pos.y, FLAKES[Math.random() * 3 | 0], m.boss ? 0.2 : 0.13);
   }
 }
+
+// Marked by the Shadow Dash decoy: violet sparks around it for as long as everyone's shots hurt it more. Driven only by m.mark.
+const SPARKS = [0xb088ff, 0x8a4ff0, 0xe0ccff];
+export function markLook(list, dt, fx) {
+  let n = 0;
+  for (const m of list) if (m.mark > 0) n++;
+  const chance = Math.min(16, MOST / (n || 1)) * dt;
+  for (const m of list) {
+    if (!(m.mark > 0) || m.hidden || Math.random() > chance) continue;
+    const a = Math.random() * 6.283, r = m.bodyR + 0.3;
+    fx.flake(m.pos.x + Math.cos(a) * r, m.headPos().y + m.headR + 0.2, m.pos.z + Math.sin(a) * r, m.pos.y, SPARKS[Math.random() * 3 | 0], m.boss ? 0.28 : 0.18);
+  }
+}

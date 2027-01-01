@@ -6,8 +6,8 @@ export const HEROES = [
     ability: { name: 'Arrow Rain', text: 'Shower arrows where you aim', cooldown: 20 } },
   { id: 'mage', name: 'Starcaller', role: 'Crowd control', model: 'character-alien', perk: 'Special recharges fastest',
     ability: { name: 'Frost Nova', text: 'Freeze everything nearby', cooldown: 10 } },
-  { id: 'rogue', name: 'Quickfinger', role: 'Speedster', model: 'character-female-f', perk: 'Faster, more coins, less health', hp: 70, size: 0.87, speed: 1.08, coins: 1.25,
-    ability: { name: 'Shadow Dash', text: 'Blink ahead, leave a decoy', cooldown: 18 } },
+  { id: 'rogue', name: 'Quickfinger', role: 'Speedster', model: 'character-female-f', perk: 'Faster, less health', hp: 70, size: 0.87, speed: 1.08,
+    ability: { name: 'Shadow Dash', text: 'Decoy lures and marks: 1.1x damage', cooldown: 18 } },
   { id: 'tinker', name: 'Tinker', role: 'Support', model: 'character-robot', perk: 'Wakes teammates faster, at full health', wake: { time: 1.5, share: 1 },
     ability: { name: 'Buddy Turret', text: 'A helper that shoots for you', cooldown: 28 } },
 ];

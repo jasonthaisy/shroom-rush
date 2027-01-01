@@ -16,7 +16,7 @@ export function createAbility(game, id) {
   const floor = pos => game.map.heightAt(pos.x, pos.z);   // effects are drawn on the floor they happen on; what they hit does not depend on height
   const within = (pos, radius) => game.monsters.list.filter(m => !m.hidden && Math.hypot(m.pos.x - pos.x, m.pos.z - pos.z) < radius + m.r);
   const blast = (pos, radius, damage, color, icy, grow = power()) => {
-    for (const m of within(pos, radius)) game.hitMonster(m, damage * grow);
+    if (damage) for (const m of within(pos, radius)) game.hitMonster(m, damage * grow);
     const shell = blastDome(color, icy);
     shell.position.set(pos.x, floor(pos) + 0.3, pos.z);
     game.fx.play(shell, 0.45, it => {
@@ -90,7 +90,7 @@ export function createAbility(game, id) {
     rogue() {
       const p = game.player;
       const from = p.pos.clone().setY(0), to = blink(10);
-      time = 4;
+      time = 3;
       prop = new THREE.Group();
       prop.position.copy(from).setY(floor(from));
       decoy = makeDecoy();
@@ -199,7 +199,11 @@ export function createAbility(game, id) {
     tick -= dt;
     run[id](dt);
     if (time <= 0) {
-      if (id === 'rogue') blast(prop.position, 7, 240, 0xb088ff);
+      if (id === 'rogue') {   // the decoy hurts nobody: it marks them, for everyone's shots
+        blast(prop.position, 7, 0, 0xb088ff);
+        sfx.pop();
+        for (const m of within(prop.position, 7)) game.markMonster(m, 0.5, 3.5);
+      }
       end();
       game.flowTimer = 0;
     }

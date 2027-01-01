@@ -10,7 +10,7 @@ export const ITEMS = {
   shield: { name: 'Shield', icon: '🛡️', color: 0x4aa0f4, weight: 42 },   // also in the Mystery Chest
   feather: { name: 'Wake-up Feather', icon: '🪶', color: 0xfff4c0, weight: 5 },
 };
-const FUSE = 1.6, TOY_TIME = 7, SUB = 0.02;
+const FUSE = 1.6, TOY_TIME = 9, SUB = 0.02;
 
 export function createItems(game) {
   const it = { held: null, lure: null };

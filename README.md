@@ -15,7 +15,7 @@ Use the **Sound** button on the main menu or pause screen to set overall, music 
 - Thornguard (140 health, a bit slower): Bulwark Charge. Steer it with the mouse to shove and stun monsters. It only does damage when you play solo.
 - Arrowleaf (100 health, 35% more damage beyond 12 units): Arrow Rain
 - Starcaller (100 health): Frost Nova. Freezes everything nearby, with little damage, every 10 seconds.
-- Quickfinger (70 health, faster, earns more coins): Shadow Dash
+- Quickfinger (70 health, faster): Shadow Dash. Blinks ahead and leaves a decoy that lures monsters. After 3 seconds it bursts: no damage, but everything near it is stunned for half a second and marked for 3.5 seconds. Everyone's shots do 10% more damage to marked monsters.
 - Tinker (100 health, wakes teammates in 1.5 seconds instead of 2.5, and at full health instead of half): Buddy Turret
 
 Clear wave 10 to reveal a new land north of the Old Mill.

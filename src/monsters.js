@@ -4,7 +4,7 @@ import { CELL, N, toCell, cellMid } from './map.js';
 import { sfx } from './audio.js';
 import { animateMonster, farewell } from './animate.js';
 import { discard, fizzBand } from './effects.js';
-import { frost, thawLook } from './frost.js';
+import { frost, markLook, thawLook } from './frost.js';
 import { SPORES, BOMB, PATCH, CONFETTI_BOMB, SLIME, poolMesh, warnRing } from './hazards.js';
 import { addGrumpTypes, grumpyTrick, snowWallMesh } from './grumpy.js';
 import { CONFETTI, FUNHOUSE_KINDS, funhouseTrick, funhouseScale, funhouseHurt, crackOpen, funhouseWorld, hideArena, lookMesh, calmPlane } from './funhouse.js';
@@ -553,6 +553,7 @@ export function createMonsters(scene, map, fx) {
       map.flow = player.flow;
       m.age += dt;
       m.cool -= dt;
+      m.mark = Math.max(0, (m.mark || 0) - dt);
       m.squash = Math.max(0, m.squash - dt * 6);
       const s = m.model;
 
@@ -683,6 +684,7 @@ export function createMonsters(scene, map, fx) {
     updateHazards(dt, awake, hit);
     updateBands(dt);
     frost(list, dt, fx);
+    markLook(list, dt, fx);
   }
 
   // Jellybuns hop for real: a steady beat, or random heights and pace when grumpy
@@ -779,6 +781,7 @@ export function createMonsters(scene, map, fx) {
       outSize(m);
     }
     frost(list, dt, fx);
+    markLook(list, dt, fx);
   }
 
   function clear() {

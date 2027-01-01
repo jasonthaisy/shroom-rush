@@ -18,8 +18,8 @@ try{const until=async(f,n)=>{const T=performance.now();while(!f()){if(performanc
   quiet();let m=spawn('puffcap');R.quiet=gain(()=>g.hitMonster(m,1e4,false,true));
   g.power.double=9;m=spawn('puffcap');R.double=gain(()=>g.hitMonster(m,1e4,true));g.power.double=0;
   g.power.instant=9;m=spawn('stump',5000);R.instant=gain(()=>g.hitMonster(m,1,false));g.power.instant=0;
-  g.player.info={...g.player.info,coins:1.25};m=spawn('puffcap');m.loot=60;R.quickLoot=gain(()=>g.hitMonster(m,1e4,true));
-  g.player.info={...g.player.info,coins:1};quiet();
+  m=spawn('puffcap');m.loot=60;R.loot=gain(()=>g.hitMonster(m,1e4,true));
+  quiet();
   R.refill={};for(const s of g.map.stations.filter(s=>s.type==='gun')){g.guns=[{id:s.gun,...GUNS[s.gun],clip:1,ammo:0}];g.slot=0;g.coins=1e5;Object.assign(g.player.pos,{x:s.x,z:s.z});const n=g.nearby();R.refill[s.gun]=[n?.text,n&&gain(()=>n.act()),g.guns[0].ammo===GUNS[s.gun].reserve];}
   const b=g.map.spawns[0];g.map.setBoards(b,2);Object.assign(g.player.pos,{x:b.x,z:b.z});g.repairWait=0;const n=g.nearby();R.board=[n?.text,n&&gain(()=>n.act())];
  }

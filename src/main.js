@@ -231,7 +231,9 @@ function play() {
   lock();
 }
 
-function earn(n) { game.coins += Math.round(n * (game.player.info.coins || 1) * (game.power.double > 0 ? 2 : 1)); }
+function earn(n) { game.coins += Math.round(n * (game.power.double > 0 ? 2 : 1)); }
+
+const MARKED = 1.1;   // how much more every player's shots hurt a monster that the Shadow Dash decoy marked
 
 // quiet hits come from lingering abilities: no hit coins, sounds or numbers
 // `claimed` is a hit a guest already scaled with damageScale before sending it to the host
@@ -253,12 +255,14 @@ game.hitMonster = (m, dmg, cap, quiet, gun, claimed, bullet) => {
     }
   }
   const pay = !m.fake && scale > 0;   // hit coins: not for clones or for a glare that did nothing
+  const marked = gun && m.mark > 0 ? MARKED : 1;   // the host adds it for guests: a claimed hit comes without
   if (coop.guest()) {
-    if (!quiet) { ui.hit(cap); sfx.hit(); if (pay) earn(game.economy.hit); fx.number(m.headPos(), Math.round(dmg), cap); }
+    if (!quiet) { ui.hit(cap); sfx.hit(); if (pay) earn(game.economy.hit); fx.number(m.headPos(), Math.round(dmg * marked), cap); }
     coop.claim(m, game.power.instant > 0 && !m.boss ? 1e9 : dmg, cap, gun, m.netPush);
     m.netPush = null;
     return;
   }
+  dmg *= marked;
   m.by = game.credit || null;
   if (!quiet) { ui.hit(cap); sfx.hit(); if (pay) earn(game.economy.hit); }
   if (game.power.instant > 0 && !m.boss) dmg = 1e9;
@@ -610,6 +614,12 @@ game.stunMonster = (m, time, ice) => {
   if (coop.guest()) coop.affect(m, { stun: time, ice });
   m.stun = Math.max(m.stun || 0, time);
   if (ice) m.ice = Math.max(m.ice || 0, time);
+};
+// the Shadow Dash decoy went off next to it: a short stun, and for `time` seconds everyone's shots hurt it more (m.mark, sent to everyone)
+game.markMonster = (m, stun, time) => {
+  if (coop.guest()) coop.affect(m, { stun, mark: time });
+  m.stun = Math.max(m.stun || 0, stun);
+  m.mark = Math.max(m.mark || 0, time);
 };
 game.shotHit = shot => { if (coop.guest()) coop.claimShot(shot.id); else game.monsters.onShotHit(shot); };
 
