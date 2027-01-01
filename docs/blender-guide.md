@@ -162,6 +162,7 @@ The animator (`src/animate.js`) overwrites position, rotation and scale of the m
 Copy `template_prop.py`, or `town.py`, `areas.py`, `hollow.py` (outdoors), `mansion_a.py`, `mansion_b.py` (indoors).
 - Origin at the ground centre, front towards +z. Indoors: pieces for a wall have the wall at z = 0; mouldings, posts and logs are 1 long and are stretched by the game.
 - Two pieces per thing: `name`, which throws a shadow, and `name_trim` for all small parts. Any name with `trim` or `spots` in it throws none.
+- **A new gun or hero also needs a picture in the HUD**: add it to `tools/blender/hud.py` and, at the same place in the list, to `HUD_GUNS` or `HUD_ICONS` in `src/ui.js`, and set the number of cells in the `.art` and `.gunart` rules of `style.css`. Run `guns.py` first, because the silhouettes are traced from the guns in the scene. A gun without a picture shows only its name.
 - Piece names must be unique over **all** files in `assets/props`. `python3 tools/bench/names.py` checks it.
 - **Into the game:** add the piece to an existing file's script, or a new file to `FILES` in `src/props.js`. Then, inside the group that is passed to `bake()`:
   ```js

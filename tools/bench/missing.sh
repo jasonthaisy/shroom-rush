@@ -11,7 +11,7 @@ lane() { L=$1; PORT=$2; shift 2; D=$W/$L; rm -rf "$D"; mkdir -p "$D"
   for f in src vendor style.css; do ln -s "$REPO/$f" "$D/$f"; done; cp "$HERE/pages/missing.js" "$D/_missing.js"
   sed 's#</body>#<script type="module" src="_missing.js"></script></body>#' "$REPO/index.html" > "$D/_missing.html"
   cd "$D"; python3 "$HERE/server.py" $PORT & SP=$!
-  for m in "$@"; do rm -rf assets missing.json; mkdir -p assets/monsters assets/props assets/characters; ln -s "$REPO/assets/icon" assets/icon
+  for m in "$@"; do rm -rf assets missing.json; mkdir -p assets/monsters assets/props assets/characters; ln -s "$REPO/assets/icon" assets/icon; ln -s "$REPO/assets/hud" assets/hud
     for f in "$REPO"/assets/monsters/* "$REPO"/assets/props/* "$REPO"/assets/characters/*; do r=${f#"$REPO"/}; [ "$r" = "$m" ] || ln -s "$f" "$r"; done
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --user-data-dir="$W/profile-$L" --window-size=960,600 "http://127.0.0.1:$PORT/_missing.html?debug&local" >/dev/null 2>&1 & CP=$!
     for i in $(seq 1 240); do sleep .25; [ -s missing.json ] && break; done; kill $CP; wait $CP 2>/dev/null

@@ -903,7 +903,7 @@ function countFrames(now) {
   frames++;
   if (now - since < 500) return;
   const fps = Math.round(frames * 1000 / (now - since));
-  document.getElementById('fps').textContent = `${fps} FPS`;
+  document.getElementById('fps').textContent = fps;
   // three slow seconds in a row during play turns shadows off
   slow = game.state === 'playing' && fps < 45 ? slow + 1 : 0;
   if (slow >= 6 && sun.castShadow) { sun.castShadow = false; ui.message('Shadows off to keep things smooth'); }

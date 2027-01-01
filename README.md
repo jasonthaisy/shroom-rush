@@ -47,7 +47,8 @@ Then open http://localhost:8000.
 Press Shift + ` to start at any wave, class, economy and coin amount. Add `?debug` to the address for test keys: K coins, N clear wave, B King Truffle, V Big Slime, J Puffbee, L Snowdrop, O Peekamole, C King Slime. Neither works on the live site.
 
 ## Credits
-- Monsters, heroes, guns, scenery and effects: made for this game in Blender (scripts in `tools/blender`); ground and wall patterns are painted in code
+- Monsters, heroes, guns, scenery, effects and the pictures in the HUD: made for this game in Blender (scripts in `tools/blender`); ground and wall patterns are painted in code
 - Hero skeletons and animations, and the simple hero models shown if a file is missing: "Mini Characters" by [Kenney](https://www.kenney.nl), CC0
+- Font of the HUD: [Barlow Condensed](https://github.com/jpt/barlow), SIL Open Font License (see `vendor/barlow-LICENSE.txt`)
 - [Three.js](https://threejs.org), MIT
 - [PeerJS](https://peerjs.com), MIT (see `vendor/peerjs-LICENSE.txt`)
