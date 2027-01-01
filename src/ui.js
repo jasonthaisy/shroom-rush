@@ -16,13 +16,95 @@ export const PERKS = {
   fizz: { name: 'Fizz', color: 0xff7ab8 },
 };
 
+// the cells of assets/hud/guns.png and icons.png, in the order of tools/blender/hud.py; a gun that is not listed shows only its name
+const HUD_GUNS = ['acorn', 'bramble', 'ironbark', 'thunder', 'longreach', 'bubble', 'honey', 'spark', 'drill', 'comet', 'popper', 'pinwheel', 'tripop', 'seltzer'];
+const HUD_ICONS = ['guard', 'ranger', 'mage', 'rogue', 'tinker', 'coin'];
+const BLOCK = 25;   // health or shield in one block of the bar
+const BAR = { perPoint: 2.84, widest: 560, blocks: 40 };   // widths in HUD units, see --u in style.css; with more blocks than that each stands for more
+
 const initials = name => name.split(' ').map(w => w[0]).join('');   // Fuzzy Mushroom: FM
 
 export function createUI() {
-  let msgTime = 0, hitTime = 0, shownItem = null, shownPerks = null;
+  let msgTime = 0, hitTime = 0, shownItem = null, shownPerks = null, shownBar = '', shownGuns = '', blocks = [], purse = {}, lastShield = 0;
   const tiles = { c: document.createElement('canvas') };
   const mini = $('minimap').getContext('2d');
   const text = (id, v) => { const el = $(id); if (el.textContent !== String(v)) el.textContent = v; };
+
+  const style = (el, k, v) => { if (el.style[k] !== v) el.style[k] = v; };
+  // without the pictures the HUD shows names instead
+  for (const name of ['guns', 'icons']) {
+    const img = new Image();
+    img.onload = () => $('hud').classList.add(name + '-ok');
+    img.src = `assets/hud/${name}.png`;
+  }
+  const cell = (el, list, id) => { el.style.setProperty('--cell', `${list.indexOf(id) / (list.length - 1) * 100}%`); };
+  cell($('coin').firstChild, HUD_ICONS, 'coin');
+
+  // One slanted block per 25 health, then blue ones for the shield (player.shield, player.maxShield; not every game has them).
+  // A long row gets narrower blocks. Used up shield blocks go away, because a shield never grows back.
+  function healthBar(p) {
+    const shield = Math.max(0, p.shield || 0), most = Math.max(shield, p.maxShield || 0), total = p.maxHp + (shield ? most : 0);
+    const block = Math.max(BLOCK, total / BAR.blocks), count = Math.ceil(shield / block);
+    const key = `${p.maxHp} ${shield ? most : 0} ${count}`, box = $('hpbar');
+    if (key !== shownBar) {
+      shownBar = key;
+      box.textContent = '';
+      blocks = [];
+      const per = Math.min(BAR.perPoint, BAR.widest / total);
+      const add = (from, size, blue) => {
+        const el = document.createElement('div'), fill = document.createElement('i');
+        if (blue) el.className = 'shield';
+        el.style.width = `calc(var(--u) * ${(size * per).toFixed(2)})`;
+        el.append(fill);
+        box.append(el);
+        blocks.push({ fill, from, size, blue });
+      };
+      for (let k = 0; k < p.maxHp; k += block) add(k, Math.min(block, p.maxHp - k), false);
+      for (let k = 0; k < count; k++) add(k * block, Math.min(block, most - k * block), true);
+    }
+    for (const b of blocks) style(b.fill, 'width', `${(Math.max(0, Math.min(1, ((b.blue ? shield : p.hp) - b.from) / b.size)) * 100).toFixed(1)}%`);
+    if (shield < lastShield) { box.classList.remove('struck'); void box.offsetWidth; box.classList.add('struck'); }   // the shield took a hit
+    lastShield = shield;
+    text('hptext', Math.ceil(p.hp));
+    text('hpmax', `/ ${p.maxHp}`);
+    text('shieldtext', shield ? `+${Math.ceil(shield)}` : '');
+  }
+
+  // the coins, and for a moment what was just earned
+  function coins(dt, g) {
+    if (purse.player !== g.player) purse = { player: g.player, had: g.coins, gain: 0, time: 0 };   // a new run
+    if (g.coins > purse.had) { purse.gain = (purse.time > 0 ? purse.gain : 0) + g.coins - purse.had; purse.time = 2; }
+    purse.had = g.coins;
+    purse.time = Math.max(0, purse.time - dt);
+    text('coins', Math.floor(g.coins).toLocaleString('en-US'));
+    if (purse.time > 0) text('gain', `+${Math.round(purse.gain).toLocaleString('en-US')}`);
+    style($('gain'), 'opacity', String(Math.min(1, purse.time * 2)));
+  }
+
+  function guns(g) {
+    const gun = g.guns[g.slot], other = g.guns[1 - g.slot], key = `${g.slot} ${gun.id} ${other?.id}`;
+    if (key !== shownGuns) {   // the silhouettes change only with the guns
+      shownGuns = key;
+      for (const [id, el] of [[gun.id, $('gun1')], [other?.id, $('gun2')]]) { el.classList.toggle('unknown', !HUD_GUNS.includes(id)); cell(el, HUD_GUNS, id); }
+      $('slot2').classList.toggle('hidden', !other);
+      text('gunname', gun.name);
+      text('slot2key', 2 - g.slot);
+      text('gun2name', other ? other.name : '');
+    }
+    const busy = g.reloading > 0;
+    $('ammo').classList.toggle('busy', busy);
+    text('clip', busy ? 'Reloading' : gun.clip);
+    text('reserve', busy ? '' : `/ ${gun.ammo}`);
+  }
+
+  function ability(g) {
+    const ab = g.ability, box = $('ability'), ready = !ab.active && !(ab.wait > 0);
+    if (box.dataset.hero !== g.player.info.id) { box.dataset.hero = g.player.info.id; cell($('abicon'), HUD_ICONS, g.player.info.id); text('abname', ab.name); }
+    box.classList.toggle('ready', ready);
+    box.classList.toggle('active', !!ab.active);
+    text('abstate', ready || ab.active ? '' : Math.ceil(ab.wait));
+    style($('abfill'), 'height', `${(ab.active ? 100 : 100 - ab.wait / ab.cooldown * 100).toFixed(1)}%`);
+  }
 
   const ui = {
     hero: 'guard',
@@ -104,12 +186,13 @@ export function createUI() {
       msgTime -= dt; hitTime -= dt;
       $('msg').style.opacity = Math.max(0, Math.min(1, msgTime));
       $('hitmark').style.opacity = hitTime > 0 ? 1 : 0;
-      const p = g.player, gun = g.guns[g.slot], other = g.guns[1 - g.slot];
+      const p = g.player, gun = g.guns[g.slot];
       text('wave', Math.max(1, g.waves.wave));
-      text('left', g.waves.active ? `${g.waves.left()} monsters left` : `next in ${Math.ceil(g.waves.rest)}`);
-      $('hpfill').style.width = `${p.hp / p.maxHp * 100}%`;
-      text('hptext', `${Math.ceil(p.hp)} / ${p.maxHp}`);
-      text('coins', g.coins);
+      text('left', g.waves.active ? `${g.waves.left()} left` : `Next in ${Math.ceil(g.waves.rest)}`);
+      healthBar(p);
+      coins(dt, g);
+      guns(g);
+      ability(g);
       const run = $('sprintbar');   // shown only while the sprint meter is not full; red while locked
       run.classList.toggle('hidden', p.down || p.stamina >= SPRINT.max);
       run.classList.toggle('locked', p.sprintLock > 0);
@@ -128,17 +211,10 @@ export function createUI() {
         if (grew && shownPerks !== null) { box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash'); }
         shownPerks = key;
       }
-      text('gunname', gun.name);
-      text('ammo', g.reloading > 0 ? 'reloading…' : `${gun.clip} / ${gun.ammo}`);
       const meter = $('windmeter'), wound = gun.windup && g.wind > 0;   // wind-up guns: a brass ring fills while winding
       meter.classList.toggle('hidden', !wound);
       if (wound) { meter.style.setProperty('--w', `${g.wind / gun.windup * 360}deg`); meter.classList.toggle('full', g.wind >= gun.windup * 0.98); }
-      text('slot2', other ? `[${2 - g.slot}] ${other.name}` : '');
       text('prompt', g.prompt || (p.chill > 0 ? 'Slowed!' : ''));
-      const ab = g.ability;
-      text('abname', `[Q] ${ab.name}`);
-      text('abstate', ab.active ? 'Active!' : ab.wait > 0 ? `${Math.ceil(ab.wait)}s` : 'Ready');
-      $('abfill').style.width = `${100 - ab.wait / ab.cooldown * 100}%`;
       text('power', Object.entries(g.power).filter(([, t]) => t > 0).map(([k, t]) => `${POWERUPS[k].name} ${Math.ceil(t)}s`).join('   '));
       $('hurt').style.opacity = Math.max(0, 1 - p.hp / p.maxHp) * (p.sinceHurt < 0.3 ? 1 : 0.7);
       // a screen tint and a timer badge while a teammate's prank is on me

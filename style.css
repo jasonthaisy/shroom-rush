@@ -2,24 +2,11 @@
 html,body{width:100%;height:100%;overflow:hidden;background:#1b1a12;font-family:'Trebuchet MS',Verdana,sans-serif;color:#ffe9a8;user-select:none}
 #view{width:100vw;height:100vh;display:block;image-rendering:pixelated}
 .hidden{display:none!important}
-.panel{position:absolute;background:repeating-linear-gradient(0deg,#0000 0 3px,#0002 3px 4px),repeating-linear-gradient(90deg,#fff1 0 2px,#0000 2px 7px),linear-gradient(#57492f,#3d3322);border:4px solid #a08c60;border-color:#c0aa76 #6e5e3e #5c4e32 #b09a68;border-radius:6px;box-shadow:inset 0 0 0 2px #241e14,0 0 0 2px #1a150e,0 4px 10px #000a;padding:8px 12px;text-shadow:1px 1px 0 #000}
-#wavebox{top:12px;left:12px;font-size:22px}#left{display:block;font-size:12px;color:#d8d0b8}
-#mapbox{top:12px;right:12px;padding:4px}#minimap{display:block}
-#leftstack{position:absolute;left:12px;bottom:12px;width:260px}#stats{position:static;width:100%}
-.bar{position:relative;height:20px;background:#3a1710;border:2px solid #222}#hpfill{height:100%;background:#4fae3a}
-#hptext{position:absolute;inset:0;text-align:center;font-size:12px;line-height:16px;color:#fff}
-.coins{font-size:22px;margin-top:6px;color:#ffd83d}
-#gunbox{right:12px;bottom:12px;text-align:right;min-width:220px}#gunname{font-size:14px}#ammo{font-size:30px}#slot2{font-size:11px;color:#bdb49c}
 #cross{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border:2px solid #fff;border-radius:50%;opacity:.85}
 #cross::after{content:"";position:absolute;left:5px;top:5px;width:4px;height:4px;background:#fff}
 #windmeter{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:conic-gradient(#f0c850 var(--w,0deg),#0000 0);-webkit-mask:radial-gradient(circle,#0000 19px,#000 20px);mask:radial-gradient(circle,#0000 19px,#000 20px);filter:drop-shadow(0 0 3px #000)}
 #windmeter.full{background:conic-gradient(#ff7a3a 360deg,#0000 0)}
-#sprintbar{position:absolute;left:-4px;right:-4px;bottom:calc(100% + 10px);height:10px;background:#0009;border:1px solid #222;border-radius:4px;overflow:hidden}#sprintfill{height:100%;background:#ffe9a8}
-#sprintbar.locked{background:#7a1c14cc;border-color:#ff6a50}#sprintbar.locked #sprintfill{background:#ff6a50}
 #hitmark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:30px;opacity:0;color:#fff}
-#msg{position:absolute;top:18%;width:100%;text-align:center;font-size:30px;text-shadow:2px 2px 0 #000}
-#prompt{position:absolute;bottom:22%;width:100%;text-align:center;font-size:18px;color:#fff;text-shadow:2px 2px 0 #000}
-#power{position:absolute;top:12px;width:100%;text-align:center;font-size:16px;color:#8ff0ff;text-shadow:2px 2px 0 #000}
 #splat{position:absolute;inset:0;pointer-events:none;overflow:hidden;opacity:0}
 #splat.go{animation:splatfade 2.5s linear forwards}
 #splat i{position:absolute;border-radius:50%;transform:translate(-50%,-50%) scale(1,.85);box-shadow:inset -6px -8px 14px #0002}
@@ -55,8 +42,6 @@ button:hover{background:#84734f}
 .keys{font-size:12px;color:#bdb49c;max-width:760px}
 #view{filter:saturate(1.12) contrast(1.04)}
 #hud::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;box-shadow:inset 0 0 140px #0007}
-#ability{left:50%;bottom:12px;transform:translateX(-50%);width:220px;text-align:center;font-size:14px}
-#abfill{height:100%;background:#3f8fd0}#abname{margin-bottom:4px}
 .hero{position:relative}
 /* who has this hero: You, and teammates' initials below */
 .who{position:absolute;top:11px;right:14px;z-index:1;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
@@ -75,7 +60,6 @@ button:hover{background:#84734f}
 #waiting{font-size:16px;color:#8ff0ff}
 .hero em{display:block;margin-top:6px;font-style:normal;color:#8fe4ff;font-size:12px}
 .hero{width:160px}.hero u{display:block;text-decoration:none;color:#ffd83d;margin-bottom:4px}
-#fps{top:12px;right:196px;font-size:14px;min-width:84px;text-align:center}
 #dev{z-index:5;background:#14130cf2}#dev input,#dev select{font:bold 16px Verdana;padding:4px 8px;width:170px;margin-left:10px}
 #coop{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center}
 #code{font:bold 20px Verdana;width:120px;text-align:center;text-transform:uppercase;padding:8px;margin-right:6px;border:4px solid #a8966f;border-radius:4px}
@@ -103,15 +87,65 @@ h1{font-size:52px}
 #joinrow{display:inline-flex;align-items:center}
 #code{height:46px;margin-right:6px}
 #actions button{height:46px;padding-top:0;padding-bottom:0}
-/* the held item sits right on top of the gun panel */
-#rightstack{position:absolute;right:12px;bottom:12px}#gunbox{position:static}
-/* only the gun panel sets the width; the item panel matches it and never stretches it */
-#itembox{bottom:calc(100% + 8px);right:0;left:0;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:14px;white-space:nowrap;transform-origin:right bottom}#itemtext{min-width:0;text-align:right}#itemname{display:block;overflow:hidden;text-overflow:ellipsis}#itembox i{display:block}
-#itemicon{font-size:26px}#itembox i{font-style:normal;font-size:11px;color:#bdb49c}
-#itembox.flash{animation:itemflash .6s}
-@keyframes itemflash{0%,50%{transform:scale(1.25);filter:brightness(1.8)}100%{transform:none;filter:none}}
-/* owned perks sit right on top of the stats panel */
-#perks{bottom:calc(100% + 8px);left:0;right:0;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:#ffe9a8;padding:6px 12px}
-#perks span{display:inline-flex;align-items:center;gap:5px}#perks i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1px #000}
-#perks.flash{animation:perkflash .6s;transform-origin:left bottom}
-@keyframes perkflash{0%,50%{transform:scale(1.25);filter:brightness(1.8)}100%{transform:none;filter:none}}
+
+/* The HUD: see-through letters and slanted shapes straight on the picture, no panels.
+   --u is one pixel on a 1920 x 1080 window and shrinks or grows with the window; the lower half is a fifth smaller.
+   All letters are a little see-through. */
+@font-face{font-family:'Barlow Condensed';font-style:italic;font-weight:700;font-display:swap;src:url(vendor/barlow-condensed-700-italic.woff2) format('woff2')}
+#hud{--full:clamp(.78px,min(100vw / 1920,100vh / 1080),2px);--u:var(--full);--ink:#eef1f6d0;--soft:#eef1f6a0;--ice:#8fdcffd8;--gold:#ffcf4ad8;
+  font:italic 700 calc(var(--u)*22)/1 'Barlow Condensed','Avenir Next Condensed','Arial Narrow',sans-serif;color:var(--ink);letter-spacing:.015em;text-shadow:0 1px 2px #0f121980,0 0 calc(var(--u)*9) #0f121960}
+#leftstack,#rightstack,#sprintbar,#prompt{--u:calc(var(--full)*.8);font-size:calc(var(--u)*22)}
+#hud b{font-weight:700}
+#wavebox{position:absolute;left:calc(var(--u)*48);top:calc(var(--u)*42);font-size:calc(var(--u)*32);text-transform:uppercase;color:var(--soft)}
+#wave{font-size:calc(var(--u)*48);color:var(--ink);margin-left:calc(var(--u)*5)}
+#left{display:block;font-size:calc(var(--u)*23);margin-top:calc(var(--u)*4)}
+#mapbox{position:absolute;right:calc(var(--u)*48);top:calc(var(--u)*44);width:calc(var(--u)*168);height:calc(var(--u)*168);outline:max(1px,calc(var(--u)*1.5)) solid #eef1f690;box-shadow:0 1px calc(var(--u)*10) #0f121970;opacity:.85}
+#minimap{display:block;width:100%;height:100%}
+#fpsbox{position:absolute;right:calc(var(--u)*234);top:calc(var(--u)*46);font-size:calc(var(--u)*18);color:var(--soft)}#fps{font-size:calc(var(--u)*23)}
+/* bottom left: perks, health and shield, coins */
+#leftstack{position:absolute;left:calc(var(--full)*48);bottom:calc(var(--full)*44)}
+#health{display:flex;align-items:baseline;gap:calc(var(--u)*10);white-space:nowrap}
+#hptext{font-size:calc(var(--u)*70);line-height:.86}#hpmax{font-size:calc(var(--u)*28);color:var(--soft)}#shieldtext{font-size:calc(var(--u)*32);color:var(--ice);margin-left:calc(var(--u)*14)}
+#hpbar{display:flex;height:calc(var(--u)*20);margin:calc(var(--u)*6) 0 calc(var(--u)*16);transform:skewX(-19deg);transform-origin:left bottom}
+#hpbar div{border-right:calc(var(--u)*5) solid #0000;background:#1a1f2a70;background-clip:padding-box;filter:drop-shadow(0 1px 2px #0f121990)}
+#hpbar i{display:block;height:100%;background:#f4f6fa}#hpbar .shield i{background:#8fdcff}
+#hpbar.struck .shield i{animation:struck .25s}
+@keyframes struck{0%{background:#fff}}
+#purse{display:flex;align-items:center;gap:calc(var(--u)*12);color:var(--gold)}
+#coins{font-size:calc(var(--u)*42)}#gain{font-size:calc(var(--u)*27);opacity:0}
+#coin{width:calc(var(--u)*32);height:calc(var(--u)*36);border-radius:50%;background:#ffcf4a;box-shadow:calc(var(--u)*3) 0 0 #8a5a10,0 2px 6px #0f121990;display:grid;place-items:center}
+#coin .art{width:62%;aspect-ratio:1;background-color:#8a5a10}
+#perks{display:flex;flex-wrap:wrap;gap:calc(var(--u)*4) calc(var(--u)*16);margin-bottom:calc(var(--u)*14);max-width:calc(var(--u)*460)}
+#perks span{display:inline-flex;align-items:center;gap:calc(var(--u)*6)}#perks i{width:calc(var(--u)*9);height:calc(var(--u)*16);transform:skewX(-19deg);box-shadow:0 1px 3px #0f1219b0}
+#perks.flash{animation:hudpop .6s;transform-origin:left bottom}
+/* bottom right: held item, second gun, gun, its name, ammo; the ability beside them */
+#rightstack{position:absolute;right:calc(var(--full)*48);bottom:calc(var(--full)*44);display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}
+.art{display:none;background-color:currentColor;-webkit-mask:url(assets/hud/icons.png) var(--cell,0) 0/600% 100% no-repeat;mask:url(assets/hud/icons.png) var(--cell,0) 0/600% 100% no-repeat}
+.gunart{-webkit-mask:url(assets/hud/guns.png) 0 var(--cell,0)/100% 1400% no-repeat;mask:url(assets/hud/guns.png) 0 var(--cell,0)/100% 1400% no-repeat}
+.icons-ok .art:not(.gunart),.guns-ok .gunart:not(.unknown){display:block}
+#gun1{width:calc(var(--u)*200);height:calc(var(--u)*80);opacity:.9}
+#slot2{display:flex;align-items:center;gap:calc(var(--u)*8);margin-bottom:calc(var(--u)*14);color:#eef1f690}
+#gun2{width:calc(var(--u)*75);height:calc(var(--u)*30)}.guns-ok #gun2:not(.unknown)+#gun2name{display:none}
+#gunname{font-size:calc(var(--u)*24);margin-top:calc(var(--u)*8);color:#eef1f6c0}
+#ammo{display:flex;align-items:baseline;gap:calc(var(--u)*8);margin-top:calc(var(--u)*4)}
+#clip{font-size:calc(var(--u)*86);line-height:.84}#reserve{font-size:calc(var(--u)*34);color:var(--soft)}
+#ammo.busy #clip{font-size:calc(var(--u)*40);line-height:calc(var(--u)*72);color:var(--soft)}
+#ability{position:absolute;right:calc(var(--u)*252);bottom:0;text-align:center;font-size:calc(var(--u)*28)}
+#abtile{position:relative;width:calc(var(--u)*80);height:calc(var(--u)*80);margin:0 auto calc(var(--u)*8);transform:skewX(-9deg);background:#1a1f2a80;box-shadow:inset 0 0 0 calc(var(--u)*2) #eef1f68c,0 1px calc(var(--u)*8) #0f121980}
+#abfill{position:absolute;left:0;right:0;bottom:0;background:#8fdcff4d}
+#abicon{position:absolute;inset:14%;transform:skewX(9deg);opacity:.42}
+#abstate{position:absolute;inset:0;transform:skewX(9deg);font-size:calc(var(--u)*58);line-height:calc(var(--u)*80);color:#ffffffe0}
+.ready #abtile,.active #abtile{box-shadow:inset 0 0 0 calc(var(--u)*3) #eef1f6f2,0 1px calc(var(--u)*8) #0f121980}.ready #abicon,.active #abicon{opacity:1}
+.active #abtile{box-shadow:inset 0 0 0 calc(var(--u)*3) var(--gold),0 0 calc(var(--u)*16) #ffcf4a90}.active #abfill{background:#ffcf4a4d}
+#abname{display:block;font-size:calc(var(--u)*18);margin-bottom:calc(var(--u)*4)}.icons-ok #abname{display:none}
+#itembox{display:flex;align-items:center;gap:calc(var(--u)*10);margin-bottom:calc(var(--u)*18);transform-origin:right bottom;text-align:right}
+#itemicon{order:1;font-size:calc(var(--u)*38);font-style:normal}#itemname{display:block;font-size:calc(var(--u)*25)}#itembox i{font-size:calc(var(--u)*20);color:var(--soft)}
+#itembox.flash{animation:hudpop .6s}
+@keyframes hudpop{0%,50%{transform:scale(1.25);filter:brightness(1.8)}100%{transform:none;filter:none}}
+/* a thin line at the bottom, only while the sprint is not full; red while locked */
+#sprintbar{position:absolute;left:50%;bottom:calc(var(--full)*48);width:calc(var(--u)*240);height:max(4px,calc(var(--u)*6));margin-left:calc(var(--u)*-120);transform:skewX(-19deg);background:#1a1f2a80;box-shadow:0 1px 3px #0f121980}#sprintfill{height:100%;background:var(--ink)}
+#sprintbar.locked{background:#7a1c14b0}#sprintbar.locked #sprintfill{background:#ff6a50}
+/* words in the middle */
+#msg{position:absolute;top:18%;width:100%;text-align:center;font-size:calc(var(--u)*46)}
+#prompt{position:absolute;bottom:22%;width:100%;text-align:center;font-size:calc(var(--u)*30)}
+#power{position:absolute;top:calc(var(--u)*46);width:100%;text-align:center;font-size:calc(var(--u)*28);color:var(--ice)}
