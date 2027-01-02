@@ -18,9 +18,9 @@ const TEAM_SCALE = [1, 1.8, 2.5, 3.2, 3.8];
 export const TOWN_ROSTER = {
   pool: [
     [1, ['puffcap', 'puffcap', 'puffcap']],
-    [2, ['bramble', 'bramble', 'piglet', 'piglet']],
+    [2, ['piglet', 'piglet']],
     [3, ['jelly']],
-    [4, ['stump']],
+    [4, ['bramble', 'bramble']],
     [7, ['puffbee', 'puffbee']],
     [8, ['snowdrop']],
     [9, ['peekamole', 'peekamole']],

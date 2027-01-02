@@ -3,8 +3,8 @@ import * as THREE from '../vendor/three.module.js';
 import { snowHeaps } from './hazards.js';
 import { sfx } from './audio.js';
 
-export const DEBUT = { 'g-puffcap': 11, 'g-bramble': 12, 'g-piglet': 12, 'g-jelly': 13, 'g-stump': 14, 'g-king': 15, 'g-slime': 16, 'g-puffbee': 17, 'g-snowdrop': 18, 'g-peekamole': 19, 'g-kingslime': 20 };
-export const NAMES = { 'g-puffcap': 'Puffcaps', 'g-bramble': 'Bramblecaps and Snuffles', 'g-piglet': 'Bramblecaps and Snuffles', 'g-jelly': 'Jellybuns', 'g-stump': 'Stumplings', 'g-king': 'King Truffle', 'g-slime': 'Big Slimes', 'g-puffbee': 'Puffbees', 'g-snowdrop': 'Snowdrops', 'g-peekamole': 'Peekamoles', 'g-kingslime': 'King Slime' };
+export const DEBUT = { 'g-puffcap': 11, 'g-piglet': 12, 'g-jelly': 13, 'g-bramble': 14, 'g-king': 15, 'g-slime': 16, 'g-puffbee': 17, 'g-snowdrop': 18, 'g-peekamole': 19, 'g-kingslime': 20 };
+export const NAMES = { 'g-puffcap': 'Puffcaps', 'g-piglet': 'Snuffles', 'g-jelly': 'Jellybuns', 'g-bramble': 'Bramblecaps', 'g-king': 'King Truffle', 'g-slime': 'Big Slimes', 'g-puffbee': 'Puffbees', 'g-snowdrop': 'Snowdrops', 'g-peekamole': 'Peekamoles', 'g-kingslime': 'King Slime' };
 
 export function addGrumpTypes(TYPES) {
   const tint = new THREE.Color(), shade = new THREE.Color(0xa890c8);
@@ -24,7 +24,7 @@ export function grumpyTrick(m, dt, player, dist, onHit, w) {
   if (m.kind === 'bramble' && ready && dist < 11) {
     m.trick = 4;
     m.squash = 1;
-    for (let i = 0; i < 10; i++) w.thorn(m.pos, i / 10 * 6.283, m.dmg * 0.6);
+    for (let i = 0; i < 10; i++) w.thorn(m.pos, i / 10 * 6.283, m.dmg * 0.5);
   }
   if (m.kind === 'piglet') {
     if (ready && dist > 3 && dist < 11 && w.clearLine(m.pos, player.pos)) { m.trick = 4.5; m.rush = 0.8; m.aim = toward(); }

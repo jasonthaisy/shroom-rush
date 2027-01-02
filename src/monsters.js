@@ -13,14 +13,14 @@ import { CONFETTI, FUNHOUSE_KINDS, funhouseTrick, funhouseScale, funhouseHurt, c
 export const TYPES = {
   puffcap: { hp: 70, speed: 2.4, dmg: 14, r: 0.6, head: [1.0, 0.55], body: [0.4, 0.45], color: 0xa98ad8, coins: 60 },
   cottonsheep: { hp: 70, speed: 2.4, dmg: 14, r: 0.6, head: [0.78, 0.46], body: [0.6, 0.55], color: 0xffb6da, coins: 60 },   // Funhouse Mansion's first monster: a Puffcap's twin
-  bramble: { hp: 90, speed: 3.3, dmg: 18, r: 0.55, head: [1.1, 0.45], body: [0.45, 0.45], color: 0x2f8c86, coins: 70 },
+  bramble: { hp: 90, speed: 3.3, dmg: 21, r: 0.55, head: [1.1, 0.45], body: [0.45, 0.45], color: 0x2f8c86, coins: 70 },
   jelly: { hp: 100, speed: 2.8, dmg: 14, r: 0.55, head: [0.95, 0.3], body: [0.45, 0.5], color: 0xf58ac0, coins: 80 },
   jellykid: { hp: 30, speed: 4.0, dmg: 8, r: 0.3, head: [0.52, 0.18], body: [0.25, 0.3], color: 0xf58ac0, coins: 20 },
   slime: { hp: 420, speed: 1.9, dmg: 26, r: 0.95, head: [1.6, 0.55], body: [0.75, 0.9], color: 0x8ee878, coins: 120 },
   slimemid: { hp: 130, speed: 2.8, dmg: 16, r: 0.58, head: [0.95, 0.3], body: [0.45, 0.52], color: 0x8ee878, coins: 50 },
   slimekid: { hp: 36, speed: 3.9, dmg: 8, r: 0.3, head: [0.52, 0.18], body: [0.25, 0.3], color: 0x8ee878, coins: 20 },
   piglet: { hp: 80, speed: 3.0, dmg: 12, r: 0.55, head: [0.85, 0.45], body: [0.5, 0.5], color: 0xffc49c, coins: 60 },
-  stump: { hp: 260, speed: 1.6, dmg: 28, r: 0.65, head: [1.25, 0.45], body: [0.6, 0.6], color: 0x7c5230, coins: 100 },
+  stump: { hp: 260, speed: 1.6, dmg: 28, r: 0.65, head: [1.25, 0.45], body: [0.6, 0.6], color: 0x7c5230, coins: 100 },   // in no wave for now
   puffbee: { hp: 80, speed: 3.4, dmg: 14, r: 0.45, head: [0.75, 0.3], body: [0.5, 0.45], color: 0xffd23c, coins: 70, fly: true },
   snowdrop: { hp: 110, speed: 2.4, dmg: 12, r: 0.5, head: [1.05, 0.38], body: [0.48, 0.48], color: 0xdaf2ff, coins: 80 },
   peekamole: { hp: 150, speed: 2.6, dmg: 20, r: 0.55, head: [1.0, 0.42], body: [0.48, 0.52], color: 0xa9744f, coins: 90 },
@@ -629,10 +629,6 @@ export function createMonsters(scene, map, fx) {
             }
           }
         }
-      } else if (m.kind === 'bramble') {
-        m.special -= dt;
-        if (m.special <= 0 && dist < 7 && dist > 2) { m.special = 3.5; m.stateT = 0.4; }
-        if (m.stateT > 0) { m.stateT -= dt; speed *= m.grumpy ? 2.8 : 2.24; }
       }
 
       if (m.kind === 'peekamole') speed *= burrow(m, dt, dist);
