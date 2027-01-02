@@ -52,6 +52,7 @@ All in `style.css`, from "The HUD" on; the markup is `#hud` in `index.html`, the
 - **The world stays visible.** The menus lie over the live game, darkened only where there are letters.
 - **Main menu: your hero on stage.** `src/stage.js` puts the chosen hero in the middle of the map, large, and the camera before them. In a room you are always in the middle on your own screen, a little in front; the others fill in left, right, far left, far right as they join. A map says where with `stage`.
 - **Everything else is around the hero**: title top left, maps, sound and controls top right, the hero's details on the right (right-aligned), the room and the buttons bottom left, the five small portraits at the bottom.
+- **The title**: SHROOM over RUSH, both starting at the left, then Puffcap (large, in front) and Bramblecap (small). No picture takes the place of a letter: people read "Shrom". The last thorn ends under the foot of the M, so a change to the font or the drawing needs a new size for the `svg` in `h1`.
 - **How hard a map is** stands under its name as a small badge: upright Barlow Medium on a slanted, tinted plate with an outline, all in the colour of the level (`.easy`, `.mid`).
 - **Names** float over the heroes, in a room only. Your own has a pencil and can be changed by a click. The portraits show initials, or the first two letters of a single word (`src/names.js`).
 - **Two players with one hero** stand there as twins, with red names, a red portrait and a red line that says who has to switch. Start is grey until then.

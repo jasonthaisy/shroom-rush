@@ -58,8 +58,9 @@ button:disabled{color:var(--soft);cursor:not-allowed}button:disabled::before,but
 /* the main menu: your hero in the middle of the picture (stage.js), everything else around */
 #menu{display:block;padding:0;overflow:hidden;background:linear-gradient(90deg,#10141cb0,#10141c00 36%,#10141c00 60%,#10141cd0),linear-gradient(0deg,#10141cb0,#10141c00 34%)}
 #menu>*{position:absolute}
-h1{left:calc(var(--u)*80);top:calc(var(--u)*64);font-size:calc(var(--u)*176);line-height:.8;text-transform:uppercase;letter-spacing:-.005em;color:#f6f8fc}
-h1 span{display:block}h1 span+span{margin-left:.32em}h1 svg{width:.72em;height:.72em;margin:0 .03em -.03em;transform:skewX(-6deg)}
+h1{left:calc(var(--u)*80);top:calc(var(--u)*64);font-size:calc(var(--u)*141);line-height:.8;text-transform:uppercase;letter-spacing:-.005em;color:#f6f8fc}
+/* Puffcap and Bramblecap after RUSH: this size puts the last thorn exactly under the foot of the M */
+h1 span{display:block}h1 svg{width:.906em;height:.652em;margin:0 0 -.01em .06em;overflow:visible;transform:skewX(-6deg)}
 #options{right:calc(var(--u)*80);top:calc(var(--u)*64);display:flex;flex-direction:column;align-items:flex-end;gap:calc(var(--u)*24)}
 #maps{display:flex;gap:calc(var(--u)*34)}
 .map{display:block;height:auto;padding:0 0 calc(var(--u)*8);text-align:right;color:var(--soft);border-bottom:max(2px,calc(var(--u)*4)) solid #0000}.map::before{display:none}
