@@ -861,11 +861,12 @@ function lobby() {
   $('scrubrow').classList.toggle('hidden', coop.guest());   // guests follow the host's setting
   $('start').classList.toggle('hidden', coop.guest());
   $('maps').classList.toggle('hidden', coop.guest());   // the host picks the map
-  $('start').textContent = coop.host() ? (coop.lobby ? 'Start co-op' : 'Restart co-op') : 'Play solo';
+  $('start').firstElementChild.textContent = coop.host() ? (coop.lobby ? 'Start co-op' : 'Restart co-op') : 'Play solo';
   $('room').classList.toggle('hidden', !inRoom);
-  $('roomcode').textContent = coop.code;
+  if ($('roomcode').textContent !== coop.code) { $('roomcode').textContent = coop.code; copied(''); }
   $('roomcount').textContent = `Room code · ${Math.max(1, Object.keys(coop.seats).length)} of ${MAX_PLAYERS} players`;
   if (inRoom) note(coop.why);
+  ui.lists();
 }
 // no co-op run starts while two players have the same hero; the lobby shows who
 function mayStart() {
@@ -925,6 +926,17 @@ async function connect(action) {
 }
 $('host').onclick = () => connect(() => coop.create());
 $('join').onclick = () => { if ($('code').value.trim().length === 5) connect(() => coop.join($('code').value)); else note('Room codes have 5 letters.', true); };
+let copiedFor = 0;
+function copied(words) {
+  clearTimeout(copiedFor);
+  $('copycode').classList.toggle('copied', words === 'Copied');
+  $('copycode').lastElementChild.textContent = words;
+  if (words) copiedFor = setTimeout(copied, 1600, '');
+}
+$('copycode').onclick = async () => {
+  try { await navigator.clipboard.writeText(coop.code); copied('Copied'); }
+  catch { getSelection().selectAllChildren($('roomcode')); copied('Could not copy'); }   // not allowed here: at least it is marked
+};
 $('leave').onclick = () => { coop.leave(); lobby(); note(''); };
 $('start').onclick = startRun;
 for (const b of document.querySelectorAll('.map')) b.onclick = () => { if (!coop.guest() && b.dataset.map !== game.mapId) loadMap(b.dataset.map); };

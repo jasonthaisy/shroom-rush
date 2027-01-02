@@ -9,7 +9,7 @@ WASD move · Mouse aim · Click fire · Right-click zoom · R reload · Q specia
 Sprinting lasts 5 seconds and refills in 4.5, after a 1 second pause. If you run out, you can't sprint for 2.5 seconds, and you have to press Shift again.
 
 ## Sound
-Use the **Sound** button on the main menu or pause screen to set overall, music and effects volume. M mutes. **Controls** on the main menu lists the keys; the pause screen shows them too.
+Use the **Sound** button on the main menu or pause screen to set overall, music and effects volume. M mutes. **Controls** on the main menu lists the keys; the pause screen shows them too. In the menus the up and down arrow keys and Enter work as well as the mouse.
 
 ## Classes (Q ability)
 - Thornguard (125 health, a bit slower): Bulwark Charge. Q gets the wide shield out and shows the way, a click charges, Q again puts it away. Steer it with the mouse: whatever the shield touches is pushed along, slides on when it comes off (a pile more than 3 units deep spills to the sides), and stays stunned until a second after it stops. Solo, it also does damage, once the monster has stopped.

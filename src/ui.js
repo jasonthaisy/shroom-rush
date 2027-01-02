@@ -142,14 +142,67 @@ export function createUI() {
     input.focus();
   }
 
+  // The lists of what you can do. One item is always chosen, by mouse, Tab or the arrow keys, and Enter does it. At first it is the
+  // top one; where that is hidden (a guest cannot start) none is, so that the bar does not point at leaving.
+  const shown = list => [...list.children].filter(x => !x.classList.contains('hidden'));
+  const button = item => item.matches('button') ? item : item.querySelector('button');
+  function choose(list, item) {
+    for (const x of list.children) x.classList.toggle('on', x === item);
+    list.classList.toggle('none', !item);
+    list.classList.toggle('off', !!item && button(item).disabled);
+    if (item) list.style.setProperty('--n', shown(list).indexOf(item));
+  }
+  const first = list => list.children[0].classList.contains('hidden') ? null : list.children[0];
+  for (const list of document.querySelectorAll('.list')) {
+    for (const item of list.children) {
+      item.addEventListener('pointerenter', () => {
+        const at = document.activeElement;
+        if (at.matches('button') && list.contains(at) && !item.contains(at)) at.blur();   // or Enter would do the one from before
+        choose(list, item);
+      });
+      item.addEventListener('focusin', () => choose(list, item));
+    }
+    const back = () => { const at = [...list.children].find(x => x.contains(document.activeElement)); if (at || !first(list)) choose(list, at || null); };
+    list.addEventListener('pointerleave', back);
+    list.addEventListener('focusout', () => setTimeout(() => { if (!list.matches(':hover')) back(); }));
+  }
+  addEventListener('keydown', e => {
+    const list = [...document.querySelectorAll('.list')].find(x => x.checkVisibility({ visibilityProperty: true })), at = document.activeElement;
+    if (!list || e.defaultPrevented || e.target.id === 'myname' || !$('dev').classList.contains('hidden')) return;
+    const chosen = list.querySelector('.on');
+    if (e.key === 'Enter' && !e.repeat && (at === document.body || at.id === 'code')) {
+      const item = at.id === 'code' ? $('joinrow') : chosen;
+      if (item) { e.preventDefault(); button(item).click(); }
+    }
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], all = shown(list).filter(x => !button(x).disabled);
+    if (!step || !all.length) return;
+    e.preventDefault();
+    const now = all.indexOf(chosen);
+    button(all[now < 0 ? (step > 0 ? 0 : all.length - 1) : (now + step + all.length) % all.length]).focus();
+  });
+
+  // a mouse click leaves no focus on a button, or Enter would press that one again instead of the chosen item
+  addEventListener('click', e => {
+    const b = e.target.closest?.('.screen button');
+    if (e.detail && b && b === document.activeElement) b.blur();
+  });
+
   const ui = {
     hero: 'guard',
+    // after items came or went: what was chosen stays, if it is still there
+    lists(fresh) {
+      for (const list of document.querySelectorAll('.list')) {
+        const on = list.querySelector('.on');
+        choose(list, !fresh && on && !on.classList.contains('hidden') ? on : first(list));
+      }
+    },
     show(state) {
       $('menu').classList.toggle('hidden', state !== 'menu');
       $('pause').classList.toggle('hidden', state !== 'paused');
       $('over').classList.toggle('hidden', state !== 'over');
       $('hud').classList.toggle('hidden', state === 'menu');
       $('hud').classList.toggle('dim', state !== 'playing');
+      ui.lists(true);
       if (state === 'menu') { $('splat').classList.remove('go'); $('splat').textContent = ''; }
     },
     message(t, time = 2.5) { $('msg').textContent = t; msgTime = time; },

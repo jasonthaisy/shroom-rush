@@ -1,4 +1,5 @@
-"""The HUD's one-colour pictures: assets/hud/guns.png (every gun from the side) and icons.png (the five Q abilities and the coin's mushroom).
+"""The HUD's one-colour pictures: assets/hud/guns.png (every gun from the side) icons.png (the five Q abilities and the coin's mushroom)
+and copy.png (the two small signs beside the room code).
 
 The game uses them as masks and colours them in style.css. The order of the cells must match HUD_GUNS and HUD_ICONS in src/ui.js.
 The guns are traced from the models in the scene, so run guns.py before this one (run.py does when it runs everything).
@@ -152,6 +153,26 @@ def mushroom():
     return c
 
 
+def sheets():
+    """Copy: a sheet in front of another. Bold, since it is shown at a sixth of this size or less."""
+    c = Cell(128, 128)
+    def sheet(x, y, grow, ink):
+        c.poly([(x - grow, y - grow), (x + 66 + grow, y - grow), (x + 66 + grow, y + 78 + grow), (x - grow, y + 78 + grow)], ink)
+    sheet(48, 12, 0, True)
+    sheet(48, 12, -12, False)
+    sheet(14, 38, 9, False)
+    sheet(14, 38, 0, True)
+    return c
+
+
+def tick():
+    """Copied."""
+    c = Cell(128, 128)
+    c.line((20, 68), (50, 98), 17)
+    c.line((50, 98), (108, 32), 17)
+    return c
+
+
 def save(name, cells, across):
     """A white picture whose alpha is the shape. Cells lie side by side (across) or one below the other."""
     alpha = np.concatenate([c.pixels() for c in cells], 1 if across else 0)
@@ -168,3 +189,4 @@ def save(name, cells, across):
 
 save('guns', [gun(n) for n in GUNS], False)
 save('icons', [charge(), arrows(), flake(), dash(), turret(), mushroom()], True)
+save('copy', [sheets(), tick()], True)

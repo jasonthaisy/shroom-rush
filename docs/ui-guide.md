@@ -54,9 +54,12 @@ All in `style.css`, from "The HUD" on; the markup is `#hud` in `index.html`, the
 - **Everything else is around the hero**: title top left, maps, sound and controls top right, the hero's details on the right (right-aligned), the room and the buttons bottom left, the five small portraits at the bottom.
 - **The title**: SHROOM over RUSH, both starting at the left, then Puffcap (large, in front) and Bramblecap (small). No picture takes the place of a letter: people read "Shrom". The last thorn ends under the foot of the M, so a change to the font or the drawing needs a new size for the `svg` in `h1`.
 - **How hard a map is** stands under its name as a small badge: upright Barlow Medium on a slanted, tinted plate with an outline, all in the colour of the level (`.easy`, `.mid`).
+- **The room code** is copied by a click anywhere on it. The small sign beside it (two sheets, `assets/hud/copy.png` from `hud.py`) says so and turns into a tick for a moment. Without the picture a click still copies.
 - **Names** float over the heroes, in a room only. Your own has a pencil and can be changed by a click. The portraits show initials, or the first two letters of a single word (`src/names.js`).
 - **Two players with one hero** stand there as twins, with red names, a red portrait and a red line that says who has to switch. Start is grey until then.
-- **Buttons** are letters on a slanted see-through shape. One per screen (Play, Resume, Done, Play again) is solid and light. Selected is a bright outline, or a line under a map's name.
+- **What you can do is a list** (`.list` and `.item` in `style.css`, the choosing in `src/ui.js`): Play solo, Host co-op and Join; Start co-op and Leave room; Resume, Sound and Main menu; Play again and Main menu. Only letters, upright, left-aligned and all of one size. They are the only upright Barlow Condensed in the menus: titles, maps, the room code and the waiting line are italic.
+- **A grey-white bar marks the chosen item**: from the edge of the window, fading out to the right, and the letters on it turn dark and a little larger. It slides to whatever the mouse, Tab or the arrow keys choose, and Enter does it. One item is always chosen, at first the top one. So the main action needs no size of its own. A guest's list begins without the bar, since leaving is all it offers. While Start is locked the bar is dark and the letters grey.
+- **Sound and Controls on the main menu, and Done, stay buttons**: letters on a slanted see-through shape; Done is solid and light. A line under a map's name marks the chosen map.
 - **Pause, sound, controls and game over** are one family: a column on the left, the list of keys on the right, clear of the HUD, which stays visible behind them. Sound and controls replace the screen they were opened from (`ui.panel`).
 - **Volume** looks like the health bar, one block for every 5%.
 
@@ -71,7 +74,7 @@ All in `style.css`, from "The HUD" on; the markup is `#hud` in `index.html`, the
 
 ## Checks
 
-- `tools/bench/run.sh <folder outside the repo> new hud`: `bad` and `errors` must be empty. Also with `miss` instead of `new`. The same for the menus and the names: `run.sh <folder> new menu local`.
+- `tools/bench/run.sh <folder outside the repo> new hud`: `bad` and `errors` must be empty. Also with `miss` instead of `new`. The same for the menus and the names: `run.sh <folder> new menu local`. For the lists, by mouse and keys: `run.sh <folder> new lists local`.
 - Look at 1920 x 1080, 1366 x 700 and about 1000 x 560.
 - `OLD=HEAD tools/bench/recheck.sh <folder outside the repo>` before a commit.
 - Test with silly numbers. The first health bar drew one block per 25 health, and froze the game when a test gave a player a billion. It now stops at 40 blocks.

@@ -74,12 +74,14 @@
   </div>
   <div id="actions">
     <p id="netnote"></p>
-    <div id="room" class="hidden"><span id="roomcount"></span><b id="roomcode"></b></div>
-    <button id="start" class="main">Play solo</button>
+    <div id="room" class="hidden"><span id="roomcount"></span><button id="copycode" title="Copy the code"><b id="roomcode"></b><i></i><small role="status"></small></button></div>
     <span id="waiting" class="hidden">Waiting for the host to start…</span>
-    <button id="host">Host co-op</button>
-    <span id="joinrow" class="row"><span class="field"><input id="code" maxlength="5" placeholder="CODE" aria-label="Room code" autocomplete="off"></span><button id="join">Join</button></span>
-    <button id="leave" class="hidden">Leave room</button>
+    <div class="list">
+      <button id="start" class="item"><span>Play solo</span></button>
+      <button id="host" class="item"><span>Host co-op</span></button>
+      <span id="joinrow" class="item"><button id="join"><span>Join</span></button><span class="field"><input id="code" maxlength="5" placeholder="CODE" aria-label="Room code" autocomplete="off"></span></span>
+      <button id="leave" class="item hidden"><span>Leave room</span></button>
+    </div>
   </div>
   <div id="pick"><p id="clash" class="hidden"></p><div id="heroes"></div></div>
   <div id="extras">
@@ -88,7 +90,7 @@
     <span id="best"></span>
   </div>
 </div>
-<div id="pause" class="screen hidden"><h2>Paused</h2><button id="resume" class="main">Resume</button><button class="soundbtn">Sound</button><button id="quit">Main menu</button><div class="keylist"></div></div>
+<div id="pause" class="screen hidden"><h2>Paused</h2><div class="list"><button id="resume" class="item"><span>Resume</span></button><button class="soundbtn item"><span>Sound</span></button><button id="quit" class="item"><span>Main menu</span></button></div><div class="keylist"></div></div>
 <div id="sound" class="screen hidden">
   <h2>Sound</h2>
   <label>Overall <input type="range" min="0" max="100" data-volume="all"><output></output></label>
@@ -98,7 +100,7 @@
   <p>M mutes everything</p>
 </div>
 <div id="controls" class="screen hidden"><h2>Controls</h2><button id="keysdone" class="main">Done</button><div class="keylist"></div></div>
-<div id="over" class="screen hidden"><h2>You got sleepy…</h2><div id="result"></div><div class="row"><button id="again" class="main">Play again</button><button id="tomenu">Main menu</button></div></div>
+<div id="over" class="screen hidden"><h2>You got sleepy…</h2><div id="result"></div><div class="list"><button id="again" class="item"><span>Play again</span></button><button id="tomenu" class="item"><span>Main menu</span></button></div></div>
 
 
 <div id="dev" class="screen hidden">
