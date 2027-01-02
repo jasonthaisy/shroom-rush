@@ -46,7 +46,7 @@ Then open http://localhost:8000.
 `src/economy.js` holds the rules for coins and ammo prices. `experimental` is the default: hits pay nothing, a defeated monster pays 25% more and its coins are split by damage dealt, and ammo costs 500 (1000 for the strongest guns). `classic` is the old economy. Add `?economy=classic` to the address to play it, or change `DEFAULT_ECONOMY` for everyone. In co-op the host's economy counts.
 
 ## Dev mode (localhost only)
-Press Shift + ` to start at any wave, class, economy and coin amount. Add `?debug` to the address for test keys: K coins, N clear wave, B King Truffle, V Big Slime, J Puffbee, L Snowdrop, O Peekamole, C King Slime. Neither works on the live site.
+Press Shift + ` to start at any wave, class, economy and coin amount. In such a run no wave starts by itself: press . when you are ready. Add `?debug` to the address for test keys: K coins, N clear wave, B King Truffle, V Big Slime, J Puffbee, L Snowdrop, O Peekamole, C King Slime. Neither works on the live site.
 
 ## Credits
 - Monsters, heroes, guns, scenery, effects and the pictures in the HUD: made for this game in Blender (scripts in `tools/blender`); ground and wall patterns are painted in code

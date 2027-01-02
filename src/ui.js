@@ -256,7 +256,7 @@ export function createUI() {
       $('hitmark').style.opacity = hitTime > 0 ? 1 : 0;
       const p = g.player, gun = g.guns[g.slot];
       text('wave', Math.max(1, g.waves.wave));
-      text('left', g.waves.active ? `${g.waves.left()} left` : `Next in ${Math.ceil(g.waves.rest)}`);
+      text('left', g.waves.active ? `${g.waves.left()} left` : Number.isFinite(g.waves.rest) ? `Next in ${Math.ceil(g.waves.rest)}` : g.coop.guest() ? 'Waiting for host' : 'Press . to start');   // no end: a dev run (a guest gets null)
       healthBar(dt, p);
       coins(dt, g);
       guns(g);

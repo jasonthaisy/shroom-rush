@@ -796,6 +796,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE') nearby()?.act();
   if (e.code === 'KeyF') game.items.use();
   if (onLocalhost && game.devRun && e.code === 'KeyI') { const k = Object.keys(ITEMS); game.items.give(k[(k.indexOf(game.items.held) + 1) % k.length]); }
+  if (onLocalhost && game.devRun && e.code === 'Period' && !game.waves.active) game.waves.start();
   if (e.code === 'Digit1') swap(0);
   if (e.code === 'Digit2') swap(1);
   if (e.code === 'KeyP') setState('paused');

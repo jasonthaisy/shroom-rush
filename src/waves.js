@@ -94,6 +94,7 @@ export function createWaves(game) {
 
   w.update = dt => {
     if (!w.active) {
+      if (game.devRun) { w.rest = Infinity; return; }   // dev mode: the next wave waits for the . key (see main.js)
       w.rest -= dt;
       if (w.rest <= 0) w.start();
       return;
