@@ -10,6 +10,7 @@ import { poolMaterial, poolMesh, warnRing } from './hazards.js';
 import { hasProps } from './props.js';
 import { TYPES } from './monsters.js';
 import { wideShield, shoved, shoveCame, canShove } from './bulwark.js';
+import { castLook, showBlast, BLASTS } from './casts.js';
 import { sfx } from './audio.js';
 import { GUNS, launchVolley } from './weapons.js';
 import { freeName, savedName, saveName, cleanName } from './names.js';
@@ -47,8 +48,25 @@ export function createCoop(game, hooks) {
   function undress(m) {
     if (!m.model) return;
     m.model.anim.stop();
+    endCast(m);
     game.scene.remove(m.model.hero.root);
     m.model = null;
+  }
+  function endCast(m) {
+    m.model?.cast?.end();
+    if (m.model) m.model.cast = null;
+  }
+  // m.cast too, or the one from the last run would show until the next message
+  c.clearCasts = () => c.mates.forEach(m => { endCast(m); m.cast = null; });
+  c.undressAll = () => { c.clearCasts(); c.mates.forEach(undress); };
+  // the arrow rain, decoy or turret of a teammate
+  function showCast(m, dt) {
+    const at = m.cast, model = m.model;
+    if (model.cast && (!at || at[0] !== model.castAt[0] || at[1] !== model.castAt[1])) endCast(m);
+    if (!at) return;
+    if (!model.cast) { model.cast = castLook[m.hero]?.(game.scene, game.map, ...at); model.castAt = at; }
+    model.cast?.turn(at[2]);
+    model.cast?.update(dt);
   }
   function animateMates(dt) {
     for (const m of c.mates.values()) {
@@ -61,6 +79,7 @@ export function createCoop(game, hooks) {
       hero.root.rotation.y = m.yaw;
       game.looks.show(hero.root, m.down ? null : m.fx, dt);
       const bulwark = m.down ? 0 : m.bulwark || 0;
+      showCast(m, dt);
       m.model.wide.update(dt, bulwark, game.map, m.pos, m.yaw);
       if (m.down) anim.sleep(dt);
       else anim.update(dt, { speed: moved > 0.05 ? 6 : 0, forward: 1, side: 0, pitch: m.pitch, air: m.pos.y - game.map.heightAt(m.pos.x, m.pos.z), vy: m.want.y - m.pos.y, reload: 0, brave: m.brave, bulwark, charge: bulwark === 2 });
@@ -70,12 +89,12 @@ export function createCoop(game, hooks) {
   // ---------- shared helpers ----------
   const me = () => {
     const p = game.player;
-    return { hero: p.info.id, x: round(p.pos.x), y: round(p.pos.y), z: round(p.pos.z), yaw: round(p.yaw), pitch: round(p.pitch), down: !!p.down, brave: p.sprint || p.dash || p.brave > 0 ? 1 : 0, bulwark: p.bulwark || 0, gun: game.guns[game.slot].id, lure: (game.ability.lure || game.items?.lure) ? [(game.ability.lure || game.items.lure).x, (game.ability.lure || game.items.lure).z] : null, item: game.items?.held || null, fx: p.prank?.fx || null, fz: p.perks?.fizz ? 1 : 0 };
+    return { hero: p.info.id, x: round(p.pos.x), y: round(p.pos.y), z: round(p.pos.z), yaw: round(p.yaw), pitch: round(p.pitch), down: !!p.down, brave: p.sprint || p.dash || p.brave > 0 ? 1 : 0, bulwark: p.bulwark || 0, cast: game.ability.cast()?.map(round) || null, gun: game.guns[game.slot].id, lure: (game.ability.lure || game.items?.lure) ? [(game.ability.lure || game.items.lure).x, (game.ability.lure || game.items.lure).z] : null, item: game.items?.held || null, fx: p.prank?.fx || null, fz: p.perks?.fizz ? 1 : 0 };
   };
   function apply(m, s) {
     if (m.hero !== s.hero) { m.hero = s.hero; undress(m); }
     m.want.set(s.x, s.y, s.z);
-    Object.assign(m, { yaw: s.yaw, pitch: s.pitch, down: s.down, brave: !!s.brave, bulwark: s.bulwark || 0, gun: s.gun, fx: s.fx || null, fizz: !!s.fz, item: s.item || null, lure: s.lure ? new THREE.Vector3(s.lure[0], 0, s.lure[1]) : null });
+    Object.assign(m, { yaw: s.yaw, pitch: s.pitch, down: s.down, brave: !!s.brave, bulwark: s.bulwark || 0, cast: s.cast || null, gun: s.gun, fx: s.fx || null, fizz: !!s.fz, item: s.item || null, lure: s.lure ? new THREE.Vector3(s.lure[0], 0, s.lure[1]) : null });
   }
 
   // ---------- who is who: a name, and one hero per player ----------
@@ -186,6 +205,7 @@ export function createCoop(game, hooks) {
         if (d.t === 'shothit') { const s = game.monsters.shots.find(x => x.id === d.id && x.shootable); if (s) game.monsters.onShotHit(s); }
         if (d.t === 'volley') { drawVolley(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
         if (d.t === 'shot') { drawShot(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
+        if (d.t === 'blast') { drawBlast(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
         if (d.t === 'itemfx') { hooks.itemFx(d); for (const other of c.mates.keys()) if (other !== id) link.send(other, d); }
         if (d.t === 'swap' && !m.down) hooks.swap(m, d.kind);
         if (d.t === 'toss') hooks.tossed(m.want, d.kind);
@@ -223,7 +243,7 @@ export function createCoop(game, hooks) {
       t: 'snap',
       mon: list.map(m => [m.id, m.type, round(m.pos.x), round(m.pos.y), round(m.pos.z), round(m.hp), m.state, m.hidden ? 1 : 0, round(m.stateT), round(m.stun || 0), m.airborne ? 1 : 0, round(m.squash), m.maxHp, m.out ? [game.map.spawns.indexOf(m.out.s), round(m.out.d), round(m.out.side)] : 0, round(m.ice || 0), round(m.mark || 0), shoveState(m)]),
       wave: w.wave, active: w.active, rest: round(w.rest), left: w.left(),
-      players: [['host', me()], ...[...c.mates].map(([id, m]) => [id, { hero: m.hero, x: m.want.x, y: m.want.y, z: m.want.z, yaw: m.yaw, pitch: m.pitch, down: m.down, brave: m.brave ? 1 : 0, bulwark: m.bulwark || 0, gun: m.gun, lure: null, item: m.item || null, fx: m.fx }])],
+      players: [['host', me()], ...[...c.mates].map(([id, m]) => [id, { hero: m.hero, x: m.want.x, y: m.want.y, z: m.want.z, yaw: m.yaw, pitch: m.pitch, down: m.down, brave: m.brave ? 1 : 0, bulwark: m.bulwark || 0, cast: m.cast || null, gun: m.gun, lure: null, item: m.item || null, fx: m.fx }])],
       boards: game.map.spawns.map(s => s.boards),
       chests: game.chests.snap(),
       // [x, y, z, look, id, shootable, heading]: heading (unit vector) only for shots that point somewhere (planes, pecks)
@@ -302,6 +322,7 @@ export function createCoop(game, hooks) {
     if (d.t === 'item') hooks.gotItem(d.kind);
     if (d.t === 'taken') game.chests.taken(d);
     if (d.t === 'chestno') game.chests.refund(d.i);
+    if (d.t === 'blast') drawBlast(d);
     if (d.t === 'itemfx') hooks.itemFx(d);
     if (d.t === 'menu') { c.lobby = true; clearDrops(); hooks.toMenu(); }
   }
@@ -362,6 +383,14 @@ export function createCoop(game, hooks) {
   c.shot = (a, b, color) => {
     if (!c.on() || c.lobby || !link) return;
     const d = { t: 'shot', a: [round(a.x), round(a.y), round(a.z)], b: [round(b.x), round(b.y), round(b.z)], c: color };
+    if (c.host()) link.all(d); else link.send(d);
+  };
+
+  // Starcaller's ice and the decoy's burst: only the look, the user's own game freezes and marks
+  const drawBlast = d => { if (BLASTS[d.k] && game.map && game.state !== 'over') showBlast(game, d.k, d.x, d.z); };
+  c.blast = (kind, x, z) => {
+    if (!c.on() || c.lobby || !link) return;
+    const d = { t: 'blast', k: kind, x: round(x), z: round(z) };
     if (c.host()) link.all(d); else link.send(d);
   };
 

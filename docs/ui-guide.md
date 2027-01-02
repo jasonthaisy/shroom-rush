@@ -20,7 +20,7 @@ The game is the picture, and the UI is light lettering on top of it. Modern and 
    | Colour | Means |
    |---|---|
    | grey-white `#eef1f6` | everything ordinary, health |
-   | ice blue `#8fdcff` | shield, ability charging, power-ups |
+   | ice blue `#8fdcff` | shield, ability charging, power-ups; on the ground: what an ability would do, for every hero (a click confirms) |
    | gold `#ffcf4a` | coins, an ability that is running |
    | red `#ff6a50` | locked or wrong |
    | green `#7fdc6a`, orange `#ffab3d` | how hard a map is: Easy, Intermediate (main menu only) |

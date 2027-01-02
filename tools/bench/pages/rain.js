@@ -31,8 +31,6 @@ try{while(!window.game||!window.booted)await new Promise(r=>setTimeout(r,50));
  // holding fire while pressing Q, pause, nap
  g.ability.wait=0;mouse('mousedown');q();C.holdStops=!g.mouse.fire&&g.ability.aiming;mouse('mouseup');g.setState('paused');C.pausePutsAway=!g.ability.aiming&&!ring();g.setState('playing');
  g.player.down=true;q();C.notAsleep=!g.ability.aiming;g.player.down=false;
- // other heroes: still at once
- g.ui.hero='mage';g.newGame();g.setState('playing');q();C.othersAtOnce=g.ability.active&&g.ability.wait>0;
  // never where she cannot walk to
  const clear=(M,r)=>{const p=g.player,c=g.camera.position,{x,y,z}=c.clone().addScaledVector(p.lookDir(),c.distanceTo(p.pos.clone().setY(p.pos.y+1.6))),f=M.heightAt(r.x,r.z)+.3;for(let n=0;n<=6;n++){const e=f+(y-f)*n/6;let ok=true;for(let k=1;k<=200&&ok;k++){const t=k/200,X=x+(r.x-x)*t,Z=z+(r.z-z)*t,Y=y+(e-y)*t;ok=!M.stopsShot(X,Y,Z)&&Y<M.ceilingAt(X,Z);}if(ok)return true;}return false;};
  for(const id of['town','mansion']){start(id);const M=g.map,f=v=>Math.floor((v+160)/2),s=new Uint8Array(25600),b=g.player.pos.clone(),l=[f(b.z)*160+f(b.x)];s[l[0]]=1;

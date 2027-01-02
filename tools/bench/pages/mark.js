@@ -15,7 +15,7 @@ try{const until=async(f,n)=>{const T=performance.now();while(!f()){if(performanc
  g.mapId='town';g.ui.hero='rogue';g.newGame();g.setState('playing');quiet();
  let m=spawn('puffcap',0,-9);m.hp=1;let a=g.coins;g.hitMonster(m,10,false);S.coins=g.coins-a;C.noExtraCoins=S.coins===75;
  quiet();const p=g.player.pos.clone();m=spawn('puffcap',2,0);const boss=spawn('king',-3,0),far=spawn('puffcap',0,14);
- g.ability.wait=0;C.cast=g.ability.use();
+ g.ability.wait=0;C.cast=g.ability.use()&&(!g.ability.aiming||g.ability.fire());
  for(const x of[m,boss,far])x.stun=99;
  for(let t=0;t<2.9;t+=.02)g.ability.update(.02);C.notYet=!m.mark;
  for(const x of[m,boss,far])x.stun=0;
@@ -28,7 +28,7 @@ try{const until=async(f,n)=>{const T=performance.now();while(!f()){if(performanc
  S.lasted=+t.toFixed(2);C.lasted=near(t,3.5);C.woke=near(S.woke,.5);S.after=loss(m,()=>g.hitMonster(m,100,false,false,gun));C.over=near(S.after,100);
  // how long each lure lasts, the toy from its landing
  const lured=(step,src)=>{let n=0;while(!src.lure&&n<400){step(.02);n++;}let t=0;while(src.lure&&t<20){step(.02);t+=.02;}return+t.toFixed(2);};
- quiet();g.ability.wait=0;g.ability.use();S.decoyTime=lured(d=>g.ability.update(d),g.ability);C.decoyTime=near(S.decoyTime,3);
+ quiet();g.ability.wait=0;g.ability.use();g.ability.aiming&&g.ability.fire();S.decoyTime=lured(d=>g.ability.update(d),g.ability);C.decoyTime=near(S.decoyTime,3);
  g.items.give('squeak');g.items.use();S.toyTime=lured(d=>g.items.update(d),g.items);C.toyTime=near(S.toyTime,9);
  // picture
  quiet();g.player.pos.set(0,0,9);g.player.hero.root.visible=false;const row=[spawn('puffcap',-3.4,-5),spawn('stump',-1.6,-5),spawn('puffcap',1.6,-5),spawn('stump',3.4,-5)];

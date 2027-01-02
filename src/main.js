@@ -183,7 +183,7 @@ function newGame() {
   game.waves = createWaves(game);
   Object.assign(game, { coins: game.economy.start, guns: [], slot: 0, reloading: 0, cooldown: 0, burstLeft: 0, burstWait: 0, wind: 0, windLock: false, windClick: 0, power: { double: 0, instant: 0 }, drops: [], poofs: 0, devRun: false, prompt: '', flowTimer: 0, area: game.map.firstArea || 'square' });
   game.ability?.clear();
-  coop?.mates.forEach(x => x.model = (x.model && (x.model.anim.stop(), scene.remove(x.model.hero.root)), null));
+  coop?.undressAll();
   game.ability = createAbility(game, ui.hero);
   game.guns = [newGun('acorn')];
   game.player.equip('acorn');
@@ -216,6 +216,8 @@ function setState(state) {
   game.wind = 0;
   if (state !== 'playing') {
     if (game.ability?.aiming) game.ability.clear();
+    if (state !== 'paused') { game.ability?.clear(); coop?.clearCasts(); }   // the run is over: no rain, turret or decoy stays behind
+    if (state === 'menu') fx.clear();   // nothing moves there, so a dome or a puff would hang in the air
     if (document.pointerLockElement) document.exitPointerLock();
     if (state === 'paused' || state === 'menu') suspendAudio();
   }

@@ -14,9 +14,9 @@ Use the **Sound** button on the main menu or pause screen to set overall, music 
 ## Classes (Q ability)
 - Thornguard (125 health, a bit slower): Bulwark Charge. Q gets the wide shield out and shows the way, a click charges, Q again puts it away. Steer it with the mouse: whatever the shield touches is pushed along, slides on when it comes off (a pile more than 3 units deep spills to the sides), and stays stunned until a second after it stops. Solo, it also does damage, once the monster has stopped.
 - Arrowleaf (100 health, 35% more damage beyond 12 units): Arrow Rain. Q shows where it will fall, a click lets it rain there, Q again puts it away
-- Starcaller (100 health): Frost Nova. Freezes everything nearby, with little damage, every 10 seconds.
-- Quickfinger (75 health, faster): Shadow Dash. Blinks ahead and leaves a decoy that lures monsters. After 3 seconds it bursts: no damage, but everything near it is stunned for half a second and marked for 3.5 seconds. Everyone's shots do 10% more damage to marked monsters.
-- Tinker (100 health, wakes teammates in 1.5 seconds instead of 2.5, and at full health instead of half): Buddy Turret
+- Starcaller (100 health): Frost Nova. Q shows how far it reaches, a click freezes everything in there, Q again puts it away. With little damage, every 10 seconds.
+- Quickfinger (75 health, faster): Shadow Dash. Q shows where she would land (up to 10 units away, where the crosshair is, never through a wall), a click dashes there, Q again puts it away. She leaves a decoy that lures monsters. After 3 seconds it bursts: no damage, but everything near it is stunned for half a second and marked for 3.5 seconds. Everyone's shots do 10% more damage to marked monsters.
+- Tinker (100 health, wakes teammates in 1.5 seconds instead of 2.5, and at full health instead of half): Buddy Turret. Q shows it where the crosshair is, up to 10 units away, a click places it, Q again puts it away
 
 Clear wave 10 to reveal a new land north of the Old Mill.
 

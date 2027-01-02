@@ -347,6 +347,8 @@ tools/bench/run.sh "$W" new sight 'views=6000&seed=5' && python3 tools/bench/sig
 | Names during a run | `nametags` with `local` | `bad` is empty; a picture of a typed name over a hero |
 | The Mystery Chest | `chest` with `local` | solo, stealing, two buyers at once and a late joiner; pictures of every phase |
 | Thornguard's charge (`src/bulwark.js`) | `bulwark` with `local`, and again with `local&lag=80` | every entry of `checks` is true: keys, smooth push, damage only after the stop, walls, a guest who charges |
+| Arrow rain, decoy, turret and ice of a teammate (`src/casts.js`) | `casts`, `castend` and `blasts` with `local` | every entry of `checks` is true: host, guest and another guest see them, and no aiming; picture |
+| What Starcaller, Quickfinger and Tinker see while aiming (`src/aim.js`) | `aims`; `dash` for where she may land | every entry of `checks` is true: keys, the preview is where it happens, nothing behind walls; pictures |
 | The Shield, or items in the chest | `shield` with `local` | `failed` is empty: damage, odds, full hands, guest, late joiner, stealing |
 | The evil mushroom doll, or where the chest can go | `doll` with `local` | odds, every spot free and reachable, sealed parts left out, host and guest agree; pictures of the doll and of every spot |
 | Everything, always | `play` | `grid` and `gridOpen` equal on `new` and `miss`, always; equal to `old` too, unless you added or removed a prop with collision: then the number of blocked cells differs by exactly yours. Memory level |

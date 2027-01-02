@@ -117,25 +117,34 @@ export function makeHero(id, copy) {
 }
 
 // Quickfinger's double for the Shadow Dash: herself as a violet shadow, waving at the monsters. There is only ever one, used again
-// for every dash. Without her sculpted file there is none, and abilities.js draws the simple shape.
+// for every dash, and in blue to show where she would land (`aim`). Without her sculpted file there is none, and casts.js draws the simple shape.
 let decoy = null;
-export function makeDecoy() {
+const SHADOW = new THREE.Vector4(0.2, 0.13, 0.75, 0.85), ICE = new THREE.Vector4(0.04, 0.42, 1, 1);   // and how much of her own colours it hides
+export function makeDecoy(aim = false) {
   if (!cache.rogue.painted) return null;
   if (!decoy) {
     const hero = makeHero('rogue', true), anim = createHeroAnimator(hero);
-    const ghost = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.8 });
+    const ghost = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.8 }), tone = { value: SHADOW };
     ghost.onBeforeCompile = s => {
       addGlow(s);
-      s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.13, 0.75) * (0.3 + dot(diffuseColor.rgb, vec3(0.5))), 0.85);`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.35;');
+      s.uniforms.tone = tone;
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 tone;').replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, tone.rgb * (0.3 + dot(diffuseColor.rgb, vec3(0.5))), tone.a);`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (tone.a == 1.0) totalEmissiveRadiance = vec3(0.0);\ntotalEmissiveRadiance += diffuseColor.rgb * 0.35;');
       if (hero.model.scene.userData.drawn) addFace(s, 'rogue', hero.mood);   // last, so that the violet falls on the face too
     };
     ghost.customProgramCacheKey = () => 'ghost';
     hero.root.traverse(o => { if (o.isMesh) { o.material = ghost; o.castShadow = false; } });
-    decoy = { root: hero.root, wave(dt) { anim.cheer(); anim.update(dt, { speed: 0, forward: 0, side: 0, pitch: 0, air: 0, vy: 0, reload: 0 }); hero.body.position.y = 0; } };
+    const still = { speed: 0, forward: 0, side: 0, pitch: 0, air: 0, vy: 0, reload: 0 };
+    decoy = { root: hero.root, ghost, tone,
+      wave(dt) { anim.cheer(); this.stand(dt); },
+      stand(dt) { anim.update(dt, still); hero.body.position.y = 0; } };
   }
-  decoy.wave(0.3);
+  decoy.root.visible = true;
+  decoy.ghost.opacity = aim ? 0.78 : 0.8;
+  decoy.tone.value = aim ? ICE : SHADOW;
+  if (aim) decoy.stand(2);   // long enough to stop waving
+  else decoy.wave(0.3);
   return decoy;
 }
 

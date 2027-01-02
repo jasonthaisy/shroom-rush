@@ -8,7 +8,7 @@ for(const id of only?[only]:['town','mansion']){g.mapId=id;g.newGame();g.setStat
  // every cell she can walk or drop to from here with the gates shut
  const C=v=>Math.floor((v+160)/2),reach=(x,z)=>{const s=new Uint8Array(25600),q=[C(z)*160+C(x)];s[q[0]]=1;for(const k of q)for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const i=k%160+a,j=(k/160|0)+b;if(!m.blocked(i,j)&&!s[j*160+i]){s[j*160+i]=1;q.push(j*160+i);}}return s;};
  let zones=[];const zoneAt=(x,z)=>{const k=C(z)*160+C(x);let s=zones.find(s=>s[k]);if(!s)zones.push(s=reach(x,z));return s;};
- const dash=(x,z,yaw)=>{p.pos.set(x,m.heightAt(x,z),z);p.yaw=yaw;a.wait=0;a.use();a.clear();return p.pos;};
+ const dash=(x,z,yaw)=>{p.pos.set(x,m.heightAt(x,z),z);p.yaw=yaw;p.pitch=0;p.camK=undefined;p.update(.001,{},m,false);p.pos.set(x,m.heightAt(x,z),z);a.wait=0;a.use();a.aiming&&a.fire();a.clear();return p.pos;};
  m.gates.forEach((q,n)=>{const seen=new Set();
   for(let x=q.x0-2.75;x<=q.x1+2.75;x+=.5)for(let z=q.z0-2.75;z<=q.z1+2.75;z+=.5){
    if(m.solidAt(x,z))continue;const s={x,z,y:m.heightAt(x,z)};m.collide(s,.45);const key=f(s.x)+','+f(s.z);if(seen.has(key)||m.solidAt(s.x,s.z))continue;seen.add(key);

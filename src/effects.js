@@ -142,7 +142,9 @@ export function shieldItem() {
 }
 
 // ---------- abilities ----------
-const aimPaint = new THREE.MeshBasicMaterial({ color: 0xd8ff90, transparent: true, opacity: 0.6, depthWrite: false });
+// everything you see while aiming an ability has this colour
+const ICE = 0x8fdcff;
+const aimPaint = new THREE.MeshBasicMaterial({ color: ICE, transparent: true, opacity: 0.6, depthWrite: false });
 // where the arrow rain falls: a circle of 5
 export function rainRing(preview) {
   const g = new THREE.Group();
@@ -154,9 +156,28 @@ export function rainRing(preview) {
 }
 
 // where the Bulwark Charge goes: 1 unit of the lane, and the arrows that run along it. bulwark.js lays them out
-const ICE = 0x8fdcff;
 export const laneTile = () => glass('lane_tile', new THREE.BoxGeometry(4.4, 0.04, 1).translate(0, 0, 0.5), ICE, hasProps('lane_tile') ? 1 : 0.35);
 export const laneArrow = () => glass('lane_arrow', new THREE.BoxGeometry(2, 0.04, 0.35), ICE, hasProps('lane_arrow') ? 1 : 0.8);
+
+// the marks of aim.js: a piece of Starcaller's circle (1 long along z, x points out), a ring of 1, a step of the trail
+export const reachPiece = () => glass('aim_reach', new THREE.BoxGeometry(0.26, 0.04, 0.8).translate(0, 0, 0.5), ICE, hasProps('aim_reach') ? 1 : 0.8);
+export const aimRing = () => glass('aim_ring', new THREE.RingGeometry(0.88, 1, 24).rotateX(-Math.PI / 2), ICE, hasProps('aim_ring') ? 1 : 0.8);
+export const aimDash = () => glass('aim_dash', new THREE.BoxGeometry(0.2, 0.04, 0.5), ICE, hasProps('aim_dash') ? 1 : 0.8);
+
+// a thing that is not there yet: blue and see-through, with its light and shade. Returns its paint
+const ghostPaint = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true });
+ghostPaint.onBeforeCompile = s => {
+  s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    diffuseColor.rgb = vec3(0.06, 0.4, 1.0) * (0.45 + 0.9 * dot(diffuseColor.rgb, vec3(0.333)));`)
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.45;');
+};
+ghostPaint.customProgramCacheKey = () => 'notyet';
+export function ghostly(thing) {
+  let paint = ghostPaint;
+  thing.traverse(o => { if (o.isMesh && !o.geometry.attributes.color) paint = aimPaint; });   // the simple shapes
+  thing.traverse(o => { if (o.isMesh) { o.material = paint; o.castShadow = false; } });
+  return paint;
+}
 
 // the buddy turret; userData.head turns towards its target
 export function buddyTurret() {
