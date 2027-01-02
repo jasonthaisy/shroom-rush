@@ -7,8 +7,9 @@ import { discard, fizzBand } from './effects.js';
 import { frost, markLook, thawLook } from './frost.js';
 import { SPORES, BOMB, PATCH, CONFETTI_BOMB, SLIME, poolMesh, warnRing } from './hazards.js';
 import { slide, dizzyLook, dizzyStars } from './bulwark.js';
+import { createShockwaves } from './shockwaves.js';
 import { addGrumpTypes, grumpyTrick, snowWallMesh } from './grumpy.js';
-import { CONFETTI, FUNHOUSE_KINDS, funhouseTrick, funhouseScale, funhouseHurt, crackOpen, funhouseWorld, hideArena, lookMesh, calmPlane } from './funhouse.js';
+import { CONFETTI, FUNHOUSE_KINDS, funhouseTrick, funhouseScale, funhouseHurt, crackOpen, funhouseFx, lookMesh, calmPlane } from './funhouse.js';
 
 export const TYPES = {
   puffcap: { hp: 70, speed: 2.4, dmg: 14, r: 0.6, head: [1.0, 0.55], body: [0.4, 0.45], color: 0xa98ad8, coins: 60 },
@@ -60,7 +61,8 @@ const MAX_SUMMONED = 4;   // King Slime's summoned slimes alive at once
 
 export function createMonsters(scene, map, fx) {
   const rules = { scrub: false };   // scrub mode: every monster goes home on its second damaging hit
-  funhouseWorld(map);
+  funhouseFx(fx);
+  const shock = createShockwaves(scene, map);
   // Rubber Band Fizz: the shove (host only) is 2.1 units over 0.2 s with a hop; the slingshot look (0.4 s) runs everywhere
   const bands = [];
   const FIZZ_SIZE = 0.7;   // overall strength of the jolt: shove, hop and stretch
@@ -163,7 +165,7 @@ export function createMonsters(scene, map, fx) {
     scene.add(model.root);
     const m = {
       id: ++nextId, type, kind: t.base || type, ...t, model, x, z, hp: t.hp * hpScale, maxHp: t.hp * hpScale, speed: t.speed * speedScale * (0.9 + Math.random() * 0.2),
-      bodyR: t.body[1], headR: t.head[1], age: Math.random() * 9, born: 0, blink: 1 + Math.random() * 3, cool: 0, squash: 0, special: type === 'peekamole' ? 0.8 : 3, state: 'walk', stateT: 0, entry,
+      bodyR: t.body[1], headR: t.head[1], age: Math.random() * 9, born: t.fake ? 1 : 0, blink: 1 + Math.random() * 3, cool: 0, squash: 0, special: type === 'peekamole' ? 0.8 : 3, state: 'walk', stateT: 0, entry,
       pos: model.root.position,
       headPos() { return new THREE.Vector3(this.pos.x, this.pos.y + t.head[0], this.pos.z); },
       // down in a hole it still counts as just above the floor, so it can be aimed at
@@ -206,11 +208,11 @@ export function createMonsters(scene, map, fx) {
 
   // Big Top tunnels: monsters (never players) slip into a mouth and pop out of the other one
   const TUN_IN = 0.25, TUN_HIDE = 1, TUN_OUT = 0.3, TUN_IN_BIG = 0.4, TUN_OUT_BIG = 0.5, TUN_MIN = 0.1;   // bosses and Gumball Golems take longer to squeeze in and out; everyone shrinks to TUN_MIN
-  const bigBody = m => m.boss || m.kind === 'gumball';
+  const bigBody = m => m.boss || m.fake || m.kind === 'gumball';   // a clone squeezes through like Mirage herself
   const tunnels = map.tunnels || [];
   const mouthAt = (i, j) => { for (const t of tunnels) for (const o of [t.a, t.b]) if (o.cell === j * N + i) return o; return null; };
   // only states that are ability wind-ups, attacks or burrowing keep a monster out of a tunnel; anything else that walks may go in
-  const NO_TUNNEL = new Set(['charge', 'crouch', 'leap', 'dig', 'under', 'rise', 'rattle', 'lunge', 'open', 'puff', 'honk', 'dash', 'unwound', 'spill', 'sweep', 'chime', 'cuckoo', 'rewindcue', 'swapcue', 'glare', 'throw']);
+  const NO_TUNNEL = new Set(['charge', 'crouch', 'leap', 'dig', 'under', 'rise', 'rattle', 'lunge', 'open', 'puff', 'honk', 'dash', 'unwound', 'spill', 'chime', 'rewindcue', 'swapcue', 'shufflecue', 'split', 'glare', 'throw']);
   const canTunnel = m => !m.fly && !m.airborne && !m.hidden && !m.stun && !NO_TUNNEL.has(m.state) && m.fallV === undefined && !(m.tunCool > 0);
   // hidden walkers (inside a tunnel) vanish entirely, and the host's shrink into the hole shows on the model
   function tunnelLook(m) {
@@ -425,7 +427,8 @@ export function createMonsters(scene, map, fx) {
 
   // the toolbox grumpy tricks use
   const tools = {
-    list, fx, clearLine, map, scene, addShot, spawn,
+    list, fx, clearLine, map, scene, addShot, spawn, shock,
+    shatter: m => shatterFake(m),
     homingCount: () => shots.filter(s => s.homing).length,   // live homing planes, for the Flutterbook cap
     thorn(at, angle, dmg) {
       const mesh = lookMesh('thorn');
@@ -535,7 +538,7 @@ export function createMonsters(scene, map, fx) {
   function keepApart(list) {
     for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) {
       const p = list[a], q = list[b];
-      if (p.airborne || q.airborne || p.hidden || q.hidden || p.out || q.out || p.fly !== q.fly) continue;
+      if (p.airborne || q.airborne || p.hidden || q.hidden || p.out || q.out || p.fly !== q.fly || (p.state === 'split' && q.state === 'split')) continue;
       const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, min = p.r + q.r, d2 = dx * dx + dz * dz;
       if (d2 >= min * min) continue;
       const d = Math.sqrt(d2) || 0.01, push = (min - d) / 2;
@@ -728,7 +731,7 @@ export function createMonsters(scene, map, fx) {
 
   // returns true when the monster is sent home
   function damage(m, amount) {
-    if (!list.includes(m) || m.hidden) return false;
+    if (!list.includes(m) || m.hidden || m.state === 'split') return false;   // split: Mirage and her clones, still sliding apart
     if (rules.scrub && amount > 0) {   // one damage instance = one hit, whatever its size
       m.hits = (m.hits || 0) + 1;
       m.hp = m.hits >= 2 ? 0 : Math.max(1, m.hp - amount);
@@ -741,7 +744,6 @@ export function createMonsters(scene, map, fx) {
     surface(m);
     const at = m.bodyPos(), spot = roomSpot(m);
     thawLook(m.model);
-    hideArena(m);
     if (!crackOpen(fx, m, at)) sfx.poof();
     if (m.ring) scene.remove(m.ring);
     list.splice(list.indexOf(m), 1);
@@ -774,7 +776,6 @@ export function createMonsters(scene, map, fx) {
     if (m.fake) { shatterFake(m); return; }
     list.splice(list.indexOf(m), 1);
     thawLook(m.model);
-    hideArena(m);
     surface(m);
     if (!crackOpen(fx, m, m.bodyPos())) sfx.poof();
     farewell(fx, m, m.bodyPos(), 0.6, goOn(m));
@@ -813,8 +814,9 @@ export function createMonsters(scene, map, fx) {
     for (const w of walls) scene.remove(w.mesh);
     for (const b of bands) { scene.remove(b.mesh); discard(b.mesh.material); }
     bands.length = 0;
+    shock.clear();
     rings.length = shots.length = puddles.length = walls.length = pendingMerge.length = 0;
   }
 
-  return { rules, fizzHit, fizzShow, list, rings, vanish, follow, tools, shots, ghostShots, shootables, onShotHit, addShot, walls, puddles, spawn, comeOut, roomSpot, damage, update, clear };
+  return { rules, shock, fizzHit, fizzShow, list, rings, vanish, follow, tools, shots, ghostShots, shootables, onShotHit, addShot, walls, puddles, spawn, comeOut, roomSpot, damage, update, clear };
 }

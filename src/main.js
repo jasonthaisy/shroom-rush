@@ -11,6 +11,7 @@ import { createPlayer, SPRINT } from './player.js';
 import { createMonsters, damageScale, TYPES } from './monsters.js';
 import { createWaves, POWERUPS } from './waves.js';
 import { GLARE_BACK, REFLECT_CAP } from './funhouse.js';
+import { createRewind } from './rewind.js';
 import { GUNS, newGun, fire } from './weapons.js';
 import { createFx } from './fx.js';
 import { freezeLook } from './frost.js';
@@ -181,6 +182,7 @@ function newGame() {
   game.player = createPlayer(scene, camera, ui.hero);
   game.monsters = createMonsters(scene, game.map, fx);
   game.waves = createWaves(game);
+  game.rewind = createRewind(game);
   Object.assign(game, { coins: game.economy.start, guns: [], slot: 0, reloading: 0, cooldown: 0, burstLeft: 0, burstWait: 0, wind: 0, windLock: false, windClick: 0, power: { double: 0, instant: 0 }, drops: [], poofs: 0, devRun: false, prompt: '', flowTimer: 0, area: game.map.firstArea || 'square' });
   game.ability?.clear();
   coop?.undressAll();
@@ -458,7 +460,7 @@ function step(dt) {
   const { player, map, monsters, waves } = game;
   const active = !player.down;
   const reloadProgress = game.reloading > 0 ? 1 - game.reloading / game.reloadTotal : 0;
-  player.update(dt, active ? keys : {}, map, active && mouse.aim, reloadProgress);
+  player.update(dt, active && !game.rewind.active() ? keys : {}, map, active && mouse.aim, reloadProgress);
   if (player.down) { player.hp = 0; player.sleep(dt); }
   if (!player.down && map.hazard?.(player, dt)) { player.shake = Math.max(player.shake || 0, 0.5); sfx.bong(); }
 
@@ -568,6 +570,8 @@ function step(dt) {
       return steal || 0;
     });
   }
+  monsters.shock.update(dt, player, hurt, coop.guest() ? null : players.filter(p => !p.down), monsters.list);
+  game.rewind.update(dt);
   updateDrops(dt);
   game.chests.update(dt);
   fx.update(dt);
@@ -620,7 +624,7 @@ game.markMonster = (m, stun, time) => {
 game.shotHit = shot => { if (coop.guest()) coop.claimShot(shot.id); else game.monsters.onShotHit(shot); };
 
 game.hurt = (...args) => hurt(...args);   // for tests (window.game is only exposed with ?debug)
-// fx: 'splat' | 'flip' | 'launch' | { rewind: [x, y, z] } | { swap: [x, y, z] }
+// fx: 'splat' | 'flip' | 'launch' | { swap: [x, y, z] } | { shuffle: [x, y, z] }
 function hurt(dmg, chill, push, steal, fx) {
   const { player, ability } = game;
   if (ability.shield || player.safe > 0 || player.down || player.prank?.fx === 'honey') return 0;   // stuck in honey: monsters can't touch you
@@ -645,15 +649,16 @@ function playerEffect(fx) {
   if (fx === 'splat') { ui.splat(); sfx.splat(); }
   else if (fx === 'flip') player.flip = 2;
   else if (fx === 'launch') { player.vy = 9; player.grounded = false; }
-  else if (fx.rewind || fx.swap) {
-    const [x, y, z] = fx.rewind || fx.swap;
-    if (fx.swap) game.fx.burst(player.pos.clone().setY(player.pos.y + 1), [0xdff4ff, 0xffffff, 0xa8ecff], 18, 5, 0.15);
+  else if (fx.swap || fx.shuffle) {
+    const [x, y, z] = fx.swap || fx.shuffle;
+    game.fx.burst(player.pos.clone().setY(player.pos.y + 1), [0xdff4ff, 0xffffff, 0xa8ecff], 18, 5, 0.15);
     player.pos.set(x, y, z);
     map.collide(player.pos, 0.45);
     player.vy = 0;
     player.knock = player.dash = null;
     player.eyeY = player.pos.y;
     player.camK = undefined;
+    if (fx.shuffle) { player.safe = Math.max(player.safe || 0, 1); game.flowTimer = 0; }   // a teammate's monsters may be all around
   }
 }
 // a teammate's shot landed on me: it never hurts, it only changes how I move
@@ -784,7 +789,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.repeat) return;
   if (e.code === 'KeyR') reload();
-  if (e.code === 'KeyQ') {
+  if (e.code === 'KeyQ' && !game.rewind.active()) {
     game.ability.use();
     if (game.ability.aiming) { mouse.fire = mouse.clicked = false; game.wind = game.burstLeft = 0; }   // the gun rests: the next click is for the ability
   }
@@ -805,7 +810,7 @@ addEventListener('keyup', e => keys[e.code] = false);
 addEventListener('mousedown', e => {
   if (game.state !== 'playing') return;
   if (!document.pointerLockElement) { lock(); return; }
-  if (e.button === 0 && game.ability.aiming) game.ability.fire();   // this click does not fire the gun
+  if (e.button === 0 && game.ability.aiming) { if (!game.rewind.active()) game.ability.fire(); }   // this click does not fire the gun
   else if (e.button === 0) mouse.fire = mouse.clicked = true;
   if (e.button === 2) mouse.aim = true;
 });

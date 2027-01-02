@@ -137,23 +137,35 @@ export const sfx = {
   honk: () => { tone(230, 0.4, 'sawtooth', 0.38, -40); tone(245, 0.4, 'square', 0.22, -40); },
   crack: () => { tone(1300, 0.05, 'square', 0.3, -1000); tone(320, 0.1, 'triangle', 0.4, -160, 0.02); },
   splat: () => { tone(260, 0.16, 'sawtooth', 0.4, -190); tone(120, 0.22, 'sine', 0.55, -60, 0.03); tone(800, 0.06, 'square', 0.15, -600, 0.01); },
-  chime: () => [[110, 1.6, 0.5], [165, 1.4, 0.25], [277, 1.1, 0.18], [452, 0.7, 0.1]].forEach(([f, d, v]) => tone(f, d, 'sine', v)),
-  cuckoo: () => { tone(784, 0.2, 'sine', 0.4); tone(622, 0.28, 'sine', 0.4, 0, 0.24); },
+  chime: (k = 1) => [[110, 1.6, 0.5], [165, 1.4, 0.25], [277, 1.1, 0.18], [452, 0.7, 0.1]].forEach(([f, d, v]) => tone(f, d, 'sine', v * k)),   // k: quieter from far away
   // warning cues: no text goes with them, so they must stand out from every other sound
-  rewindCue: () => {   // about 1.6 s: ticks played backwards (swell into a click) that speed up under a falling sweep
-    tone(1500, 1.6, 'sawtooth', 0.12, -1350);
-    let t = 0, gap = 0.3;
-    while (t < 1.55) {
-      tone(700, 0.07, 'triangle', 0.28, 1500, t);
-      tone(2400, 0.02, 'square', 0.18, 0, t + 0.07);
-      t += gap;
-      gap = Math.max(0.045, gap * 0.82);
+  rewindCue: () => {   // 2.4 s: eight ticks played backwards (swell into a click), one for each place it remembers, under a falling sweep
+    tone(1500, 2.4, 'sawtooth', 0.12, -1350);
+    for (let i = 0; i < 8; i++) {
+      const t = i * 0.3;
+      tone(700, 0.07, 'triangle', 0.3, 1500, t);
+      tone(2400, 0.02, 'square', 0.2, 0, t + 0.07);
+      if (i > 3) tone(700, 0.06, 'triangle', 0.18, 1500, t + 0.15);
     }
   },
-  whirr: () => {       // 0.8 s: a clockwork spring winding up, clicks speeding up under a rising whine
-    tone(200, 0.8, 'sawtooth', 0.14, 900);
-    let t = 0, gap = 0.12;
-    while (t < 0.78) { tone(1800, 0.02, 'square', 0.14, 0, t); t += gap; gap = Math.max(0.025, gap * 0.8); }
+  rewindHop: i => {    // one of the eight hops back, each lower, and a thud after the last
+    tone(1900 - i * 165, 0.09, 'triangle', 0.34, -700);
+    tone(2600, 0.02, 'square', 0.16);
+    if (i === 7) tone(150, 0.3, 'sine', 0.6, -70, 0.1);
+  },
+  shuffleCue: () => {  // 1.8 s: a music box that runs faster and out of tune, breaks, and everybody lands elsewhere
+    let t = 0, gap = 0.21;
+    [7, 12, 16, 12, 8, 14, 17, 14, 9, 16, 21, 16, 11, 17, 23, 19, 24].forEach((n, i) => {
+      const f = 440 * 2 ** (n / 12), bend = 1 + (i % 2 ? -1 : 1) * i * 0.0045;
+      tone(f * bend, 0.3, 'sine', 0.26, -i * 9, t);
+      tone(f * 2.01 / bend, 0.14, 'triangle', 0.11, i * 12, t);
+      if (i % 3 === 0) tone(f / 4, 0.16, 'triangle', 0.2, -i * 4, t);
+      t += gap;
+      gap *= 0.915;
+    });
+    tone(620, 0.35, 'sawtooth', 0.16, -420, 1.8);
+    tone(300, 0.3, 'triangle', 0.4, 500, 1.8);
+    tone(1400, 0.25, 'sine', 0.2, 900, 1.8);
   },
   swapCue: () => {     // about 1.5 s: glassy shimmer climbing upward
     [[900, 1700], [1350, 2100], [1800, 2400]].forEach(([f, s], i) => tone(f, 1.5, 'sine', 0.1, s, i * 0.12));

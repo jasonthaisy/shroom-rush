@@ -332,12 +332,11 @@ function mirrorShine(shapes) {
   };
 }
 
-// Built last: the pieces that switch on and off (sheen, sparkles) and the real Mirage's blob shadow.
-// `shapes` gives the ones sculpted in Blender (assets/props/bossfx.glb), if that file is there.
-export function finishMirage(rig, real, shapes) {
+// Built last, for her and her clones alike: the pieces that switch on and off (sheen, sparkles) and the blob shadow.
+// funhouse.js decides who shows them. `shapes` gives the ones sculpted in Blender (assets/props/bossfx.glb), if that file is there.
+export function finishMirage(rig, shapes) {
   const { root, body } = rig;
   root.traverse(o => { o.castShadow = false; });   // no sun shadow for anybody: the blob below is the real one's tell
-  if (!real) return;
   const look = mirrorShine(shapes);
   const blob = new THREE.Mesh(look.blob, look.blobMat);
   blob.rotation.x = -Math.PI / 2;

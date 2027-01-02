@@ -63,7 +63,7 @@ export function volleyDirs(gun, base) {
 function pickTargets(game, gun, from, base) {
   const cos = Math.cos(gun.seekCone * Math.PI / 180);
   const seen = game.monsters.list.filter(m => {
-    if (m.hidden || m.fake) return false;
+    if (m.hidden) return false;
     const to = m.bodyPos().sub(from), dist = to.length();
     if (dist > gun.seekRange || dist < 0.01 || to.dot(base) / dist < cos) return false;
     return wallDistance(game.map, from, to.divideScalar(dist), dist) >= dist - m.bodyR - 0.3;

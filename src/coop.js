@@ -73,7 +73,8 @@ export function createCoop(game, hooks) {
       dress(m);
       const { hero, anim } = m.model;
       const moved = Math.hypot(m.want.x - m.pos.x, m.want.z - m.pos.z);
-      m.pos.lerp(m.want, Math.min(1, dt * 12));
+      if (moved > 6) m.pos.copy(m.want);   // a swap: not through everything in between
+      else m.pos.lerp(m.want, Math.min(1, dt * 12));
       if (m.model.shown !== m.gun) { hero.hand.clear(); hero.hand.add(makeGun(m.gun)); m.model.shown = m.gun; }
       hero.root.position.copy(m.pos);
       hero.root.rotation.y = m.yaw;
@@ -246,8 +247,9 @@ export function createCoop(game, hooks) {
       players: [['host', me()], ...[...c.mates].map(([id, m]) => [id, { hero: m.hero, x: m.want.x, y: m.want.y, z: m.want.z, yaw: m.yaw, pitch: m.pitch, down: m.down, brave: m.brave ? 1 : 0, bulwark: m.bulwark || 0, cast: m.cast || null, gun: m.gun, lure: null, item: m.item || null, fx: m.fx }])],
       boards: game.map.spawns.map(s => s.boards),
       chests: game.chests.snap(),
-      // [x, y, z, look, id, shootable, heading]: heading (unit vector) only for shots that point somewhere (planes, pecks)
-      shots: game.monsters.shots.map(s => [round(s.mesh.position.x), round(s.mesh.position.y), round(s.mesh.position.z), s.look, s.id, s.shootable ? 1 : 0, s.look === 'plane' || s.look === 'planeHoming' || s.look === 'peck' || s.look === 'shard' || s.look === 'cork' ? heading(s.v) : 0]),
+      // [x, y, z, look, id, shootable, heading]: heading (unit vector) only for shots that point somewhere (planes, shards)
+      shots: game.monsters.shots.map(s => [round(s.mesh.position.x), round(s.mesh.position.y), round(s.mesh.position.z), s.look, s.id, s.shootable ? 1 : 0, s.look === 'plane' || s.look === 'planeHoming' || s.look === 'shard' || s.look === 'cork' ? heading(s.v) : 0]),
+      shock: game.monsters.shock.snap(),
       rings: game.monsters.rings.filter(r => r.parent).map(r => [round(r.position.x), round(r.position.z), r.userData.radius, round(r.position.y)]),
       walls: game.monsters.walls.map(w => [w.mesh.position.x, w.mesh.position.z, w.mesh.rotation.y, w.mesh.position.y]),
       drops: game.drops.map(d => [d.type, round(d.mesh.position.x), round(d.mesh.position.z), round(d.mesh.position.y), round(d.life)]),
@@ -299,6 +301,7 @@ export function createCoop(game, hooks) {
       for (const [id, m] of c.mates) if (!here.has(id)) { undress(m); c.mates.delete(id); }
       d.boards.forEach((n, i) => { if (game.map.spawns[i].boards !== n) game.map.setBoards(game.map.spawns[i], n); });
       game.chests.apply(d.chests);
+      mons.shock.apply(d.shock);
       drawHazards(d);
     }
     if (d.t === 'shot') drawShot(d);

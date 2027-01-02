@@ -186,7 +186,7 @@ export function makeMonster(id) {
   if (sculpted) {
     sculpted.scale = SCALES[type] || 1;
     sculpted.root.scale.setScalar(sculpted.scale);
-    if (type === 'mirage' || type === 'mirageclone') finishMirage(sculpted, type === 'mirage', mirrorShapes());
+    if (type === 'mirage' || type === 'mirageclone') finishMirage(sculpted, mirrorShapes());
     return sculpted;
   }
   const root = new THREE.Group();
@@ -374,7 +374,7 @@ export function makeMonster(id) {
   });
   // pieces that are shown, hidden or moved on their own stay separate
   compact(root, id, new Set([...rig.eyes.shut, ...rig.eyes.ko, ...rig.eyes.lips, rig.tail]));
-  if (type === 'mirage' || type === 'mirageclone') finishMirage(rig, type === 'mirage', mirrorShapes());   // after compact: these pieces animate on their own
+  if (type === 'mirage' || type === 'mirageclone') finishMirage(rig, mirrorShapes());   // after compact: these pieces animate on their own
   return rig;
 }
 
