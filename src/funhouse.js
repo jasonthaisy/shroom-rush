@@ -72,7 +72,7 @@ export function lookMesh(look = 'snow') {
 const corkGeo = new THREE.CylinderGeometry(0.1, 0.13, 0.32, 8);
 corkGeo.rotateX(Math.PI / 2);
 const corkMat = new THREE.MeshLambertMaterial({ color: 0xd8a868, emissive: 0x4a3010 });
-const planeHomingMat = new THREE.MeshLambertMaterial({ color: 0xffb0b0, emissive: 0x802030, flatShading: true });   // still chasing (a shot plane turns back to cream)
+const planeHomingMat = new THREE.MeshLambertMaterial({ color: 0xffb0b0, emissive: 0x802030, flatShading: true });   // still chasing (cream once it stops)
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -149,8 +149,8 @@ export function funhouseTrick(m, dt, player, dist, onHit, w) {
     const g = player.lure || player.pos;
     const clear = w.clearLine(m.pos, g);
     if (clear && dist <= PLANE.range && m.special <= 0 && !m.stun) {
-      // grumpy: no volley while HOMING_CAP or more homing planes are alive (11 still fires, making 14); it tries again as soon as one is gone
-      if (!m.grumpy || w.homingCount() < HOMING_CAP) { m.special = PLANE.every; fireFlutter(m, player, w); }
+      // grumpy: no volley while PLANE_CAP or more grumpy planes are in the air (11 still fires, making 14); it tries again as soon as one is gone
+      if (!m.grumpy || w.grumpyPlanes() < PLANE_CAP) { m.special = PLANE.every; fireFlutter(m, player, w); }
     }
     if (!clear || dist > 10) return 1;       // close in (the flow field finds a way round walls)
     return dist < 6 ? -1 : 0;                // too close: back off; in the 6-10 band: hover
@@ -214,24 +214,24 @@ function spillGumballs(m, w) {
 
 // ---------- flutterbook ----------
 const PLANE = { range: 16, every: 2.5, speed: 12, dmg: 14 };
-// Grumpy Flutterbook: 3 homing planes at 1.3x the walk speed, 20 damage each. Turn rate (rad/s) is set in monsters.js (PLANE_TURN).
-export const HOMING_CAP = 12;            // no volley while this many (or more) planes are still homing, over every flutterbook
-const HOMING = { spread: [-15, 0, 15], speed: WALK_SPEED * 1.3, dmg: 20, life: 6, delay: 0.35 };
+// Grumpy Flutterbook: 3 planes at 1.3x the walk speed, 20 damage each. They fan out (delay), chase (chase), then fly on straight.
+// Turn rate (rad/s) is set in monsters.js (PLANE_TURN).
+export const PLANE_CAP = 12;             // no volley while this many (or more) grumpy planes are in the air, chasing or not, over every flutterbook
+const HOMING = { spread: [-15, 0, 15], speed: WALK_SPEED * 1.3, dmg: 20, life: 3.5, delay: 0.35, chase: 1.5 };
 const UP = new THREE.Vector3(0, 1, 0);
 const planeGeo = new THREE.ConeGeometry(0.16, 0.7, 3);
 planeGeo.rotateX(Math.PI / 2);          // nose along +z so lookAt points it
 planeGeo.scale(1.8, 0.35, 1);           // wide and flat like a paper dart
 const planeMat = new THREE.MeshLambertMaterial({ color: 0xfff6e0, emissive: 0x444038, flatShading: true });
 
-// One straight paper plane from `m` along the unit vector `dir`. Phase 5 passes extra shot fields
-// (homing, shootable, onShot, dmg, speed, life) through `extra`.
+// One paper plane from `m` along the unit vector `dir`; a bullet destroys it. `extra` adds or replaces shot fields (homing, dmg, speed, life...).
 export function paperPlane(w, m, dir, extra = {}) {
   const mesh = lookMesh(extra.look || 'plane');
   mesh.position.set(m.pos.x + dir.x * 0.5, m.pos.y + 0.8 + dir.y * 0.5, m.pos.z + dir.z * 0.5);
   mesh.lookAt(mesh.position.clone().add(dir));
   w.scene.add(mesh);
   const { speed = PLANE.speed, ...rest } = extra;
-  return w.addShot({ mesh, v: dir.clone().multiplyScalar(speed), dmg: PLANE.dmg, life: 3, grav: 0, chill: 0, look: 'plane', ...rest });
+  return w.addShot({ mesh, v: dir.clone().multiplyScalar(speed), dmg: PLANE.dmg, life: 3, grav: 0, chill: 0, look: 'plane', shootable: true, onShot: s => { s.shootable = false; s.life = 0; }, ...rest });
 }
 
 // a homing plane that stops chasing turns back to cream
@@ -241,17 +241,14 @@ export function calmPlane(s) {
   Object.assign(s.mesh, { geometry, material });
 }
 
-// Fires the flutterbook's volley at the player's chest. Phase 5: branch on m.grumpy here for the homing spread of 3
-// (call paperPlane three times with fanned `dir`s and { homing, shootable, ... }).
+// Fires the flutterbook's volley at the player's chest: one straight plane, or a fan of 3 homing ones when grumpy
 export function fireFlutter(m, player, w) {
   const g = player.lure || player.pos;
   const dir = new THREE.Vector3(g.x - m.pos.x, g.y + 1.2 - (m.pos.y + 0.8), g.z - m.pos.z).normalize();
   if (m.grumpy) {
     for (const deg of HOMING.spread) {
       const plane = paperPlane(w, m, dir.clone().applyAxisAngle(UP, deg * Math.PI / 180), {
-        speed: HOMING.speed, dmg: HOMING.dmg, life: HOMING.life, look: 'planeHoming', homing: true, homeDelay: HOMING.delay, target: player, shootable: true,
-        // being shot stops the chase; the plane flies on straight and still hurts
-        onShot: s => { s.shootable = false; calmPlane(s); },
+        speed: HOMING.speed, dmg: HOMING.dmg, life: HOMING.life, look: 'planeHoming', homing: true, homeDelay: HOMING.delay, homeTime: HOMING.chase, target: player, grumpy: true,
       });
       plane.speed = HOMING.speed;
     }

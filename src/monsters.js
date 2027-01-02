@@ -429,7 +429,7 @@ export function createMonsters(scene, map, fx) {
   const tools = {
     list, fx, clearLine, map, scene, addShot, spawn, shock,
     shatter: m => shatterFake(m),
-    homingCount: () => shots.filter(s => s.homing).length,   // live homing planes, for the Flutterbook cap
+    grumpyPlanes: () => shots.filter(s => s.grumpy).length,   // in the air, chasing or not, for the Flutterbook cap
     thorn(at, angle, dmg) {
       const mesh = lookMesh('thorn');
       mesh.position.set(at.x, map.heightAt(at.x, at.z) + 0.8, at.z);
@@ -464,6 +464,7 @@ export function createMonsters(scene, map, fx) {
     const t = s.target;
     if (!t || t.down || !players.includes(t)) { calmPlane(s); return; }   // nobody left to chase
     if ((s.homeDelay -= dt) > 0) return;                                                         // fan out first
+    if ((s.homeTime -= dt) <= 0) { calmPlane(s); return; }                                       // then chase for a moment only
     const g = t.lure || t.pos, p = s.mesh.position;
     _want.set(g.x - p.x, g.y + 1.2 - p.y, g.z - p.z).normalize();
     _dir.copy(s.v).normalize();
@@ -505,7 +506,7 @@ export function createMonsters(scene, map, fx) {
       }
       let hit = false;
       each(player => {
-        if (hit || Math.hypot(p.x - player.pos.x, p.z - player.pos.z) >= 0.8 || p.y <= player.pos.y || p.y >= player.pos.y + 2.2) return;
+        if (hit || s.life <= 0 || Math.hypot(p.x - player.pos.x, p.z - player.pos.z) >= 0.8 || p.y <= player.pos.y || p.y >= player.pos.y + 2.2) return;
         hit = true;
         onHit(player, s.dmg, s.chill, s.push, 0, s.fx);
       });
