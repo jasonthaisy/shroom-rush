@@ -43,11 +43,11 @@ try{await until(()=>window.game&&window.booted,'host');
  p=start('rogue');ck.rogueNone=bar(g,document)==='3  300 0';g.items.give('shield');g.items.use();ck.rogueFull=bar(g,document)==='4 +100 300 400'&&spare()===1;await shot('7spare');
  g.hurt(10);ck.rogueHit=bar(g,document)==='4 +90 300 360';g.hurt(15);ck.rogueSpareGone=bar(g,document)==='3 +75 300 300'&&spare()===0;ck.newRunNoBlue=(start('ranger'),bar(g,document)==='4  400 0');
  // odds
- for(const map of['town','mansion'])for(const[what,owned]of Object.entries({none:['acorn'],two:['bramble','thunder'],shield:['acorn','shield']})){start('ranger',map);const s=C(g),i=g.map.stations.indexOf(s),n=30000,c={};
+ for(const map of['town','mansion'])for(const[what,owned]of Object.entries({none:['acorn'],two:['bramble','thunder'],shield:['acorn','shield'],rare:['acorn','bubble']})){start('ranger',map);const s=C(g),i=g.map.stations.indexOf(s),n=30000,c={};
   for(let k=0;k<n;k++){s.box=null;g.chests.open(i,{id:'host',hero:'ranger',owned,side:1});c[s.box.gun]=(c[s.box.gun]||0)+1;}s.box=null;
   out.odds[map+' '+what]=Object.fromEntries(Object.entries(c).map(([k,v])=>[k,+(v/n).toFixed(3)]));
-  const doll=map==='town'?.1:.06,rare=map==='town'?.1:.12,want=(1-doll-rare)/(5-(what==='two'?2:what==='shield'?1:0)),near=(a,b)=>Math.abs(a-b)<.012;
-  ck['odds '+map+' '+what]=near((c.shield||0)/n,what==='shield'?0:want)&&near(c.longreach/n,want)&&near(c.doll/n,doll)&&near(((c.bubble||0)+(c.pinwheel||0))/n,rare);}
+  const doll=map==='town'?.1:.06,rares=map==='town'?{bubble:.1}:{bubble:.03,pinwheel:.03,spark:.03,drill:.03};if(what==='rare')delete rares.bubble;const rare=Object.values(rares).reduce((a,b)=>a+b,0),want=(1-doll-rare)/(5-(what==='two'?2:what==='shield'?1:0)),near=(a,b)=>Math.abs(a-b)<.012;
+  ck['odds '+map+' '+what]=near((c.shield||0)/n,what==='shield'?0:want)&&near(c.longreach/n,want)&&near(c.doll/n,doll)&&['bubble','pinwheel','spark','drill'].every(id=>Math.abs((c[id]||0)/n-(rares[id]||0))<.006);}
  // solo: take it with another item in hand
  p=start('ranger');go(g);await run(.2);g.items.give('sticky');const roll=x=>{Math.random=()=>.95;x.nearby().act();};   // .95 is the Shield
  roll(g);Math.random=dice;ck.rolled=C(g).box.gun==='shield';await run(4.3);ck.prompt=g.nearby().text==='[E] Take the Shield';await shot('1ready');

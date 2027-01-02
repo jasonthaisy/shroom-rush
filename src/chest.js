@@ -23,13 +23,13 @@ const LAST = flips(TIME.roll - 0.01);
 // each rare gun has its own fixed chance; the normal guns and the Shield share the rest evenly
 const NORMAL = ['bramble', 'ironbark', 'thunder', 'longreach', 'shield'];
 const prize = id => GUNS[id] || ITEMS[id];
-const RARE = { town: { bubble: 0.1 }, mansion: { bubble: 0.06, pinwheel: 0.06 } };
+const RARE = { town: { bubble: 0.1 }, mansion: { bubble: 0.03, pinwheel: 0.03, spark: 0.03, drill: 0.03 } };
 const rares = mapId => RARE[mapId] || RARE.town;
 const kinds = mapId => [...NORMAL, ...Object.keys(rares(mapId))];
-// the doll is as likely as one rare gun of the map, whatever you carry
+// the doll's chance is the same whatever you carry
 const DOLL_CHANCE = { town: 0.1, mansion: 0.06 };
 const dollChance = mapId => DOLL_CHANCE[mapId] ?? DOLL_CHANCE.town;
-// what you carry never comes up, guns or item: a rare one leaves its chance to the normal guns, never to the other rare one
+// what you carry never comes up, guns or item: a rare one leaves its chance to the normal guns, never to the other rare ones
 function pick(mapId, owned) {
   let r = Math.random() - dollChance(mapId);
   if (r < 0) return 'doll';
