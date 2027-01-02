@@ -1,9 +1,2 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<rect width="64" height="64" rx="14" fill="#ffd83d"/>
-<g stroke="#5b2a12" stroke-width="4" stroke-linejoin="round">
-<path d="M23 35 L21 51 Q21 57 27 57 H37 Q43 57 43 51 L41 35 Z" fill="#fff3d6"/>
-<path d="M6 34 C6 17 17 7 32 7 S58 17 58 34 Q58 40 51 40 H13 Q6 40 6 34 Z" fill="#e5383b"/>
-</g>
-<g fill="#fff3d6"><circle cx="32" cy="20" r="6.5"/><circle cx="17" cy="29" r="4.5"/><circle cx="47" cy="29" r="4.5"/></g>
-<g fill="#5b2a12"><circle cx="28" cy="47" r="2.2"/><circle cx="36" cy="47" r="2.2"/></g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30.2 -55.19 60.39 60.39">
+<g transform="translate(0 0) rotate(0) scale(1)"><g stroke="#2b1530" stroke-width="4.4" stroke-linejoin="round"><path d="M-11-24-13-7q0 7 7 7H6q7 0 7-7L11-24z" fill="#fff1da"/><g transform="translate(0 -21)"><clipPath id="p"><path d="M-28 0C-28-18-16-29 0-29S28-18 28 0q0 7-8 7H-20q-8 0-8-7z"/></clipPath><path d="M-28 0C-28-18-16-29 0-29S28-18 28 0q0 7-8 7H-20q-8 0-8-7z" fill="#a06bea"/><path d="M-30-4Q0 5 30-4V9H-30z" fill="#7443c6" stroke="none" clip-path="url(#p)"/><path d="M-28 0C-28-18-16-29 0-29S28-18 28 0q0 7-8 7H-20q-8 0-8-7z" fill="none"/><g fill="#fff1da" stroke="none"><circle cx="-2" cy="-14" r="7.5"/><circle cx="-18" cy="-4" r="4.6"/><circle cx="15" cy="-5" r="5.2"/></g></g></g></g></svg>
